@@ -61,4 +61,4 @@ python3 site/publish.py --directory /data/lume/downloads \
 
 `--android-version-code` 以 `aapt dump badging` 读取的 APK 实际值为准，ARM64 拆包的值与文件名里的构建号不同。发布脚本按文件名和 SHA-256 校验已有版本，将官网和 `latest.json` 一并切换。App 打开或回到前台时会自动检查，用户也可从设置手动检查。Android 下载并校验 APK 后打开系统安装界面。iOS 打开浏览器下载 IPA，用户保存到「文件」并自行签名安装。
 
-部署官网时，将 `site/service-worker-prefix.js` 放到现有 Web 的 `service-worker.js` 开头一次，让旧网页的 PWA 继续接管笔记页面，直接从网络读取官网和发布资源。以后替换 Web 构建时保留这段前缀。
+部署官网时运行 `python3 site/configure_web.py /data/lume/web`。该脚本将网页版的 PWA 启动地址和快捷方式迁到 `/notes`，并设置 Service Worker 直接从网络读取官网和发布资源。每次替换 Web 构建后重新运行。

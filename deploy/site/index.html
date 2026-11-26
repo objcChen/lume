@@ -6,6 +6,12 @@
   <meta name="theme-color" content="#f7f4ed">
   <meta name="description" content="下载 Lume，给日常备忘、家庭共享笔记和定时提醒一个地方。">
   <title>Lume · 下载</title>
+  <script>
+    if (location.pathname === "/" && (
+      location.hash.startsWith("#/") ||
+      matchMedia("(display-mode: standalone)").matches || navigator.standalone
+    )) location.replace("/notes" + location.search + location.hash);
+  </script>
   <link rel="icon" href="/download/lume-icon.png">
   <link rel="stylesheet" href="/download/lume.css">
 </head>
