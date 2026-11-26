@@ -19,10 +19,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 import { useThemeColors } from "@notesnook/theme";
 import React from "react";
 import { Image, View } from "react-native";
+import Navigation from "../../services/navigation";
 import { useUserStore } from "../../stores/use-user-store";
 import { AppFontSize } from "../../utils/size";
 import { DefaultAppStyles } from "../../utils/styles";
-import { UserSheet } from "../sheets/user";
 import AppIcon from "../ui/AppIcon";
 import { IconButton, IconButtonProps } from "../ui/icon-button";
 import { Pressable } from "../ui/pressable";
@@ -38,7 +38,8 @@ const SettingsIcon = () => {
     <Pressable
       onPress={() => {
         if (useSideBarDraggingStore.getState().dragging) return;
-        UserSheet.present();
+        Navigation.closeDrawer();
+        Navigation.navigate("Settings");
       }}
       testID="sidemenu-settings-icon"
       style={{

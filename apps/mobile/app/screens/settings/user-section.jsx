@@ -328,87 +328,89 @@ const SettingsUserSection = ({ item }) => {
                 </View>
               </View>
 
-              <View
-                style={{
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  width: "100%",
-                  paddingHorizontal: DefaultAppStyles.GAP_SMALL,
-                  borderRadius: 10
-                }}
-              >
-                <TouchableOpacity
-                  activeOpacity={1}
-                  onPress={() => {
-                    presentSheet({
-                      component: <PlanLimits />
-                    });
+              {user.subscription?.plan !== SubscriptionPlan.BELIEVER && (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    width: "100%",
+                    paddingHorizontal: DefaultAppStyles.GAP_SMALL,
+                    borderRadius: 10
                   }}
                 >
-                  <Paragraph size={AppFontSize.sm}>
-                    {planToDisplayName(user.subscription?.plan)}
-                  </Paragraph>
-                  <Paragraph
-                    color={colors.secondary.paragraph}
-                    size={AppFontSize.xxxs}
-                  >
-                    {strings.viewAllLimits()}{" "}
-                    <AppIcon name="information" size={AppFontSize.xxxs} />
-                  </Paragraph>
-                </TouchableOpacity>
-
-                {((user.subscription?.provider ===
-                  SubscriptionProvider.PADDLE ||
-                  user.subscription?.provider ===
-                    SubscriptionProvider.STREETWRITERS ||
-                  !isCurrentPlatform) &&
-                  PremiumService.get()) ||
-                SettingsService.getProperty("serverUrls") ? null : (
-                  <Button
-                    title={
-                      user.subscription?.plan !== SubscriptionPlan.FREE
-                        ? strings.changePlan()
-                        : strings.upgradePlan()
-                    }
+                  <TouchableOpacity
+                    activeOpacity={1}
                     onPress={() => {
-                      if (
-                        user?.subscription?.plan === SubscriptionPlan.LEGACY_PRO
-                      ) {
-                        ToastManager.show({
-                          message: strings.cannotChangePlan(),
-                          context: "local"
-                        });
-                        return;
-                      }
-
-                      if (
-                        user.subscription?.plan !== SubscriptionPlan.FREE &&
-                        user.subscription?.productId &&
-                        user.subscription?.productId.includes("5year")
-                      ) {
-                        ToastManager.show({
-                          message: strings.contactSupportToChangePlan(),
-                          type: "info"
-                        });
-                        return;
-                      }
-
-                      Navigation.navigate("PayWall", {
-                        context: "logged-in",
-                        canGoBack: true
+                      presentSheet({
+                        component: <PlanLimits />
                       });
                     }}
-                    type="accent"
-                    fontSize={AppFontSize.xs}
-                    style={{
-                      paddingHorizontal: DefaultAppStyles.GAP_SMALL,
-                      height: "auto",
-                      paddingVertical: DefaultAppStyles.GAP_SMALL
-                    }}
-                  />
-                )}
-              </View>
+                  >
+                    <Paragraph size={AppFontSize.sm}>
+                      {planToDisplayName(user.subscription?.plan)}
+                    </Paragraph>
+                    <Paragraph
+                      color={colors.secondary.paragraph}
+                      size={AppFontSize.xxxs}
+                    >
+                      {strings.viewAllLimits()}{" "}
+                      <AppIcon name="information" size={AppFontSize.xxxs} />
+                    </Paragraph>
+                  </TouchableOpacity>
+
+                  {((user.subscription?.provider ===
+                    SubscriptionProvider.PADDLE ||
+                    user.subscription?.provider ===
+                      SubscriptionProvider.STREETWRITERS ||
+                    !isCurrentPlatform) &&
+                    PremiumService.get()) ||
+                  SettingsService.getProperty("serverUrls") ? null : (
+                    <Button
+                      title={
+                        user.subscription?.plan !== SubscriptionPlan.FREE
+                          ? strings.changePlan()
+                          : strings.upgradePlan()
+                      }
+                      onPress={() => {
+                        if (
+                          user?.subscription?.plan === SubscriptionPlan.LEGACY_PRO
+                        ) {
+                          ToastManager.show({
+                            message: strings.cannotChangePlan(),
+                            context: "local"
+                          });
+                          return;
+                        }
+
+                        if (
+                          user.subscription?.plan !== SubscriptionPlan.FREE &&
+                          user.subscription?.productId &&
+                          user.subscription?.productId.includes("5year")
+                        ) {
+                          ToastManager.show({
+                            message: strings.contactSupportToChangePlan(),
+                            type: "info"
+                          });
+                          return;
+                        }
+
+                        Navigation.navigate("PayWall", {
+                          context: "logged-in",
+                          canGoBack: true
+                        });
+                      }}
+                      type="accent"
+                      fontSize={AppFontSize.xs}
+                      style={{
+                        paddingHorizontal: DefaultAppStyles.GAP_SMALL,
+                        height: "auto",
+                        paddingVertical: DefaultAppStyles.GAP_SMALL
+                      }}
+                    />
+                  )}
+                </View>
+              )}
             </View>
           </View>
 

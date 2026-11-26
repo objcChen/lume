@@ -30,7 +30,6 @@ import * as ScopedStorage from "react-native-scoped-storage";
 import filesystem from "../../common/filesystem";
 import { presentDialog } from "../../components/dialog/functions";
 import { IconButton } from "../../components/ui/icon-button";
-import { Notice } from "../../components/ui/notice";
 import Paragraph from "../../components/ui/typography/paragraph";
 import useTimer from "../../hooks/use-timer";
 import { ToastManager } from "../../services/event-manager";
@@ -207,14 +206,6 @@ export default function DebugLogs() {
         flex: 1
       }}
     >
-      <View
-        style={{
-          padding: DefaultAppStyles.GAP
-        }}
-      >
-        <Notice text={strings.debugNotice()} type="information" />
-      </View>
-
       {currentLog && (
         <FlatList
           ref={listRef}

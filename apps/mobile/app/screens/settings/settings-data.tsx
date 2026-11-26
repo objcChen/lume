@@ -27,11 +27,10 @@ import {
 } from "@notesnook/core";
 import { strings } from "@notesnook/intl";
 import notifee from "@notifee/react-native";
-import Clipboard from "@react-native-clipboard/clipboard";
 import dayjs from "dayjs";
 import React from "react";
-import { Appearance, Linking, Platform } from "react-native";
-import { getVersion } from "react-native-device-info";
+import { Appearance, Platform } from "react-native";
+import { getBuildNumber, getVersion } from "react-native-device-info";
 import { TextInput } from "react-native-gesture-handler";
 import * as RNIap from "react-native-iap";
 import { DatabaseLogger, db } from "../../common/database";
@@ -41,7 +40,6 @@ import { presentDialog } from "../../components/dialog/functions";
 import { AppLockPassword } from "../../components/dialogs/applock-password";
 import { endProgress, startProgress } from "../../components/dialogs/progress";
 import ExportNotesSheet from "../../components/sheets/export-notes";
-import { Issue } from "../../components/sheets/github/issue";
 import { Progress } from "../../components/sheets/progress";
 import { Update } from "../../components/sheets/update";
 import {
@@ -72,7 +70,6 @@ import { useThemeStore } from "../../stores/use-theme-store";
 import { useUserStore } from "../../stores/use-user-store";
 import { checkLumeUpdate, isLumeBuild } from "../../services/lume-update";
 import { EDITOR_LINE_HEIGHT } from "../../utils/constants";
-import { LUME_RELEASE_ORIGIN } from "../../utils/lume-release";
 import {
   eAfterSync,
   eCloseSheet,
@@ -151,6 +148,7 @@ export function getSettingsGroups(): SettingSection[] {
               !user ||
               !user.subscription ||
               user.subscription.provider === undefined ||
+              user.subscription.provider === SubscriptionProvider.STREETWRITERS ||
               !strings.subscriptionProviderInfo[user?.subscription?.provider] ||
               user.subscription?.plan === SubscriptionPlan.FREE
             );
@@ -699,7 +697,7 @@ export function getSettingsGroups(): SettingSection[] {
             {
               id: "pull-sync",
               name: strings.forcePullChanges(),
-              description: strings.forcePullChangesDesc(),
+              description: strings.forcePullChangesDesc().split("\n\n", 1)[0],
               icon: "download",
               modifer: () => {
                 presentDialog({
@@ -721,7 +719,7 @@ export function getSettingsGroups(): SettingSection[] {
             {
               id: "push-sync",
               name: strings.forcePushChanges(),
-              description: strings.forcePushChangesDesc(),
+              description: strings.forcePushChangesDesc().split("\n\n", 1)[0],
               icon: "upload",
               modifer: () => {
                 presentDialog({
@@ -739,116 +737,6 @@ export function getSettingsGroups(): SettingSection[] {
                   }
                 });
               }
-            }
-          ]
-        },
-        {
-          id: "notesnook-circle",
-          name: strings.notesnookCircle(),
-          icon: "circle-outline",
-          type: "screen",
-          description: strings.notesnookCircleDesc(),
-          component: "notesnook-circle"
-        },
-        {
-          id: "inbox-api",
-          name: strings.inboxAPI(),
-          icon: "inbox",
-          type: "screen",
-          description: strings.inboxAPIDesc(),
-          sections: [
-            {
-              id: "toggle-inbox-api",
-              name: strings.enableInboxAPI(),
-              description: strings.enableInboxAPIDesc(),
-              type: "switch",
-              useHook: () => {
-                return useSettingStore((state) => state.inboxEnabled);
-              },
-              getter: (current) => current,
-              modifer: async (current) => {
-                if (current) {
-                  return new Promise((resolve) => {
-                    presentDialog({
-                      title: strings.disableInboxAPI(),
-                      paragraph: strings.disableInboxAPIDesc(),
-                      positiveText: strings.disable(),
-                      onClose: () => {
-                        resolve();
-                      },
-                      positivePress: async () => {
-                        try {
-                          await db.inboxItemsHistory.deleteFailed();
-                          await db.user.discardInboxKeys();
-                          useSettingStore.setState({
-                            inboxEnabled: false
-                          });
-                          resolve();
-                          return true;
-                        } catch (e) {
-                          ToastManager.show({
-                            message: (e as Error).message,
-                            context: "local"
-                          });
-                          DatabaseLogger.error(e);
-                          return false;
-                        }
-                      }
-                    });
-                  });
-                }
-
-                try {
-                  Navigation.push("SettingsGroup", {
-                    id: "setup-inbox-keys",
-                    name: strings.setupInboxKeys(),
-                    type: "screen",
-                    component: "setup-inbox-keys"
-                  } as any);
-                } catch (e) {
-                  console.log(e);
-                }
-              }
-            },
-            {
-              id: "manage-inbox-keys",
-              name: strings.manageInboxKeys(),
-              useHook: () => useSettingStore((state) => state.inboxEnabled),
-              hidden: (current) => !current,
-              description: strings.manageInboxKeysDesc(),
-              onVerify: async () => {
-                return new Promise((resolve) => {
-                  verifyUser(
-                    "global",
-                    () => {
-                      resolve(true);
-                    },
-                    false,
-                    () => resolve(false)
-                  );
-                });
-              },
-              type: "screen",
-              component: "manage-inbox-keys"
-            },
-            {
-              id: "inbox-keys",
-              name: strings.viewAPIKeys(),
-              description: strings.viewAPIKeysDesc(),
-              useHook: () => useSettingStore((state) => state.inboxEnabled),
-              hidden: (current) => !current,
-              type: "screen",
-              component: "inbox-keys"
-            },
-            {
-              id: "failed-inbox-items",
-              name: strings.failedInboxItems(),
-              description: strings.failedInboxItemsDesc(),
-              useHook: () => useSettingStore((state) => state.inboxEnabled),
-              hidden: (current) => !current,
-              type: "screen",
-              component: "failed-inbox-items",
-              hideHeader: true
             }
           ]
         }
@@ -1109,39 +997,6 @@ export function getSettingsGroups(): SettingSection[] {
       id: "privacy-security",
       name: strings.privacyAndSecurity(),
       sections: [
-        {
-          id: "marketing-emails",
-          type: "switch",
-          icon: "email-newsletter",
-          name: strings.marketingEmails(),
-          description: strings.marketingEmailsDesc(),
-          modifer: async () => {
-            try {
-              await db.user?.changeMarketingConsent(
-                !useUserStore.getState().user?.marketingConsent
-              );
-              useUserStore.getState().setUser(await db.user?.fetchUser());
-            } catch (e) {
-              ToastManager.error(e as Error);
-            }
-          },
-          getter: (current: any) => current?.marketingConsent,
-          useHook: () => useUserStore((state) => state.user),
-          hidden: (current) => !current
-        },
-        {
-          id: "cors-bypass",
-          type: "input",
-          name: strings.corsBypass(),
-          description: strings.corsBypassDesc(),
-          inputProperties: {
-            defaultValue: "https://cors.notesnook.com",
-            autoCorrect: false,
-            keyboardType: "url"
-          },
-          property: "corsProxy",
-          icon: "arrow-decision-outline"
-        },
 
         {
           id: "vault",
@@ -1735,47 +1590,8 @@ export function getSettingsGroups(): SettingSection[] {
       name: strings.helpAndSupport(),
       sections: [
         {
-          id: "report-issue",
-          name: strings.reportAnIssue(),
-          icon: "bug",
-          modifer: () => {
-            presentSheet({
-              //@ts-ignore Migrate to TS
-              component: <Issue />
-            });
-          },
-          description: strings.reportAnIssueDesc()
-        },
-        {
-          id: "email-support",
-          name: strings.emailSupport(),
-          icon: "email",
-          modifer: () => {
-            Clipboard.setString("support@streetwriters.co");
-            ToastManager.show({
-              heading: strings.emailCopied(),
-              type: "success",
-              icon: "content-copy"
-            });
-            setTimeout(() => {
-              Linking.openURL("mailto:support@streetwriters.co");
-            }, 1000);
-          },
-          description: strings.emailSupportDesc()
-        },
-        {
-          id: "docs-link",
-          name: strings.documentation(),
-          modifer: async () => {
-            Linking.openURL("https://notesnook.com/help/");
-          },
-          description: strings.documentationDesc(),
-          icon: "file-document"
-        },
-        {
           id: "debugging",
           name: strings.debugging(),
-          description: strings.debuggingDesc(),
           type: "screen",
           icon: "bug",
           sections: [
@@ -1791,134 +1607,14 @@ export function getSettingsGroups(): SettingSection[] {
       ]
     },
     {
-      id: "community",
-      name: strings.community(),
-      sections: [
-        {
-          id: "join-telegram",
-          name: strings.joinTelegram(),
-          description: strings.joinTelegramDesc(),
-          icon: "sc-telegram",
-          iconFamily: "evilicons",
-          iconSize: 35,
-          modifer: () => {
-            Linking.openURL("https://t.me/notesnook").catch(() => {
-              /* empty */
-            });
-          }
-        },
-        {
-          id: "join-mastodon",
-          name: strings.joinMastodon(),
-          description: strings.joinMastodonDesc(),
-          icon: "mastodon",
-          modifer: () => {
-            Linking.openURL("https://fosstodon.org/@notesnook").catch(
-              console.log
-            );
-          }
-        },
-        {
-          id: "join-twitter",
-          name: strings.followOnX(),
-          description: strings.followOnXDesc(),
-          icon: "twitter",
-          modifer: () => {
-            Linking.openURL("https://twitter.com/notesnook").catch(() => {
-              /* empty */
-            });
-          }
-        },
-        {
-          id: "join-discord",
-          name: strings.joinDiscord(),
-          icon: "discord",
-          modifer: async () => {
-            Linking.openURL("https://discord.gg/zQBK97EE22").catch(() => {
-              /* empty */
-            });
-          },
-          description: strings.joinDiscordDesc()
-        }
-      ]
-    },
-    {
-      id: "legal",
-      name: strings.legal(),
-      sections: [
-        {
-          id: "tos",
-          name: strings.tos(),
-          icon: "briefcase-outline",
-          modifer: async () => {
-            try {
-              await Linking.openURL("https://notesnook.com/tos");
-            } catch (e) {
-              console.error(e);
-            }
-          },
-          description: strings.tosDesc()
-        },
-        {
-          id: "privacy-policy",
-          name: strings.privacyPolicy(),
-          icon: "shield-outline",
-          modifer: async () => {
-            try {
-              await Linking.openURL("https://notesnook.com/privacy");
-            } catch (e) {
-              console.error(e);
-            }
-          },
-          description: strings.privacyPolicyDesc()
-        },
-        {
-          id: "licenses",
-          name: strings.licenses(),
-          type: "screen",
-          component: "licenses",
-          description: strings.ossLibs(),
-          icon: "open-source-initiative"
-        }
-      ]
-    },
-    {
       id: "about",
       name: strings.about(),
       sections: [
         {
-          id: "download",
-          name: isLumeBuild ? "下载安装包" : strings.downloadOnDesktop(),
-          icon: "monitor",
-          modifer: async () => {
-            try {
-              await Linking.openURL(
-                isLumeBuild ? LUME_RELEASE_ORIGIN : "https://notesnook.com/downloads"
-              );
-            } catch (e) {
-              console.error(e);
-            }
-          },
-          description: isLumeBuild ? "前往 Lume 官网下载" : strings.downloadOnDesktopDesc()
-        },
-        {
-          id: "roadmap",
-          name: strings.roadmap(),
-          icon: "chart-timeline",
-          modifer: async () => {
-            try {
-              await Linking.openURL("https://notesnook.com/roadmap/");
-            } catch (e) {
-              console.error(e);
-            }
-          },
-          description: strings.roadmapDesc()
-        },
-        {
           id: "check-for-updates",
           name: strings.checkForUpdates(),
           icon: "cellphone-arrow-down",
-          description: strings.checkForUpdatesDesc(),
+          description: `${getVersion()} (${getBuildNumber()})`,
           modifer: async () => {
             if (isLumeBuild) {
               await checkLumeUpdate(true);
@@ -1930,19 +1626,6 @@ export function getSettingsGroups(): SettingSection[] {
             });
           }
         },
-        {
-          id: "app-version",
-          name: strings.appVersion(),
-          icon: "alpha-v",
-          modifer: async () => {
-            try {
-              await Linking.openURL(isLumeBuild ? LUME_RELEASE_ORIGIN : "https://notesnook.com");
-            } catch (e) {
-              console.error(e);
-            }
-          },
-          description: getVersion()
-        }
       ]
     }
   ];

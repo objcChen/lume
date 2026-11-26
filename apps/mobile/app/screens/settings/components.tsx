@@ -26,7 +26,6 @@ import { AttachmentGroupProgress } from "./attachment-group-progress";
 import { ChangeEmail } from "./change-email";
 import DebugLogs from "./debug";
 import { ConfigureToolbar } from "./editor/configure-toolbar";
-import { Licenses } from "./licenses";
 import {
   ApplockTimerPicker,
   BackupReminderPicker,
@@ -48,13 +47,6 @@ import { ServersConfiguration } from "./server-config";
 import SoundPicker from "./sound-picker";
 import ThemeSelector from "./theme-selector";
 import { TitleFormat } from "./title-format";
-import { NotesnookCircle } from "./notesnook-circle";
-import {
-  ManageInboxKeys,
-  InboxKeysList,
-  SetupInboxKeys
-} from "./manage-inbox-keys";
-import { FailedInboxItems } from "./failed-inbox-items";
 
 export const components: { [name: string]: ReactElement } = {
   homeselector: <HomePicker />,
@@ -62,7 +54,6 @@ export const components: { [name: string]: ReactElement } = {
   configuretoolbar: <ConfigureToolbar />,
   "debug-logs": <DebugLogs />,
   "sound-picker": <SoundPicker />,
-  licenses: <Licenses />,
   "trash-interval-selector": <TrashIntervalPicker />,
   "language-selector": <LanguagePicker />,
   "font-selector": <FontPicker />,
@@ -86,10 +77,5 @@ export const components: { [name: string]: ReactElement } = {
   ),
   "sidebar-tab-selector": <SidebarTabPicker />,
   "change-password": <ChangePassword />,
-  "change-email": <ChangeEmail />,
-  "notesnook-circle": <NotesnookCircle />,
-  "manage-inbox-keys": <ManageInboxKeys />,
-  "inbox-keys": <InboxKeysList />,
-  "failed-inbox-items": <FailedInboxItems />,
-  "setup-inbox-keys": <SetupInboxKeys />
+  "change-email": <ChangeEmail />
 };
