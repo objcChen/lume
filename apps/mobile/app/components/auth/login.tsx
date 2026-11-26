@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 import { strings } from "@notesnook/intl";
+import { usesLumeAccounts, validLumeUsername } from "@notesnook/core";
 import { useThemeColors } from "@notesnook/theme";
 import { RouteProp, useRoute } from "@react-navigation/native";
 import React, { useEffect, useState } from "react";
@@ -31,6 +32,7 @@ import SettingsService from "../../services/settings";
 import Sync from "../../services/sync";
 import { RouteParams } from "../../stores/use-navigation-store";
 import { useUserStore } from "../../stores/use-user-store";
+import { useSettingStore } from "../../stores/use-setting-store";
 import { eUserLoggedIn } from "../../utils/events";
 import { AppFontSize } from "../../utils/size";
 import { DefaultAppStyles } from "../../utils/styles";
@@ -60,6 +62,9 @@ export const Login = ({
 }) => {
   const { colors } = useThemeColors();
   const [focused, setFocused] = useState(false);
+  const lume = useSettingStore((state) =>
+    usesLumeAccounts(state.settings.serverUrls?.API_HOST)
+  );
   const route = useRoute<RouteProp<RouteParams, "Auth">>();
   const {
     step,
@@ -210,16 +215,19 @@ export const Login = ({
               testID="input.email"
               returnKeyLabel="Next"
               returnKeyType="next"
-              autoComplete="email"
-              keyboardType="email-address"
+              autoComplete={lume ? "username" : "email"}
+              keyboardType={lume ? "default" : "email-address"}
               marginBottom={0}
               autoCorrect={false}
               autoCapitalize="none"
-              placeholder={strings.email()}
+              placeholder={lume ? "用户名或邮箱" : strings.email()}
               editable={step === LoginSteps.emailAuth && !loading}
               validators={[
-                validators.required(strings.emailRequired()),
-                validators.email(strings.enterAValidEmailAddress())
+                validators.required(lume ? "请输入用户名。" : strings.emailRequired()),
+                (value, values) =>
+                  lume && validLumeUsername(value)
+                    ? undefined
+                    : validators.email(strings.enterAValidEmailAddress())(value, values)
               ]}
               onSubmitEditing={() => {
                 if (step === LoginSteps.emailAuth) {
@@ -251,7 +259,7 @@ export const Login = ({
                     onContinue();
                   }}
                 />
-                <Button
+                {!(lume && validLumeUsername(formRef.current.getValue("email"))) && <Button
                   title={strings.forgotPassword()}
                   style={{
                     alignSelf: "flex-end",
@@ -273,7 +281,7 @@ export const Login = ({
                   }}
                   fontSize={AppFontSize.xs}
                   type="plain"
-                />
+                />}
               </>
             )}
 

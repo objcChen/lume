@@ -11,6 +11,7 @@ from waitress import serve
 from werkzeug.exceptions import HTTPException
 
 from identity import Identity, valid_subject
+from registration import register_signup
 
 MAX_UPDATE = 256 * 1024
 BASE = "/v1/documents"
@@ -52,9 +53,12 @@ def create_app(config=None):
     identity = Identity(config)
     app = Flask(__name__, static_folder=None)
     app.config["MAX_CONTENT_LENGTH"] = MAX_UPDATE
+    register_signup(app, config.get("LUME_SIGNUP_CODE", ""))
 
     @app.before_request
     def authenticate():
+        if request.endpoint == "signup" and request.method == "POST":
+            return
         g.subject = identity.subject(request.headers.get("Authorization", ""))
 
     @app.after_request

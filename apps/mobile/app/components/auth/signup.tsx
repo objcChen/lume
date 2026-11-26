@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 import { strings } from "@notesnook/intl";
+import { usesLumeAccounts, validLumeUsername } from "@notesnook/core";
 import { useThemeColors } from "@notesnook/theme";
 import { RouteProp, useRoute } from "@react-navigation/native";
 import React, { useRef, useState } from "react";
@@ -32,6 +33,7 @@ import { db } from "../../common/database";
 import { DDS } from "../../services/device-detection";
 import { clearMessage, setEmailVerifyMessage } from "../../services/message";
 import Navigation from "../../services/navigation";
+import { useSettingStore } from "../../stores/use-setting-store";
 import { useUserStore } from "../../stores/use-user-store";
 import { openLinkInBrowser } from "../../utils/functions";
 import { AppFontSize } from "../../utils/size";
@@ -61,12 +63,16 @@ export const Signup = ({
   welcome: boolean;
 }) => {
   const [currentStep, setCurrentStep] = useState(SignupSteps.signup);
+  const lume = useSettingStore((state) =>
+    usesLumeAccounts(state.settings.serverUrls?.API_HOST)
+  );
   const { colors } = useThemeColors();
   const formRef = useRef(
     createFormRef({
       email: "",
       password: "",
-      confirmPassword: ""
+      confirmPassword: "",
+      inviteCode: ""
     })
   );
   const emailInputRef = useRef<TextInput>(null);
@@ -90,12 +96,12 @@ export const Signup = ({
     setLoading(true);
     try {
       setCurrentStep(SignupSteps.createAccount);
-      await db.user.signup(values.email.toLowerCase(), values.password);
+      await db.user.signup(values.email, values.password, values.inviteCode);
       const user = await db.user.getUser();
       setUser(user);
       setLastSynced(await db.lastSynced());
       clearMessage();
-      setEmailVerifyMessage();
+      if (user && !user.isEmailConfirmed) setEmailVerifyMessage();
       if (!SettingsService.getProperty("serverUrls")) {
         Navigation.navigate("PayWall", {
           canGoBack: false,
@@ -217,16 +223,26 @@ export const Signup = ({
                   testID="input.email"
                   returnKeyLabel="Next"
                   returnKeyType="next"
-                  autoComplete="email"
-                  keyboardType="email-address"
+                  autoComplete={lume ? "username" : "email"}
+                  keyboardType={lume ? "default" : "email-address"}
                   autoCorrect={false}
                   autoCapitalize="none"
-                  placeholder={strings.email()}
+                  placeholder={lume ? "用户名" : strings.email()}
                   blurOnSubmit={false}
-                  validators={[
-                    validators.required(strings.emailRequired()),
-                    validators.email(strings.enterAValidEmailAddress())
-                  ]}
+                  validators={
+                    lume
+                      ? [
+                          validators.required("请输入用户名。"),
+                          (value) =>
+                            validLumeUsername(value)
+                              ? undefined
+                              : "请输入 3–32 位字母、数字、下划线或连字符。"
+                        ]
+                      : [
+                          validators.required(strings.emailRequired()),
+                          validators.email(strings.enterAValidEmailAddress())
+                        ]
+                  }
                   onSubmitEditing={() => {
                     passwordInputRef.current?.focus();
                   }}
@@ -278,6 +294,20 @@ export const Signup = ({
                     signup();
                   }}
                 />
+
+                {lume && (
+                  <FormInput
+                    name="inviteCode"
+                    formRef={formRef}
+                    loading={loading}
+                    testID="input.inviteCode"
+                    placeholder="邀请码"
+                    secureTextEntry
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    validators={[validators.required("请输入邀请码。")]}
+                  />
+                )}
 
                 <Button
                   title={!loading ? strings.continue() : null}

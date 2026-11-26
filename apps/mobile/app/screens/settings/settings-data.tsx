@@ -70,7 +70,9 @@ import { refreshAllStores } from "../../stores/create-db-collection-store";
 import { useSettingStore } from "../../stores/use-setting-store";
 import { useThemeStore } from "../../stores/use-theme-store";
 import { useUserStore } from "../../stores/use-user-store";
+import { checkLumeUpdate, isLumeBuild } from "../../services/lume-update";
 import { EDITOR_LINE_HEIGHT } from "../../utils/constants";
+import { LUME_RELEASE_ORIGIN } from "../../utils/lume-release";
 import {
   eAfterSync,
   eCloseSheet,
@@ -1886,16 +1888,18 @@ export function getSettingsGroups(): SettingSection[] {
       sections: [
         {
           id: "download",
-          name: strings.downloadOnDesktop(),
+          name: isLumeBuild ? "下载安装包" : strings.downloadOnDesktop(),
           icon: "monitor",
           modifer: async () => {
             try {
-              await Linking.openURL("https://notesnook.com/downloads");
+              await Linking.openURL(
+                isLumeBuild ? LUME_RELEASE_ORIGIN : "https://notesnook.com/downloads"
+              );
             } catch (e) {
               console.error(e);
             }
           },
-          description: strings.downloadOnDesktopDesc()
+          description: isLumeBuild ? "前往 Lume 官网下载" : strings.downloadOnDesktopDesc()
         },
         {
           id: "roadmap",
@@ -1916,6 +1920,10 @@ export function getSettingsGroups(): SettingSection[] {
           icon: "cellphone-arrow-down",
           description: strings.checkForUpdatesDesc(),
           modifer: async () => {
+            if (isLumeBuild) {
+              await checkLumeUpdate(true);
+              return;
+            }
             presentSheet({
               //@ts-ignore // Migrate to ts
               component: (ref) => <Update fwdRef={ref} />
@@ -1928,7 +1936,7 @@ export function getSettingsGroups(): SettingSection[] {
           icon: "alpha-v",
           modifer: async () => {
             try {
-              await Linking.openURL("https://notesnook.com");
+              await Linking.openURL(isLumeBuild ? LUME_RELEASE_ORIGIN : "https://notesnook.com");
             } catch (e) {
               console.error(e);
             }

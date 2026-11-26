@@ -8,7 +8,8 @@ Lume 从 Notesnook 分支开发。私有笔记使用 Notesnook 账号与同步�
 
 | 客户端配置 | 地址 |
 | --- | --- |
-| 网页 | `https://lume.objchen.cn` |
+| 官网 | `https://lume.objchen.cn/` |
+| 网页笔记 | `https://lume.objchen.cn/notes` |
 | Auth | `https://lume.objchen.cn/_auth` |
 | Sync | `https://lume.objchen.cn/_sync` |
 | SSE | `https://lume.objchen.cn/_events` |
@@ -42,8 +43,22 @@ PY
 1. 在 QQG 安装 Docker Compose v2，将 `deploy/server` 和 `deploy/family-api` 放在 `/opt/lume/`，将 Web 构建产物放在 `/data/lume/web/`。
 2. 在 `/opt/lume/server` 运行 `./initialize.sh`、`docker compose -p lume config --quiet` 和 `docker compose -p lume up -d --build`。初始化生成本机 `.env`、数据库 CA 和证书。环境变量及 `/data/lume` 中的持久化数据需在私有位置备份。
 3. 将 `lume.objchen.cn` 的 DNS A 记录指向 Lisa。先启用 Lisa 配置的 HTTP 段，创建 `/var/www/lume-acme`，再运行 `certbot certonly --webroot -w /var/www/lume-acme -d lume.objchen.cn`。启用完整的 `server/lisa.nginx.conf` 前检查 `nginx -t`，然后 reload。
-4. 通过四个版本端点和 `/_sync/ready` 验证路由。对家庭成员开放注册前配置邮件发送。当前 Compose 使用仅运维可见的 Mailpit，默认关闭注册。
+4. 通过四个版本端点和 `/_sync/ready` 验证路由。移动端使用用户名、密码和家庭邀请码注册。开放注册需配置上游 `DISABLE_SIGNUPS=false` 并在私有 `.env` 中配置 `LUME_SIGNUP_CODE`。网关拦截旧注册入口，Mailpit 供运维查看。生产网页版仍使用上游账号界面，家庭版注册从移动客户端发起。
 
 ## 原生客户端
 
 Lume 源码仓库提供原生依赖的源码构建路径。Android 的 Gradle 构建使用 `-PusePrebuiltAars=false`。iOS 安装 Pods 时使用 `NN_USE_PREBUILT_IOS=0`。Android 发布包需要家庭版的 Android 签名，iOS 家庭版使用相应的 App ID 和签名配置。
+
+## 发布移动安装包
+
+Android 发布使用相同的签名及递增的 Android `versionCode`。iOS 使用递增的 `CFBundleVersion`，导出保留分享扩展和小组件的未签名 IPA。先校验签名及架构，再将两个包传送到 QQG 的私有暂存目录。从部署目录运行：
+
+```sh
+python3 site/publish.py --directory /data/lume/downloads \
+    --android /path/to/Lume-3130-arm64.apk \
+    --ios /path/to/Lume-2211-Unsigned.ipa --version 3.4.16 --android-version-code 3148858
+```
+
+`--android-version-code` 以 `aapt dump badging` 读取的 APK 实际值为准，ARM64 拆包的值与文件名里的构建号不同。发布脚本按文件名和 SHA-256 校验已有版本，将官网和 `latest.json` 一并切换。App 打开或回到前台时会自动检查，用户也可从设置手动检查。Android 下载并校验 APK 后打开系统安装界面。iOS 打开浏览器下载 IPA，用户保存到「文件」并自行签名安装。
+
+部署官网时，将 `site/service-worker-prefix.js` 放到现有 Web 的 `service-worker.js` 开头一次，让旧网页的 PWA 继续接管笔记页面，直接从网络读取官网和发布资源。以后替换 Web 构建时保留这段前缀。

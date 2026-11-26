@@ -9,6 +9,7 @@ nx-cloud.env
 .env.local
 .nyc_output
 site
+!deploy/site/
 node_modules.backup
 .nx
 /*.patch

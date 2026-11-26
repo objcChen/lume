@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 import { strings } from "@notesnook/intl";
+import { lumeUsername, usesLumeAccounts, validLumeUsername } from "@notesnook/core";
 import { useRef, useState } from "react";
 import { TextInput } from "react-native";
 import { db } from "../../common/database";
@@ -64,9 +65,16 @@ export const useLogin = (
             setLoading(false);
             return;
           }
-          const mfaInfo = await db.user.authenticateEmail(
-            formRef.current.getValue("email")
-          );
+          const account = formRef.current.getValue("email");
+          if (
+            usesLumeAccounts(SettingsService.getProperty("serverUrls")?.API_HOST) &&
+            validLumeUsername(account)
+          ) {
+            setStep(LoginSteps.passwordAuth);
+            setTimeout(() => passwordInputRef.current?.focus(), 500);
+            break;
+          }
+          const mfaInfo = await db.user.authenticateEmail(account);
 
           if (mfaInfo) {
             TwoFactorVerification.present(
@@ -124,7 +132,7 @@ export const useLogin = (
             undefined,
             sessionExpired
           );
-          finishLogin();
+          await finishLogin();
           break;
         }
       }
@@ -152,7 +160,7 @@ export const useLogin = (
     clearMessage();
     ToastManager.show({
       heading: strings.loginSuccess(),
-      message: strings.loginSuccessDesc(user.email),
+      message: strings.loginSuccessDesc(lumeUsername(user.email)),
       type: "success",
       context: "global"
     });

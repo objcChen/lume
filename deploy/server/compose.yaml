@@ -195,6 +195,7 @@ services:
       SHARED_ISSUER: http://identity-server:8264
       SHARED_RESOURCE_SECRET: ${NOTESNOOK_API_SECRET}
       SHARED_INTROSPECTION_URL: ${LUME_ORIGIN}/_auth/connect/introspect
+      LUME_SIGNUP_CODE: ${LUME_SIGNUP_CODE:-}
     depends_on:
       family-db: {condition: service_healthy}
       identity-server: {condition: service_started}
@@ -206,6 +207,7 @@ services:
     volumes:
       - ./qqg.nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ${LUME_WEB_DIR:?web distribution directory required}:/usr/share/nginx/html:ro
+      - ${LUME_DATA_DIR}/downloads:/var/www/lume:ro
     depends_on:
       - identity-server
       - notesnook-server

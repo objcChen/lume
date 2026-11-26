@@ -20,6 +20,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 import { User, UserKeys } from "../types.js";
 import http, { RequestError } from "../utils/http.js";
 import constants from "../utils/constants.js";
+import {
+  lumeAccountAddress,
+  lumeUsername,
+  usesLumeAccounts,
+  validLumeUsername
+} from "../utils/lume-account.js";
 import TokenManager from "./token-manager.js";
 import { EV, EVENTS } from "../common.js";
 import { HealthCheck } from "./healthcheck.js";
@@ -100,16 +106,27 @@ class UserManager {
     if (!user) return;
   }
 
-  async signup(email: string, password: string) {
-    email = email.toLowerCase();
+  async signup(email: string, password: string, inviteCode?: string) {
+    const lume = usesLumeAccounts(constants.API_HOST);
+    email = lume ? lumeAccountAddress(email) : email.toLowerCase();
+    if (lume && !inviteCode) throw new Error("需要填写邀请码。");
 
     const hashedPassword = await this.db.storage().hash(password, email);
     await this.tokenManager.saveToken(
-      await http.post(`${constants.API_HOST}${ENDPOINTS.signup}`, {
-        email,
-        password: hashedPassword,
-        client_id: "notesnook"
-      })
+      lume
+        ? await http.post(
+            new URL("/family-api/v1/signup", constants.API_HOST).href,
+            {
+              username: lumeUsername(email),
+              password: hashedPassword,
+              code: inviteCode
+            }
+          )
+        : await http.post(`${constants.API_HOST}${ENDPOINTS.signup}`, {
+            email,
+            password: hashedPassword,
+            client_id: "notesnook"
+          })
     );
 
     // stored by setMasterKey, so a failed signup stores nothing
@@ -190,6 +207,27 @@ class UserManager {
     if (!email || !password) throw new Error("email & password are required.");
 
     const token = await this.tokenManager.getToken();
+    if (usesLumeAccounts(constants.API_HOST) && validLumeUsername(email)) {
+      email = lumeAccountAddress(email);
+      try {
+        const hash = await this.db.storage().hash(password, email);
+        await this.tokenManager.saveToken(
+          await http.post(`${constants.AUTH_HOST}${ENDPOINTS.token}`, {
+            grant_type: "password",
+            client_id: "notesnook",
+            scope: "notesnook.sync offline_access IdentityServerApi",
+            username: email,
+            password: hash
+          })
+        );
+        await this.completeLogin(password, false, sessionExpired);
+      } catch (e) {
+        if (token) await this.tokenManager.saveToken(token);
+        else await this.db.kv().delete("token");
+        throw e;
+      }
+      return;
+    }
     if (!token || token.scope !== "auth:grant_types:mfa_password")
       throw new Error("No token found.");
 
@@ -233,21 +271,28 @@ class UserManager {
           })
       );
 
-      // stored by setMasterKey, so a failed login stores nothing
-      const user = await this.getRemoteUser();
-      if (!user) throw new Error("Failed to fetch user.");
-
-      if (!sessionExpired) {
-        await this.db.setLastSynced(0);
-        await this.db.syncer.devices.register();
-      }
-
-      await this.setMasterKey(user, { password, usesFallback });
-      this.db.eventManager.publish(EVENTS.userLoggedIn, user);
+      await this.completeLogin(password, usesFallback, sessionExpired);
     } catch (e) {
       await this.tokenManager.saveToken(token);
       throw e;
     }
+  }
+
+  private async completeLogin(
+    password: string,
+    usesFallback: boolean,
+    sessionExpired?: boolean
+  ) {
+    const user = await this.getRemoteUser();
+    if (!user) throw new Error("Failed to fetch user.");
+
+    if (!sessionExpired) {
+      await this.db.setLastSynced(0);
+      await this.db.syncer.devices.register();
+    }
+
+    await this.setMasterKey(user, { password, usesFallback });
+    this.db.eventManager.publish(EVENTS.userLoggedIn, user);
   }
 
   async getSessions() {

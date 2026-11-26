@@ -35,6 +35,7 @@ import NetInfo, { NetInfoSubscription } from "@react-native-community/netinfo";
 import dayjs from "dayjs";
 import React, { useCallback, useEffect, useRef } from "react";
 import {
+  Alert,
   AppState,
   AppStateStatus,
   EmitterSubscription,
@@ -48,6 +49,7 @@ import {
 import { checkVersion } from "react-native-check-version";
 import Config from "react-native-config";
 import * as RNIap from "react-native-iap";
+import RNRestart from "react-native-restart";
 import { DatabaseLogger, db, setupDatabase } from "../common/database";
 import { initializeLogger } from "../common/database/logger";
 import { MMKV } from "../common/database/mmkv";
@@ -80,6 +82,7 @@ import {
   setRecoveryKeyMessage,
   setUpdateAvailableMessage
 } from "../services/message";
+import { checkLumeUpdate, isLumeBuild } from "../services/lume-update";
 import Navigation from "../services/navigation";
 import { NotePreviewWidget } from "../services/note-preview-widget";
 import { PinnedNotesWidget } from "../services/pinned-notes-widget";
@@ -175,7 +178,10 @@ const onAppOpenedFromURL = async (event: {
   try {
     if (url.startsWith("https://app.notesnook.com/account/verified")) {
       await onUserEmailVerified();
-    } else if (url.startsWith("ShareMedia://QuickNoteWidget")) {
+    } else if (
+      url.startsWith("ShareMedia://QuickNoteWidget") ||
+      url.startsWith("nnfamilyfull://QuickNoteWidget")
+    ) {
       editorState().movedAway = false;
       eSendEvent(eOnLoadNote, { newNote: true });
       fluidTabsRef.current?.goToPage("editor", false);
@@ -420,7 +426,7 @@ const setAppMessage = async () => {
     return;
   }
   useMessageStore.getState().setAnnouncement();
-  checkAppUpdateAvailable();
+  if (!isLumeBuild) checkAppUpdateAvailable();
 };
 
 const doAppLoadActions = async () => {
@@ -524,8 +530,15 @@ const initializeDatabase = async (password?: string) => {
       await db.init();
       Sync.run();
     } catch (e) {
-      DatabaseLogger.error(e as Error);
-      ToastManager.error(e as Error, "Error initializing database", "global");
+      const error = e instanceof Error ? e : new Error(String(e));
+      DatabaseLogger.error(error, "Error initializing database");
+      const message = error.message.includes("could not be found in the Keystore")
+        ? strings.databaseSetupFailed()
+        : error.message;
+      Alert.alert(strings.error(), message, [
+        { text: strings.retry(), onPress: () => RNRestart.restart() }
+      ]);
+      return;
     }
   }
 
@@ -869,8 +882,14 @@ export const useAppEvents = () => {
       reconnectSSE();
     };
 
+    const checkForLumeUpdates = () => {
+      if (!__DEV__ && SettingsService.getProperty("checkForUpdates"))
+        void checkLumeUpdate();
+    };
+
     const onAppStateChanged = async (state: AppStateStatus) => {
       if (state === "active") {
+        checkForLumeUpdates();
         dismissAndResetKeyboard();
         notifee.setBadgeCount(0);
         updateStatusBarColor();
@@ -923,10 +942,12 @@ export const useAppEvents = () => {
       }
     };
 
-    let sub: NativeEventSubscription;
+    let sub: NativeEventSubscription | undefined;
+    let foregroundTimer: ReturnType<typeof setTimeout> | undefined;
     if (!isAppLoading && !appLocked) {
-      setTimeout(() => {
+      foregroundTimer = setTimeout(() => {
         sub = AppState.addEventListener("change", onAppStateChanged);
+        checkForLumeUpdates();
       }, 1000);
 
       refValues.current.removeInternetStateListener = NetInfo.addEventListener(
@@ -937,6 +958,7 @@ export const useAppEvents = () => {
       refValues.current?.removeInternetStateListener &&
         // eslint-disable-next-line react-hooks/exhaustive-deps
         refValues.current?.removeInternetStateListener();
+      clearTimeout(foregroundTimer);
       sub?.remove();
       unsubscribePurchaseListeners();
     };
