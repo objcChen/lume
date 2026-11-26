@@ -378,7 +378,7 @@ const TabBar = (props: SimpleTabBarProps) => {
                   />
                 </Pressable>
                 <IconButton
-                  name="book-plus-outline"
+                  name="notebook-plus"
                   testID="sidebar-create-notebook"
                   accessibilityLabel={strings.addNotebook()}
                   onPress={presentAddNotebook}

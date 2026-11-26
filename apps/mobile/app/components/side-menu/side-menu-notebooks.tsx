@@ -122,7 +122,7 @@ export const SideMenuNotebooks = () => {
     return (
       <Button
         title={strings.addNotebook()}
-        icon="book-plus-outline"
+        icon="notebook-plus"
         type="secondary"
         testID="sidebar-create-first-notebook"
         onPress={presentAddNotebook}
