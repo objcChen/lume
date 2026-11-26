@@ -57,7 +57,7 @@ export const Home = ({ navigation, route }: NavigationProps<"Notes">) => {
         hasSearch={true}
         onSearch={() => {
           Navigation.push("Search", {
-            placeholder: strings.searchInRoute(route.name),
+            placeholder: strings.search(),
             type: "note",
             title: route.name,
             route: route.name,

@@ -27,7 +27,6 @@ import { eAfterSync } from "../utils/events";
 import { NotesnookModule, ShortcutInfo } from "../utils/notesnook-module";
 import { useFavoriteStore } from "./use-favorite-store";
 import { useMenuStore } from "./use-menu-store";
-import { useMonographStore } from "./use-monograph-store";
 import { useNotebookStore } from "./use-notebook-store";
 import { useNoteStore } from "./use-notes-store";
 import { useRelationStore } from "./use-relation-store";
@@ -149,5 +148,4 @@ export function clearAllStores() {
   useMenuStore.getState().clearAll();
   useTrashStore.getState().clear();
   useReminderStore.getState().clear();
-  useMonographStore.getState().clear();
 }

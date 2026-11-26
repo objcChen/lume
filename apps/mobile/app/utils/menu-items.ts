@@ -18,11 +18,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 import { Item, ItemType } from "@notesnook/core";
-import { Monographs } from "../screens/notes/monographs";
-import Navigation from "../services/navigation";
 
 export type SideMenuItem = {
-  dataType?: ItemType | "monograph";
+  dataType?: ItemType;
   data?: Item;
   title: string;
   id: string;
@@ -64,17 +62,6 @@ export const MenuItemsList: SideMenuItem[] = [
     id: "Reminders",
     title: "Reminders",
     icon: "bell",
-    type: "side-menu-item"
-  },
-  {
-    dataType: "monograph",
-    id: "Monographs",
-    title: "Monographs",
-    icon: "text-box-multiple-outline",
-    onPress: () => {
-      Navigation.closeDrawer();
-      Monographs.navigate();
-    },
     type: "side-menu-item"
   },
   {

@@ -41,7 +41,7 @@ export type NotebookScreenParams = {
 };
 
 export type NotesScreenParams = {
-  type: "tag" | "color" | "monograph";
+  type: "tag" | "color";
   id: string;
   item?: Tag | Color;
   canGoBack?: boolean;
@@ -93,14 +93,12 @@ export interface RouteParams extends ParamListBase {
   ColoredNotes: NotesScreenParams;
   TopicNotes: NotesScreenParams;
   Archive: GenericRouteParam;
-  Monographs: NotesScreenParams;
   Reminders: GenericRouteParam;
   SettingsGroup: GenericRouteParam;
   FluidPanelsView: { initialPage?: "editor" | "home" };
   AppLock: GenericRouteParam;
   Settings: GenericRouteParam;
   Auth: AuthParams;
-  FamilyNotes: undefined;
   LinkNotebooks: {
     noteIds: string[];
   };

@@ -44,7 +44,6 @@ import {
 import { WebViewMessageEvent } from "react-native-webview";
 import { DatabaseLogger, db } from "../../../common/database";
 import downloadAttachment from "../../../common/filesystem/download-attachment";
-import { AuthMode } from "../../../components/auth/common";
 import { Properties } from "../../../components/properties";
 import EditorTabs from "../../../components/sheets/editor-tabs";
 import { Issue } from "../../../components/sheets/github/issue";
@@ -59,7 +58,9 @@ import {
   eUnSubscribeEvent,
   presentSheet
 } from "../../../services/event-manager";
+import { saveSharedUpdate } from "../../../services/lume-sharing";
 import Navigation from "../../../services/navigation";
+import { runNoteModel, selectedModel } from "../../../services/models";
 import SettingsService from "../../../services/settings";
 import useNavigationStore from "../../../stores/use-navigation-store";
 import { useRelationStore } from "../../../stores/use-relation-store";
@@ -74,7 +75,6 @@ import {
   eOnExitEditor,
   eOnLoadNote,
   eOpenFullscreenEditor,
-  eOpenPublishNoteDialog,
   eUnlockWithBiometrics,
   eUnlockWithPassword
 } from "../../../utils/events";
@@ -90,51 +90,6 @@ import { editorState, openInternalLink } from "./utils";
 import filesystem from "../../../common/filesystem";
 import ReactNativeBlobUtil from "react-native-blob-util";
 import { ShareComponent } from "../../../components/sheets/export-notes/share";
-
-const publishNote = async () => {
-  const user = useUserStore.getState().user;
-  if (!user) {
-    ToastManager.show({
-      heading: strings.loginRequired(),
-      context: "global",
-      func: () => {
-        Navigation.navigate("Auth", {
-          mode: AuthMode.login
-        });
-      },
-      actionText: strings.login()
-    });
-    return;
-  }
-
-  if (!user?.isEmailConfirmed) {
-    ToastManager.show({
-      heading: strings.emailNotConfirmed(),
-      context: "global"
-    });
-    return;
-  }
-  const noteId = useTabStore
-    .getState()
-    .getNoteIdForTab(useTabStore.getState().currentTab!);
-
-  if (noteId) {
-    const note = await db.notes?.note(noteId);
-    const locked = note && (await db.vaults.itemExists(note));
-    if (locked) {
-      ToastManager.show({
-        heading: strings.lockedNotesPublishFailed(),
-        type: "error",
-        context: "global"
-      });
-      return;
-    }
-    if (editorState().isFocused) {
-      editorState().isFocused = true;
-    }
-    eSendEvent(eOpenPublishNoteDialog, note);
-  }
-};
 
 const showActionsheet = async () => {
   const noteId = useTabStore
@@ -387,6 +342,7 @@ export const useEditorEvents = (
 
       if (
         editorMessage.type !== EditorEvents.familyNote &&
+        editorMessage.type !== EditorEvents.sharedUpdate &&
         editorMessage.hasTimeout && editorMessage.resolverId
       ) {
         editor.postMessage(NativeEvents.resolve, {
@@ -412,6 +368,22 @@ export const useEditorEvents = (
       const saveNoteId = editorMessage.noteId || noteId;
 
       switch (editorMessage.type) {
+        case EditorEvents.sharedUpdate: {
+          const { key, updateId, update } = editorMessage.value || {};
+          let saved = false;
+          try {
+            if (editorMessage.noteId && typeof key === "string" && typeof updateId === "string" && typeof update === "string") {
+              saved = await saveSharedUpdate(editorMessage.noteId, key, updateId, update);
+            }
+          } catch (error) {
+            ToastManager.error(error as Error, undefined, "local");
+          }
+          await editor.postMessage(NativeEvents.resolve, {
+            data: saved,
+            resolverId: editorMessage.resolverId
+          }, editorMessage.tabId);
+          break;
+        }
         case EditorEvents.content:
           DatabaseLogger.log("EditorEvents.content");
           editor.saveContent({
@@ -470,6 +442,7 @@ export const useEditorEvents = (
           await AddReminder.forNote(note);
           break;
         case EditorEvents.familyNote: {
+          const value = editorMessage.value;
           const access = familyNoteAccess(() => {
             const tabs = useTabStore.getState();
             const session = tabs.getTab(tabs.currentTab)?.session;
@@ -479,11 +452,38 @@ export const useEditorEvents = (
               return;
             return { userId: account, noteId: session.noteId };
           }, db, async () => (await isFeatureAvailable("tags")).isAllowed);
-          let result: string | boolean | undefined;
+          let result: unknown;
           try {
-            if (editorMessage.value?.action === "inspect") result = await access.inspect();
-            else if (editorMessage.value?.action === "attach") {
-              result = await access.attach(editorMessage.value.scope, editorMessage.value.tag);
+            if (value?.action === "models") {
+              const account = useUserStore.getState().user?.id;
+              if (account && await access.inspect()) {
+                const describe = (role: "main" | "light") => {
+                  const selection = selectedModel(account, role);
+                  return selection && {
+                    provider: selection.provider.id,
+                    model: selection.model,
+                    base: selection.provider.base
+                  };
+                };
+                result = { main: describe("main"), light: describe("light") };
+              }
+            } else if (value?.action === "generate") {
+              const account = useUserStore.getState().user?.id;
+              const authorize = async () => typeof value.scope === "string" &&
+                value.scope === await access.inspect() && account === useUserStore.getState().user?.id;
+              if (!account || !(await authorize()) || typeof value.input !== "string" ||
+                  (value.kind !== "rewrite" && value.kind !== "tags")) {
+                result = { error: "这篇笔记当前不可用于 AI。" };
+              } else {
+                try {
+                  result = { text: await runNoteModel(account, value.kind, value.input, authorize, value.expected) };
+                } catch (error) {
+                  result = { error: error instanceof Error ? error.message : "模型请求失败。" };
+                }
+              }
+            } else if (value?.action === "inspect") result = await access.inspect();
+            else if (value?.action === "attach") {
+              result = await access.attach(value.scope, value.tag);
               if (result && noteId) {
                 useTagStore.getState().refresh();
                 useRelationStore.getState().update();
@@ -664,9 +664,6 @@ export const useEditorEvents = (
             );
           }
 
-          break;
-        case EditorEvents.monograph:
-          publishNote();
           break;
         case EditorEvents.properties:
           showActionsheet();

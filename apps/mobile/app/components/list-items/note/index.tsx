@@ -29,6 +29,7 @@ import { EntityLevel, decode } from "entities";
 import React from "react";
 import { View } from "react-native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import { useLumeSharing } from "../../../services/lume-sharing";
 import { useIsCompactModeEnabled } from "../../../hooks/use-is-compact-mode-enabled";
 import useNavigationStore, {
   RouteParams
@@ -98,6 +99,7 @@ const NoteItem = ({
   const primaryColors = isEditingNote ? colors.selected : colors.primary;
   const selectionMode = useSelectionStore((state) => state.selectionMode);
   const [selected] = useIsSelected(item);
+  const shared = useLumeSharing((state) => state.noteIds[item.id]);
   return (
     <>
       <View
@@ -122,14 +124,13 @@ const NoteItem = ({
           </Paragraph>
         )}
 
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
         {compactMode ? (
           <Paragraph
             numberOfLines={1}
             color={color?.colorCode || primaryColors.heading}
             size={AppFontSize.sm}
-            style={{
-              paddingRight: 10
-            }}
+            style={{ flexShrink: 1, paddingRight: 10 }}
           >
             {item.title}
           </Paragraph>
@@ -138,13 +139,14 @@ const NoteItem = ({
             numberOfLines={1}
             color={color?.colorCode || primaryColors.heading}
             size={AppFontSize.sm}
-            style={{
-              paddingRight: 10
-            }}
+            style={{ flexShrink: 1, paddingRight: 10 }}
           >
             {item.title}
           </Heading>
         )}
+
+        {shared ? <AppIcon name="share" size={16} color={primaryColors.heading} accessibilityLabel="已共享" /> : null}
+        </View>
 
         {item.headline && !compactMode ? (
           <Paragraph

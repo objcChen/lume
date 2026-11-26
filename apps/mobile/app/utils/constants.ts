@@ -20,10 +20,14 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 import { SubscriptionPlan } from "@notesnook/core";
 import { strings } from "@notesnook/intl";
 import { Platform } from "react-native";
-import { getVersion } from "react-native-device-info";
+import { getBundleId, getVersion } from "react-native-device-info";
 
-// This trial stores its attachments in the private app container.
-export const IOS_APPGROUPID: string | undefined = undefined;
+const lumeFullBundleId = "cn.objchen.family.notesnook.full";
+export const IOS_APPGROUPID: string | undefined =
+  Platform.OS === "ios" &&
+  [lumeFullBundleId, `${lumeFullBundleId}.share`].includes(getBundleId())
+    ? "group.cn.objchen.family.notesnook.full"
+    : undefined;
 export const FILE_SIZE_LIMIT = 500 * 1024 * 1024;
 export const IMAGE_SIZE_LIMIT = 50 * 1024 * 1024;
 

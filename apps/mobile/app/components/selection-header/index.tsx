@@ -52,14 +52,12 @@ export const SelectionHeader = React.memo(
     items,
     type,
     id,
-    renderedInRoute,
-    publishedOnly = false
+    renderedInRoute
   }: {
     items?: VirtualizedGrouping<Item>;
     id?: string;
     type?: ItemType;
     renderedInRoute?: string;
-    publishedOnly?: boolean;
   }) => {
     const menuRef = useRef<Menu>(null);
     const { colors } = useThemeColors();
@@ -173,32 +171,7 @@ export const SelectionHeader = React.memo(
           />
           {!selectedItemsList.length
             ? null
-            : (publishedOnly
-              ? [
-                {
-                  title: strings.unpublish(),
-                  onPress: () => {
-                    presentDialog({
-                      title: strings.doActions.unpublish.note(
-                        selectedItemsList.length
-                      ),
-                      positiveText: strings.unpublish(),
-                      negativeText: strings.cancel(),
-                      positivePress: async () => {
-                        for (const id of selectedItemsList) {
-                          await db.monographs.unpublish(id);
-                        }
-                        Navigation.queueRoutesForUpdate();
-                        clearSelection();
-                      },
-                      positiveType: "errorShade"
-                    });
-                  },
-                  visible: true,
-                  icon: "delete"
-                }
-              ]
-              : [
+            : [
                 {
                   title: strings.manageTags(),
                   onPress: async () => {
@@ -229,10 +202,7 @@ export const SelectionHeader = React.memo(
                   title: strings.unlinkNotebook(),
                   onPress: async () => {
                     if (!id) return;
-                    await db.notes.removeFromNotebook(
-                      id,
-                      ...selectedItemsList
-                    );
+                    await db.notes.removeFromNotebook(id, ...selectedItemsList);
                     updateNotebook(id);
                     Navigation.queueRoutesForUpdate();
                     clearSelection();
@@ -277,9 +247,7 @@ export const SelectionHeader = React.memo(
                     selection.setSelectionMode(undefined);
                   },
                   visible:
-                    type !== "trash" &&
-                    type !== "note" &&
-                    type !== "notebook",
+                    type !== "trash" && type !== "note" && type !== "notebook",
                   icon: "delete"
                 },
                 {
@@ -294,27 +262,26 @@ export const SelectionHeader = React.memo(
                   visible: type === "trash",
                   icon: "delete"
                 }
-              ]
-            ).map((item) =>
-              !item.visible ? null : (
-                <IconButton
-                  size={AppFontSize.lg}
-                  type="plain"
-                  tooltipText={item.title}
-                  tooltipPosition={NativeTooltip.POSITIONS.TOP}
-                  testID={`select-${item.icon}`}
-                  name={item.icon}
-                  key={item.title}
-                  color={colors.primary.icon}
-                  onPress={async () => {
-                    //@ts-ignore
-                    menuRef.current?.hide();
-                    if (Platform.OS === "ios") await sleep(300);
-                    item.onPress();
-                  }}
-                />
-              )
-            )}
+              ].map((item) =>
+                !item.visible ? null : (
+                  <IconButton
+                    size={AppFontSize.lg}
+                    type="plain"
+                    tooltipText={item.title}
+                    tooltipPosition={NativeTooltip.POSITIONS.TOP}
+                    testID={`select-${item.icon}`}
+                    name={item.icon}
+                    key={item.title}
+                    color={colors.primary.icon}
+                    onPress={async () => {
+                      //@ts-ignore
+                      menuRef.current?.hide();
+                      if (Platform.OS === "ios") await sleep(300);
+                      item.onPress();
+                    }}
+                  />
+                )
+              )}
         </View>
 
         <IconButton

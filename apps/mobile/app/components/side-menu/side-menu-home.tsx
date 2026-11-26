@@ -39,7 +39,6 @@ import { MenuItem } from "./menu-item";
 import { PinnedSection } from "./pinned-section";
 import { SideMenuHeader } from "./side-menu-header";
 import { SideMenuNotebooks } from "./side-menu-notebooks";
-import { familyNotesPage } from "../../screens/family-notes";
 
 const drawerItems = MenuItemsList.filter((item) => item.id !== "Notes");
 
@@ -57,7 +56,6 @@ export function SideMenuHome() {
     (state) => state.user?.subscription?.plan
   );
   const user = useUserStore((state) => state.user);
-  const serverUrls = useSettingStore((state) => state.settings.serverUrls);
 
   return (
     <View
@@ -119,13 +117,6 @@ export function SideMenuHome() {
                     );
                   }}
                 />
-                {user && familyNotesPage(serverUrls) ? (
-                  <Button
-                    title="家庭共享"
-                    type="secondary"
-                    onPress={() => Navigation.navigate("FamilyNotes")}
-                  />
-                ) : null}
                 <ColorSection />
                 <PinnedSection />
               </>

@@ -82,6 +82,7 @@ import {
   setRecoveryKeyMessage,
   setUpdateAvailableMessage
 } from "../services/message";
+import { clearLumeSharing, syncLumeSharing } from "../services/lume-sharing";
 import { checkLumeUpdate, isLumeBuild } from "../services/lume-update";
 import Navigation from "../services/navigation";
 import { NotePreviewWidget } from "../services/note-preview-widget";
@@ -89,7 +90,7 @@ import { PinnedNotesWidget } from "../services/pinned-notes-widget";
 import Notifications from "../services/notifications";
 import PremiumService from "../services/premium";
 import SettingsService from "../services/settings";
-import Sync from "../services/sync";
+import Sync, { recycleLegacyNotes } from "../services/sync";
 import { clearAllStores, initAfterSync } from "../stores";
 import { refreshAllStores } from "../stores/create-db-collection-store";
 import { useAttachmentStore } from "../stores/use-attachment-store";
@@ -569,6 +570,23 @@ export const useAppEvents = () => {
     state.syncing
   ]);
   useFeatureManager();
+  const shareAccount = useUserStore((state) => state.user?.id);
+  useEffect(() => {
+    if (!shareAccount || isAppLoading || appLocked) return;
+    syncLumeSharing();
+    const timer = setInterval(syncLumeSharing, 2500);
+    const appState = AppState.addEventListener("change", syncLumeSharing);
+    const removeNetworkListener = NetInfo.addEventListener((state) => {
+      if (state.isConnected && state.isInternetReachable !== false)
+        syncLumeSharing();
+    });
+    return () => {
+      clearInterval(timer);
+      appState.remove();
+      removeNetworkListener();
+      clearLumeSharing();
+    };
+  }, [shareAccount, isAppLoading, appLocked]);
   const syncedOnLaunch = useRef(false);
   const refValues = useRef<
     Partial<{
@@ -591,6 +609,10 @@ export const useAppEvents = () => {
 
   useEffect(() => {
     if (isAppLoading) return;
+
+    void db.user.getUser().then(async (user) => {
+      if (!user && await recycleLegacyNotes()) initAfterSync("full");
+    }).catch((error) => DatabaseLogger.error(error));
 
     // Widgets outlive the app process, so they can be left showing content the app no longer has
     // (most obviously after the user clears app data). Nothing can run at that moment, so the

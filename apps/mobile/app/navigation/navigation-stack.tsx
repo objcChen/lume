@@ -55,7 +55,6 @@ let Search: any = null;
 let Favorites: any = null;
 let Trash: any = null;
 let Reminders: any = null;
-let Monographs: any = null;
 let TaggedNotes: any = null;
 let ColoredNotes: any = null;
 let Archive: any = null;
@@ -260,15 +259,6 @@ const AppNavigation = React.memo(
         />
 
         <AppStack.Screen
-          name="Monographs"
-          getComponent={() => {
-            Monographs =
-              Monographs || require("../screens/notes/monographs").default;
-            return Monographs;
-          }}
-        />
-
-        <AppStack.Screen
           name="Notebook"
           getComponent={() => {
             Notebook = Notebook || require("../screens/notebook").default;
@@ -426,11 +416,6 @@ export const RootNavigation = () => {
           }}
         />
 
-        <RootStack.Screen
-          name="FamilyNotes"
-          options={{ gestureEnabled: false }}
-          getComponent={() => require("../screens/family-notes").default}
-        />
         <RootStack.Screen
           name="LinkNotebooks"
           getComponent={() => {

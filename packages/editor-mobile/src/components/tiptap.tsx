@@ -60,7 +60,12 @@ export default function TiptapEditorWrapper(props: {
                 return typeof scope === "string" ? scope : undefined;
               },
               attach: async (scope, tag) => (await postAsyncWithTimeout(EditorEvents.familyNote,
-                { action: "attach", scope, tag }, tab.id, tab.session?.noteId, undefined, 8000)) === true
+                { action: "attach", scope, tag }, tab.id, tab.session?.noteId, undefined, 8000)) === true,
+              models: async () => await postAsyncWithTimeout(EditorEvents.familyNote,
+                { action: "models" }, tab.id, tab.session?.noteId, undefined, 5000) || {},
+              generate: async (scope, kind, input, expected) => await postAsyncWithTimeout(EditorEvents.familyNote,
+                { action: "generate", scope, kind, input, expected }, tab.id, tab.session?.noteId, undefined, 42000)
+                || { error: "模型请求未完成。" }
             }}
             editor={editor}
             location="bottom"

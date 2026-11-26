@@ -26,6 +26,7 @@ import { AttachmentGroupProgress } from "./attachment-group-progress";
 import { ChangeEmail } from "./change-email";
 import DebugLogs from "./debug";
 import { ConfigureToolbar } from "./editor/configure-toolbar";
+import ModelSettingsScreen from "./model-settings";
 import {
   ApplockTimerPicker,
   BackupReminderPicker,
@@ -49,6 +50,7 @@ import ThemeSelector from "./theme-selector";
 import { TitleFormat } from "./title-format";
 
 export const components: { [name: string]: ReactElement } = {
+  "model-settings": <ModelSettingsScreen />,
   homeselector: <HomePicker />,
   autobackups: <BackupReminderPicker />,
   configuretoolbar: <ConfigureToolbar />,

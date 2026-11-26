@@ -160,6 +160,54 @@ test("list active notes without an active notebook", async () => {
   );
 });
 
+test("recycles legacy unfiled notes once and allows recovery", async () => {
+  const db = await databaseTest();
+  const legacy = await db.notes.add({ ...TEST_NOTE, title: "Legacy unfiled" });
+  const filed = await db.notes.add({ title: "Filed" });
+  const archived = await db.notes.add({ title: "Archived" });
+  const published = await db.notes.add({ title: "Previously published" });
+  const locked = await db.notes.add({ title: "Vault note" });
+  const newer = await db.notes.add({ title: "Created after rollout" });
+  const notebook = await db.notebooks.add({ title: "Notes" });
+  if (!notebook) throw new Error("Could not create notebook");
+  await db.notes.addToNotebook(notebook, filed);
+  await db.notes.archive(true, archived);
+  await db.monographsCollection.add({ id: published, title: "Published" });
+  const vault = await db.vaults.add({ title: "Vault" });
+  await db.relations.add(
+    { id: vault, type: "vault" },
+    { id: locked, type: "note" }
+  );
+
+  const cutoff = Date.now();
+  await db
+    .sql()
+    .updateTable("notes")
+    .where("id", "==", newer)
+    .set({ dateModified: cutoff + 1 })
+    .execute();
+
+  await db.notes.recycleLegacyUnfiled(cutoff, "another-account");
+  expect(await db.notes.note(legacy)).toBeDefined();
+  await db.notes.recycleLegacyUnfiled(cutoff);
+
+  expect(await db.notes.note(legacy)).toBeUndefined();
+  expect((await db.trash.all()).map(({ id }) => id)).toContain(legacy);
+  expect(await db.notes.note(filed)).toBeDefined();
+  for (const id of [archived, published, locked]) {
+    expect(await db.notes.note(id)).toBeUndefined();
+    expect((await db.trash.all()).map((item) => item.id)).toContain(id);
+  }
+  expect(await db.notes.note(newer)).toBeDefined();
+
+  await db.trash.restore(legacy);
+  await db.notes.recycleLegacyUnfiled(cutoff + 1000);
+
+  expect(await db.notes.note(legacy)).toMatchObject({
+    title: "Legacy unfiled"
+  });
+});
+
 test("note without a title should get a premade title", () =>
   noteTest().then(async ({ db, id }) => {
     const note = await db.notes.note(id);

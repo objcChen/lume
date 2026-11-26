@@ -37,6 +37,18 @@ let pendingSync: any = undefined;
 let syncTimer: NodeJS.Timeout;
 let lastSyncType = "full";
 
+// All clients use the same rollout cutoff so a note restored on another
+// device is not recycled again when its updated revision syncs here.
+const LEGACY_UNFILED_CUTOFF = Date.UTC(2026, 10, 26, 16, 12);
+
+export async function recycleLegacyNotes(userId?: string) {
+  try {
+    return await db.notes.recycleLegacyUnfiled(LEGACY_UNFILED_CUTOFF, userId);
+  } catch (error) {
+    DatabaseLogger.error(error as Error, "Failed to recycle legacy notes");
+  }
+}
+
 const run = async (
   context = "global",
   forced = false,
@@ -73,6 +85,7 @@ const run = async (
     const user = await db.user.getUser();
 
     if (!user || SettingsService.get().disableSync) {
+      if (!user) await recycleLegacyNotes();
       userstore.setSyncing(false);
       initAfterSync(type != "send" ? "full" : "send");
       pendingSync = undefined;
@@ -87,7 +100,10 @@ const run = async (
       await db.sync({
         type: type,
         force: forced,
-        offlineMode: SettingsService.get().offlineMode
+        offlineMode: SettingsService.get().offlineMode,
+        afterFetch: async () => {
+          await recycleLegacyNotes(user.id);
+        }
       });
 
       if (error) throw error;

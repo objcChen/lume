@@ -36,6 +36,7 @@ import AppIcon from "../ui/AppIcon";
 import { IconButton } from "../ui/icon-button";
 import { Pressable } from "../ui/pressable";
 import Paragraph from "../ui/typography/paragraph";
+import { useLumeSharing } from "../../services/lume-sharing";
 import { useRelationStore } from "../../stores/use-relation-store";
 
 export const NotebookItem = ({
@@ -70,6 +71,7 @@ export const NotebookItem = ({
   disableExpand?: boolean;
 }) => {
   const notebook = item.notebook;
+  const shared = useLumeSharing((state) => state.notebookIds[notebook.id]);
   const isFocused = focused;
   const { totalNotes, getTotalNotes } = useTotalNotes("notebook");
   const updater = useRelationStore((state) => state.updater);
@@ -206,6 +208,7 @@ export const NotebookItem = ({
           >
             {notebook?.title}
           </Paragraph>
+          {shared ? <AppIcon name="share" size={16} accessibilityLabel="已共享" /> : null}
         </View>
 
         <View

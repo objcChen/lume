@@ -127,7 +127,9 @@ export const Header = ({
           <Paragraph>
             {selectionMode
               ? strings.itemsSelected(selectedItemsList.length)
-              : strings.searchInRoute(title)}
+              : renderedInRoute === "Notes"
+                ? strings.search()
+                : strings.searchInRoute(title)}
           </Paragraph>
         ) : (
           <Heading size={AppFontSize.lg}>{title}</Heading>

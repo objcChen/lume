@@ -11,6 +11,8 @@ from waitress import serve
 from werkzeug.exceptions import HTTPException
 
 from identity import Identity, valid_subject
+from integrated import register_integrated_sharing
+
 from registration import register_signup
 
 MAX_UPDATE = 256 * 1024
@@ -54,6 +56,8 @@ def create_app(config=None):
     app = Flask(__name__, static_folder=None)
     app.config["MAX_CONTENT_LENGTH"] = MAX_UPDATE
     register_signup(app, config.get("LUME_SIGNUP_CODE", ""))
+    register_integrated_sharing(app, dsn, config)
+
 
     @app.before_request
     def authenticate():

@@ -1586,12 +1586,26 @@ export function getSettingsGroups(): SettingSection[] {
       ]
     },
     {
+      id: "models",
+      name: "模型",
+      sections: [
+        {
+          id: "model-settings",
+          name: "模型",
+          icon: "brain",
+          type: "screen",
+          component: "model-settings"
+        }
+      ]
+    },
+    {
       id: "help-support",
       name: strings.helpAndSupport(),
       sections: [
         {
           id: "debugging",
           name: strings.debugging(),
+          description: "查看日志",
           type: "screen",
           icon: "bug",
           sections: [

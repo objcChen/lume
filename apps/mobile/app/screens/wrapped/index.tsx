@@ -772,11 +772,6 @@ function SummarySlide({
                     emoji: "🏷️"
                   },
                   {
-                    title: strings.routes.Monographs(),
-                    count: stats.totalMonographs,
-                    emoji: "☁️"
-                  },
-                  {
                     title: strings.colors(),
                     count: stats.totalColors,
                     emoji: "🟡"

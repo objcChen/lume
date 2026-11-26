@@ -4,7 +4,7 @@
 
 ## 本地运行
 
-需要 Python 3.12、一个专用 PostgreSQL 数据库和自部署 Notesnook 身份服务。运行 `python -m pip install -r requirements.txt` 安装依赖，在私有环境中配置下面的变量，执行 `python shared.py`。服务自动初始化三张表，通过 Waitress 监听 `127.0.0.1:18370`，可用 `SHARED_PORT` 改端口。客户端可通过同源 HTTPS 反向代理接入。
+需要 Python 3.12、一个专用 PostgreSQL 数据库和自部署 Notesnook 身份服务。运行 `python -m pip install -r requirements.txt` 安装依赖，在私有环境中配置下面的变量，执行 `python shared.py`。服务自动初始化数据库表，通过 Waitress 监听 `127.0.0.1:18370`，可用 `SHARED_PORT` 改端口。客户端可通过同源 HTTPS 反向代理接入。
 
 | 变量 | 用途 |
 | --- | --- |
@@ -12,6 +12,7 @@
 | `SHARED_ISSUER` | 必须和 Notesnook 身份服务声明的 issuer 完全相同。自部署实例可在外部 HTTPS 发现端点返回内部 HTTP issuer。该值用于比较令牌声明。 |
 | `SHARED_INTROSPECTION_URL` | 默认 reference 模式使用的身份服务 HTTPS `/connect/introspect` 地址 |
 | `SHARED_RESOURCE_SECRET` | 本机身份服务的 `NOTESNOOK_API_SECRET`，从私有环境传入 |
+| `SHARED_USER_URL` | `/v2/shares/identity` 查询当前账号的可信 Notesnook `/users` 地址，默认 `http://notesnook-server:5264/users`。 |
 | `SHARED_CA_FILE` | 使用私有 CA 时指定 PEM 路径。默认使用系统信任库。 |
 | `SHARED_AUTH_MODE=jwt`、`SHARED_JWKS_URL` | 仅用于签发 RS256 JWT 访问令牌的部署。JWKS 使用预先配置的 HTTPS 公钥地址。 |
 
@@ -37,6 +38,23 @@
 ```
 
 客户端应在本地应用并持久化完整一页后再推进游标，将尚未确认的更新连同稳定 ID 保存在发送队列中。离线重连后，从原游标继续拉取，直到 `has_more` 为 false。空页保留原游标，游标超过当前文档末尾返回 409。授权和序号分配在同一数据库事务中进行，每篇文档的权限变更及写入都按同一行锁串行提交。成员移除后，之后的请求返回 404。已经下载的历史数据仍可能存在于该设备。
+
+## App 内共享协议
+
+`/v2/shares` 支持在笔记和笔记本中直接共享，部署时由 `/family-api/` 转发。客户端上传加密快照、加密更新和针对每个成员包装的密钥。服务使用登录主体与 Notesnook 返回的 Lume 用户名绑定共享公钥。接收方至少要在支持共享的客户端登录并注册一次公钥。
+
+| 操作 | 请求 |
+| --- | --- |
+| 注册共享公钥 | `PUT /v2/shares/identity`，JSON `{"publicKey":"…"}`。同一账号可重试注册相同公钥。 |
+| 按用户名查询公钥 | `GET /v2/shares/identity/{username}`，返回 `subject` 和 `publicKey`。 |
+| 列出可访问的共享 | `GET /v2/shares`。每项包含类型、源 ID、所有者、当前账号的角色和包装密钥、条目列表。所有者还可查看成员用户名。 |
+| 建立共享 | `PUT /v2/shares/{share}`，JSON `{"kind":"note","sourceId":"…","key":"…"}`，笔记本类型为 `notebook`。 |
+| 管理成员 | 所有者向 `/v2/shares/{share}/members/{username}` 发送 `PUT` 授权编辑（JSON `{"key":"…"}`）或 `DELETE` 撤销。 |
+| 存取加密条目 | `GET` 或 `PUT /v2/shares/{share}/entries/{entry}`。写入 JSON `{"revision":0,"cipher":"…"}`，从版本 0 开始提交，过期版本返回 409。 |
+| 拉取加密增量 | `GET /v2/shares/{share}/entries/{entry}/updates?after=0&limit=32`，返回 `updates`（每条 `id`、`seq`、`cipher`）、`next` 和 `has_more`。 |
+| 提交加密增量 | `PUT /v2/shares/{share}/entries/{entry}/updates/{updateId}`，JSON `{"cipher":"…"}`。同一提交者可用相同的 UUID 和密文安全重试。 |
+
+共享和增量 ID 使用 UUID。未经授权的账户无法列出、读取或修改共享内容。创建及读取加密密文时，客户端应遵守 256 KiB 请求体上限。
 
 ## 复验
 

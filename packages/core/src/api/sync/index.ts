@@ -90,6 +90,7 @@ export type SyncOptions = {
   type: "full" | "fetch" | "send";
   force?: boolean;
   offlineMode?: boolean;
+  afterFetch?: () => Promise<void>;
 };
 
 export default class SyncManager {
@@ -195,6 +196,7 @@ export class Sync {
     if (options.type === "fetch" || options.type === "full") {
       await this.fetch(deviceId, options);
       this.logger.info("Data fetched");
+      await options.afterFetch?.();
     }
 
     if (

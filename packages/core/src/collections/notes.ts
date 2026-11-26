@@ -36,10 +36,13 @@ import {
 } from "../types.js";
 import Database from "../api/index.js";
 import { ICollection } from "./collection.js";
-import { SQLCollection } from "../database/sql-collection.js";
+import {
+  MAX_SQL_PARAMETERS,
+  SQLCollection
+} from "../database/sql-collection.js";
 import { isFalse } from "../database/index.js";
 import { logger } from "../logger.js";
-import { addItems, deleteItems } from "../utils/array.js";
+import { addItems, deleteItems, toChunks } from "../utils/array.js";
 import { sql } from "@streetwriters/kysely";
 
 export type ExportOptions = {
@@ -275,7 +278,17 @@ export class Notes implements ICollection {
   }
 
   get unfiled() {
-    return this.all.where((eb) =>
+    return this.unfiledNotes();
+  }
+
+  private unfiledNotes(includeArchived = false) {
+    const notes = includeArchived
+      ? this.collection.createFilter<Note>(
+          (qb) => qb.where(isFalse("dateDeleted")).where(isFalse("deleted")),
+          this.db.options?.batchSize
+        )
+      : this.all;
+    return notes.where((eb) =>
       eb.not(
         eb.exists(
           eb
@@ -291,6 +304,24 @@ export class Notes implements ICollection {
         )
       )
     );
+  }
+
+  async recycleLegacyUnfiled(cutoff: number, expectedUserId?: string) {
+    return this.db.transaction(async (tx) => {
+      const userId = (await tx.user.getUser())?.id;
+      if (userId !== expectedUserId) return;
+      const scope = userId || "local";
+      if ((await tx.kv().read("lumeUnfiledMigration")) === scope) return;
+
+      const ids = await tx.notes.unfiledNotes(true)
+        .where((eb) => eb("notes.dateModified", "<=", cutoff))
+        .ids();
+      for (const chunk of toChunks(ids, MAX_SQL_PARAMETERS)) {
+        await tx.notes.moveToTrash(...chunk);
+      }
+      await tx.kv().write("lumeUnfiledMigration", scope);
+      return ids.length > 0;
+    });
   }
 
   get exportable() {

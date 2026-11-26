@@ -30,6 +30,14 @@ class FixtureIdP(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(value).encode())
 
     def do_GET(self):
+        if self.path == "/users":
+            authorization = self.headers["Authorization"].removeprefix("Bearer ")
+            claims = self.server.tokens.get(authorization)
+            if claims is None:
+                claims = jwt.decode(authorization, options={"verify_signature": False})
+            subject = claims["sub"]
+            self.reply(self.server.profiles.get(subject, {"id": subject}))
+            return
         assert self.path == "/jwks"
         self.reply({"keys": [self.server.jwk]})
 
@@ -87,6 +95,7 @@ class SharedNotes(unittest.TestCase):
             "SHARED_ISSUER": cls.issuer,
             "SHARED_JWKS_URL": origin + "/jwks",
             "SHARED_CA_FILE": str(cert),
+            "SHARED_USER_URL": origin + "/users",
             "SHARED_INTROSPECTION_URL": origin + "/connect/introspect",
             "SHARED_RESOURCE_SECRET": "test-resource-secret",
         }
@@ -98,6 +107,7 @@ class SharedNotes(unittest.TestCase):
             use="sig",
         )
         cls.tokens = server.tokens = {}
+        cls.profiles = server.profiles = {}
         initialize(cls.settings["SHARED_DATABASE_URL"])
         cls.app = create_app(cls.settings)
 
@@ -143,6 +153,208 @@ class SharedNotes(unittest.TestCase):
             data=data,
             content_type="application/octet-stream",
         )
+
+    def share_identities(self):
+        def register():
+            username = "test-" + uuid4().hex[:12]
+            subject = str(uuid4())
+            self.profiles[subject] = {
+                "id": subject,
+                "email": username + "@accounts.lume.objchen.cn",
+            }
+            result = self.call(
+                "PUT",
+                "/v2/shares/identity",
+                subject,
+                json={"publicKey": "key-" + username, "username": "forged"},
+            )
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json["subject"], subject)
+            return subject, username
+
+        return register(), register()
+
+    def test_integrated_sharing_member_revision_and_privacy(self):
+        (owner, username), (member, recipient) = self.share_identities()
+        outsider = str(uuid4())
+        path = "/v2/shares/" + str(uuid4())
+        entry = path + "/entries/note-id"
+        membership = path + "/members/" + recipient.upper()
+        self.assertEqual(
+            self.call("GET", "/v2/shares/identity/forged", owner).status_code, 404
+        )
+        self.assertEqual(
+            self.call("GET", "/v2/shares/identity/" + username, member).json,
+            {"subject": owner, "publicKey": "key-" + username},
+        )
+        self.assertEqual(
+            self.call(
+                "PUT", "/v2/shares/identity", owner, json={"publicKey": "different"}
+            ).status_code,
+            409,
+        )
+        initial = {"kind": "note", "sourceId": "note-id", "key": "owner-wrapped-key"}
+        self.assertEqual(self.call("PUT", path, owner, json=initial).status_code, 201)
+        self.assertEqual(self.call("PUT", path, owner, json=initial).status_code, 200)
+        self.assertEqual(
+            self.call(
+                "PUT", path, owner, json={**initial, "key": "different"}
+            ).status_code,
+            409,
+        )
+        self.assertEqual(
+            self.call(
+                "PUT", membership, owner, json={"key": "wrapped-key"}
+            ).status_code,
+            409,
+        )
+        self.assertEqual(
+            self.call(
+                "PUT", entry, owner, json={"revision": 0, "cipher": "opaque"}
+            ).json["revision"],
+            1,
+        )
+        self.assertEqual(
+            self.call(
+                "PUT", membership, owner, json={"key": "wrapped-key"}
+            ).status_code,
+            204,
+        )
+        self.assertEqual(self.call("GET", "/v2/shares", outsider).json["shares"], [])
+        self.assertEqual(self.call("GET", entry, outsider).status_code, 404)
+        shares = self.call("GET", "/v2/shares", member).json["shares"]
+        self.assertEqual(len(shares), 1)
+        self.assertEqual(shares[0]["key"], "wrapped-key")
+        self.assertEqual(shares[0]["role"], "editor")
+        self.assertEqual(shares[0]["members"], [])
+        owner_shares = self.call("GET", "/v2/shares", owner).json["shares"]
+        self.assertEqual(owner_shares[0]["role"], "owner")
+        self.assertEqual(owner_shares[0]["members"], [recipient])
+        self.assertEqual(
+            shares[0]["entries"], [{"id": "note-id", "revision": 1, "head": 0}]
+        )
+        self.assertEqual(self.call("DELETE", membership, member).status_code, 403)
+        self.assertEqual(self.call("GET", entry, member).json["cipher"], "opaque")
+        self.assertEqual(self.call("DELETE", membership, owner).status_code, 204)
+        self.assertEqual(self.call("GET", entry, member).status_code, 404)
+        self.assertEqual(self.call("GET", "/v2/shares", member).json["shares"], [])
+
+    def test_integrated_sharing_parallel_updates_replay_and_cas(self):
+        (owner, _), (member, recipient) = self.share_identities()
+        path = "/v2/shares/" + str(uuid4())
+        entry = path + "/entries/doc"
+        self.assertEqual(
+            self.call(
+                "PUT",
+                path,
+                owner,
+                json={"kind": "notebook", "sourceId": "root", "key": "wrapped"},
+            ).status_code,
+            201,
+        )
+        self.assertEqual(
+            self.call(
+                "PUT", entry, owner, json={"revision": 0, "cipher": "seed"}
+            ).status_code,
+            201,
+        )
+        self.assertEqual(
+            self.call(
+                "PUT",
+                path + "/members/" + recipient,
+                owner,
+                json={"key": "other-wrapped"},
+            ).status_code,
+            204,
+        )
+        updates = entry + "/updates"
+        credentials = [owner, member] * 3
+        retry = updates + "/" + str(uuid4())
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+            results = list(
+                pool.map(
+                    lambda user: self.call(
+                        "PUT", entry, user, json={"revision": 1, "cipher": user}
+                    ),
+                    [owner, member],
+                )
+            )
+            self.assertEqual(sorted(r.status_code for r in results), [200, 409])
+            results = list(
+                pool.map(
+                    lambda user: self.call(
+                        "PUT", updates + "/" + str(uuid4()), user, json={"cipher": user}
+                    ),
+                    credentials,
+                )
+            )
+            self.assertEqual(sorted(r.json["seq"] for r in results), list(range(1, 7)))
+            results = list(
+                pool.map(
+                    lambda _: self.call("PUT", retry, member, json={"cipher": "same"}),
+                    range(6),
+                )
+            )
+            self.assertEqual(sorted(r.status_code for r in results), [200] * 5 + [201])
+        self.assertEqual(
+            self.call("PUT", retry, owner, json={"cipher": "same"}).status_code, 409
+        )
+        self.assertEqual(
+            self.call("PUT", retry, member, json={"cipher": "other"}).status_code, 409
+        )
+        page = self.call("GET", updates + "?after=3&limit=2", member).json
+        self.assertEqual([update["seq"] for update in page["updates"]], [4, 5])
+        self.assertEqual(page["next"], 5)
+        self.assertTrue(page["has_more"])
+        self.assertEqual(
+            self.call("GET", updates + "?after=8", member).status_code, 409
+        )
+        self.assertEqual(self.call("GET", entry, owner).json["head"], 7)
+        self.assertEqual(
+            self.call("PUT", entry, owner, json={"revision": 2, "cipher": "different seed"}).status_code,
+            409,
+        )
+
+    def test_integrated_sharing_refuses_unverified_username(self):
+        subject = str(uuid4())
+        self.profiles[subject] = {
+            "id": "other",
+            "email": "owner@accounts.lume.objchen.cn",
+        }
+        self.assertEqual(
+            self.call(
+                "PUT", "/v2/shares/identity", subject, json={"publicKey": "any"}
+            ).status_code,
+            403,
+        )
+        self.profiles[subject] = {"id": subject, "email": "owner@example.org"}
+        self.assertEqual(
+            self.call(
+                "PUT", "/v2/shares/identity", subject, json={"publicKey": "any"}
+            ).status_code,
+            403,
+        )
+
+    def test_integrated_sharing_uses_the_reference_token_for_profile_lookup(self):
+        subject = str(uuid4())
+        username = "profile-" + uuid4().hex[:12]
+        self.profiles[subject] = {
+            "id": subject,
+            "email": username.upper() + "@accounts.lume.objchen.cn",
+        }
+        app = create_app(dict(self.settings, SHARED_AUTH_MODE="reference"))
+        reference = uuid4().hex
+        self.tokens[reference] = dict(self.claims(subject), active=True)
+        headers = {"Authorization": "Bearer " + reference, "X-User-ID": "owner"}
+        with app.test_client() as client:
+            response = client.put(
+                "/v2/shares/identity", headers=headers, json={"publicKey": "test-key"}
+            )
+            self.assertEqual(response.status_code, 200)
+            lookup = client.get(f"/v2/shares/identity/{username}", headers=headers)
+            self.assertEqual(lookup.json, {"subject": subject, "publicKey": "test-key"})
+            self.tokens[reference]["active"] = False
+            self.assertEqual(client.get("/v2/shares", headers=headers).status_code, 401)
 
     def test_roles_revocation_and_private_listing(self):
         doc = self.document()

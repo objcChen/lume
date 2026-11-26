@@ -39,9 +39,12 @@ export function RewritePanel({
   // A scope is pinned when the panel opens. Read current authorization again
   // immediately before sending or applying, even if the component stayed mounted.
   const access = useRef(familyNotes).current;
+  const [models, setModels] = useState<Awaited<ReturnType<NonNullable<FamilyNoteAccess["models"]>>>>();
+  const native = Boolean(access?.models);
   useEffect(() => {
     let live = true;
     access?.inspect().then(s => { if (live && typeof s === "string") setScope(s); }).catch(() => {});
+    access?.models?.().then(value => { if (live) setModels(value); }).catch(() => {});
     return () => {live = false;};
   }, [access]);
   const authorized = async () => Boolean(scope && access && await access.inspect() === scope);
@@ -54,6 +57,8 @@ export function RewritePanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [preview, setPreview] = useState("");
+  const active = native ? Boolean(models?.main) : enabled;
+  const canTag = native ? Boolean(models?.light) : enabled;
 
   useEffect(() => {
     const element = dialog.current!;
@@ -70,7 +75,7 @@ export function RewritePanel({
   }
 
   async function generate() {
-    if (!enabled || !selection || request.current) return;
+    if (!active || !selection || request.current) return;
     if (!isCurrent(selection)) {
       setError("笔记已变化，请重新选择原文。");
       return;
@@ -83,13 +88,15 @@ export function RewritePanel({
     try {
       if (!await authorized() || !isCurrent(selection) || controller.signal.aborted)
         throw new Error("这篇笔记当前不可用于 AI。");
-      const url = modelURL(settings.base);
-      const text = await requestRewrite(
-        url,
-        settings.model,
-        selection.text,
-        controller.signal
-      );
+      let text: string;
+      if (native) {
+        if (!access?.generate || !scope || !models?.main) throw new Error("请先在设置中选择主模型。");
+        const result = await access.generate(scope, "rewrite", selection.text, models.main);
+        if ("error" in result) throw new Error(result.error);
+        text = result.text;
+      } else {
+        text = await requestRewrite(modelURL(settings.base), settings.model, selection.text, controller.signal);
+      }
       if (controller.signal.aborted) return;
       if (
         !(await authorized()) ||
@@ -124,11 +131,13 @@ export function RewritePanel({
       }}
     >
       <h2>{tagsOpen ? "当前笔记的建议标签" : "AI 改写选区"}</h2>
-      {tagsOpen && access && scope ? <TagSuggestions editor={editor} scope={scope} access={access} base={settings.base} model={settings.model} close={close} /> : <>
-      {enabled && access && scope && !busy && !preview &&
+      {tagsOpen && access && scope ? <TagSuggestions editor={editor} scope={scope} access={access} base={models?.light?.base ?? settings.base} model={models?.light?.model ?? settings.model} nativeModel={models?.light} close={close} /> : <>
+      {canTag && access && scope && !busy && !preview &&
         <button type="button" onClick={() => setTagsOpen(true)}>为当前笔记建议标签</button>}
-      {enabled && !scope && <p>仅支持当前账号可编辑的普通笔记。保险库和仅本机笔记不会发送。</p>}
-      {!enabled ? (
+      {(active || canTag) && !scope && <p>仅支持当前账号可编辑的普通笔记。保险库和仅本机笔记不会发送。</p>}
+      {!active && native ? (
+        <p>在设置 → 模型中选择主模型后，就可以改写选区。</p>
+      ) : !active ? (
         <>
           <label>
             家庭模型 API 地址
@@ -159,9 +168,9 @@ export function RewritePanel({
       ) : (
         <>
           <p>
-            家庭模型：{settings.model} · {settings.base}
+            模型：{models?.main?.model ?? settings.model} · {models?.main?.base ?? settings.base}
           </p>
-          {!preview && !busy && (
+          {!native && !preview && !busy && (
             <button
               type="button"
               onClick={() => {
@@ -190,7 +199,7 @@ export function RewritePanel({
                 </>
               ) : (
                 <p>
-                  点「发送选区」会把上方原文发送给这个模型。请确认这是你的自托管服务。
+                  点「发送选区并预览」会把上方原文发送给这个模型服务。
                 </p>
               )}
             </>
@@ -202,7 +211,7 @@ export function RewritePanel({
         <button type="button" onClick={close}>
           取消
         </button>
-        {!enabled && (
+        {!native && !active && (
           <button
             type="button"
             disabled={!settings.base.trim() || !settings.model.trim()}
@@ -223,7 +232,7 @@ export function RewritePanel({
             保存并启用
           </button>
         )}
-        {enabled &&
+        {active &&
           selection &&
           (preview ? (
             <button
@@ -238,7 +247,7 @@ export function RewritePanel({
           ) : (
             <button
               type="button"
-              disabled={!scope || busy || !settings.base.trim() || !settings.model.trim()}
+              disabled={!scope || busy}
               onClick={generate}
             >
               {busy ? "正在生成…" : "发送选区并预览"}

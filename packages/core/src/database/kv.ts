@@ -25,6 +25,7 @@ import { User } from "../types.js";
 interface KV {
   v: number;
   lastSynced: number;
+  lumeUnfiledMigration: string;
   user: User;
   token: Token;
   monographs: string[];
@@ -44,6 +45,7 @@ interface KV {
 export const KEYS: (keyof KV)[] = [
   "v",
   "lastSynced",
+  "lumeUnfiledMigration",
   "user",
   "token",
   "monographs",

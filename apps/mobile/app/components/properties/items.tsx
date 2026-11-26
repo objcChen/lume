@@ -39,7 +39,6 @@ const TOP_BAR_ITEMS: ActionId[] = [
   "favorite",
   "archive",
   "lock-unlock",
-  "publish",
   "local-only",
   "read-only",
   "pin-to-notifications",
@@ -54,6 +53,7 @@ const BOTTOM_BAR_ITEMS: ActionId[] = [
   "attachments",
   "references",
   "copy",
+  "share-account",
   "share",
   "export",
   "copy-link",
@@ -67,6 +67,7 @@ const COLUMN_BAR_ITEMS: ActionId[] = [
   "select",
   "add-notebook",
   "edit-notebook",
+  "share-account",
   "move-notes",
   "move-notebook",
   "edit-reminder",
@@ -136,7 +137,7 @@ export const Items = ({
     );
 
   const columnItems = selectedActions
-    .filter((item) => COLUMN_BAR_ITEMS.indexOf(item.id) > -1)
+    .filter((action) => COLUMN_BAR_ITEMS.includes(action.id) && (action.id !== "share-account" || item.type === "notebook"))
     .sort((a, b) =>
       COLUMN_BAR_ITEMS.indexOf(a.id) > COLUMN_BAR_ITEMS.indexOf(b.id) ? 1 : -1
     );

@@ -18,13 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 import { resolveItems } from "@notesnook/common";
-import {
-  Color,
-  FilteredSelector,
-  Note,
-  Tag,
-  VirtualizedGrouping
-} from "@notesnook/core";
+import { Color, Note, Tag, VirtualizedGrouping } from "@notesnook/core";
 import { strings } from "@notesnook/intl";
 import React, { useEffect, useRef, useState } from "react";
 import { db } from "../../common/database";
@@ -59,16 +53,11 @@ export interface RouteProps<T extends RouteName> extends NavigationProps<T> {
   focusControl?: boolean;
   canGoBack?: boolean;
   rightButtons?: (params: NotesScreenParams) => HeaderRightButton[];
-  title?: string;
-  searchItems?: () => FilteredSelector<Note>;
-  publishedOnly?: boolean;
-  listControls?: React.ReactNode;
 }
 
 function getItemType(routeName: RouteName) {
   if (routeName === "TaggedNotes") return "tag";
   if (routeName === "ColoredNotes") return "color";
-  if (routeName === "Monographs") return "monograph";
   return "note";
 }
 
@@ -78,23 +67,17 @@ const NotesPage = ({
   get,
   placeholder,
   onPressFloatingButton,
-  focusControl = true,
-  title: routeTitle,
-  searchItems,
-  publishedOnly = false,
-  listControls
-}: RouteProps<"NotesPage" | "TaggedNotes" | "Monographs" | "ColoredNotes">) => {
+  focusControl = true
+}: RouteProps<"NotesPage" | "TaggedNotes" | "ColoredNotes">) => {
   const params = useRef<NotesScreenParams>(
     route?.params || ({} as NotesScreenParams)
   );
   const [notes, setNotes] = useState<VirtualizedGrouping<Note>>();
   const [loadingNotes, setLoadingNotes] = useState(true);
-  const isMonograph = route.name === "Monographs";
   const [item, setItem] = useState<Tag | Color | undefined>(
     params.current.item
   );
-  const title =
-    routeTitle || (item?.type === "tag" ? "#" + item.title : item?.title);
+  const title = item?.type === "tag" ? "#" + item.title : item?.title;
   const accentColor =
     route.name === "ColoredNotes" ? (item as Color)?.colorCode : undefined;
   const updateOnFocus = useRef(false);
@@ -123,12 +106,11 @@ const NotesPage = ({
     const { id } = params.current;
     useNavigationStore.getState().setFocusedRouteId(id || route.name);
 
-    !isMonograph &&
-      setOnFirstSave({
-        type: getItemType(route.name),
-        id: id
-      });
-  }, [isMonograph, route.name]);
+    setOnFirstSave({
+      type: getItemType(route.name),
+      id: id
+    });
+  }, [route.name]);
 
   const onRequestUpdate = React.useCallback(
     async (data?: NotesScreenParams) => {
@@ -204,11 +186,9 @@ const NotesPage = ({
         title={title}
         canGoBack={params?.current?.canGoBack}
         hasSearch={true}
-        id={route.name === "Monographs" ? "Monographs" : params?.current?.id}
+        id={params.current?.id}
         onSearch={() => {
-          const selector =
-            searchItems?.() ||
-            (item && db.relations.from(item, "note").selector);
+          const selector = item && db.relations.from(item, "note").selector;
 
           if (!selector) return;
 
@@ -223,7 +203,6 @@ const NotesPage = ({
         onPressDefaultRightButton={onPressFloatingButton}
       />
 
-      {listControls}
       <DelayLayout color={accentColor} wait={loadingNotes}>
         <List
           data={notes}
@@ -234,14 +213,12 @@ const NotesPage = ({
           renderedInRoute={route.name}
           id={params.current?.id}
           type={params.current?.item?.type}
-          headerTitle={title || strings.monographs()}
+          headerTitle={title || strings.yourNotes()}
           customAccentColor={accentColor}
           placeholder={placeholder}
         />
 
-        {!publishedOnly &&
-        ((notes?.placeholders && (notes?.placeholders?.length || 0) > 0) ||
-          isFocused) ? (
+        {!!notes?.placeholders?.length || isFocused ? (
           <FloatingButton
             color={accentColor}
             onPress={onPressFloatingButton}
@@ -254,7 +231,6 @@ const NotesPage = ({
         items={notes}
         type="note"
         renderedInRoute={route.name}
-        publishedOnly={publishedOnly}
       />
     </>
   );

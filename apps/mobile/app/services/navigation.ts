@@ -57,9 +57,7 @@ const routeNames = {
   TaggedNotes: "TaggedNotes",
   ColoredNotes: "ColoredNotes",
   TopicNotes: "TopicNotes",
-  Monographs: "Monographs",
   Auth: "Auth",
-  FamilyNotes: "FamilyNotes",
   Intro: "Intro",
   Welcome: "Welcome",
   AppLock: "AppLock",
@@ -98,7 +96,6 @@ const routeUpdateFunctions: {
   TaggedNotes: (params) => eSendEvent("TaggedNotes", params),
   ColoredNotes: (params) => eSendEvent("ColoredNotes", params),
   TopicNotes: (params) => eSendEvent("TopicNotes", params),
-  Monographs: (params) => eSendEvent("Monographs", params),
   Reminders: () => useReminderStore.getState().refresh(),
   Search: () => eSendEvent(eOnRefreshSearch),
   Archive: () => useArchivedStore.getState().refresh()

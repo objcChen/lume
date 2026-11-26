@@ -29,6 +29,7 @@ import {
   MutableRefObject,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState
 } from "react";
@@ -42,6 +43,7 @@ import {
 } from "../utils";
 import { injectCss, transform } from "../utils/css";
 import { EditorEvents } from "../utils/editor-events";
+import { SharedDocument, SharedDocumentState } from "../utils/shared-document";
 import { pendingSaveRequests } from "../utils/pending-saves";
 import { useTabContext, useTabStore } from "./useTabStore";
 
@@ -141,6 +143,18 @@ export function useEditorController({
     scroll: null
   });
   const hasRestored = useRef(false);
+  const sharedDocument = useRef<SharedDocument>();
+  const sharedNoteId = useRef<string>();
+
+  const detachSharedDocument = useCallback(() => {
+    sharedDocument.current?.destroy();
+    sharedDocument.current = undefined;
+    sharedNoteId.current = undefined;
+  }, []);
+  useLayoutEffect(() => {
+    if (sharedNoteId.current !== tab.session?.noteId) detachSharedDocument();
+  }, [detachSharedDocument, tab.session?.noteId]);
+  useLayoutEffect(() => detachSharedDocument, [detachSharedDocument]);
 
   if (!tabRef.current.session?.noteId && loading) {
     setTimeout(() => {
@@ -159,6 +173,7 @@ export function useEditorController({
 
     const tabId = tabRef.current.id;
     const noteId = tabRef.current.session?.noteId;
+    if (sharedNoteId.current === noteId) sharedDocument.current?.setTitle(title);
     post(EditorEvents.contentchange, undefined, tabId, noteId);
     const params = [
       {
@@ -355,7 +370,42 @@ export function useEditorController({
 
       const editor = editors[tabRef.current.id];
       switch (type) {
+        case "native:shared-document": {
+          // Let native retry if this editor has not committed its tab yet.
+          if (!editor || value.noteId !== tabRef.current.session?.noteId) return;
+          const state = value.document as SharedDocumentState | undefined;
+          if (state && sharedDocument.current?.key === state.key) {
+            sharedDocument.current.apply(state.updates);
+            htmlContentRef.current = editor.getHTML();
+            setLoading(false);
+            break;
+          }
+          detachSharedDocument();
+          if (!state) break;
+          const noteId = value.noteId as string;
+          const tabId = tabRef.current.id;
+          const session = globalThis.sessionId;
+          function deliver(update: string, updateId: string = crypto.randomUUID()) {
+            if (globalThis.sessionId !== session) return;
+            void postAsyncWithTimeout(EditorEvents.sharedUpdate, { key: state!.key, updateId, update }, tabId, noteId, session, 15000)
+              .then((saved) => {
+                if (!saved) logger("warn", "Shared document update could not be saved");
+              })
+              .catch(() => setTimeout(() => deliver(update, updateId), 1500));
+          }
+          sharedNoteId.current = noteId;
+          sharedDocument.current = new SharedDocument(editor, state.key, state.seed, state.updates, deliver, (title) => {
+            const element = globalThis.editorTitles[tabId]?.current;
+            if (element && element.value !== title) element.value = title;
+            setTitle(title);
+          });
+          htmlContentRef.current = editor.getHTML();
+          setLoading(false);
+          countWords(0);
+          break;
+        }
         case "native:updatehtml": {
+          if (sharedDocument.current && sharedNoteId.current === tabRef.current.session?.noteId) break;
           htmlContentRef.current = value.data;
           if (tabRef.current.id !== useTabStore.getState().currentTab) {
             updateTabOnFocus.current = true;
@@ -378,6 +428,10 @@ export function useEditorController({
           break;
         }
         case "native:html":
+          if (sharedDocument.current && sharedNoteId.current === tabRef.current.session?.noteId) {
+            setLoading(false);
+            break;
+          }
           if (htmlContentRef.current === value.data) {
             setLoading(false);
             if (value.searchResultIndex !== undefined) {
@@ -401,6 +455,7 @@ export function useEditorController({
           });
           break;
         case "native:title": {
+          if (sharedDocument.current && sharedNoteId.current === tabRef.current.session?.noteId) break;
           const titleElement =
             globalThis.editorTitles[tabRef.current.id]?.current;
           if (titleElement && titleElement.value !== value) {
@@ -430,7 +485,7 @@ export function useEditorController({
       }
       post(type); // Notify that message was delivered successfully.
     },
-    [update, setTheme, scrollTo, countWords]
+    [update, setTheme, scrollTo, countWords, detachSharedDocument]
   );
 
   useEffect(() => {

@@ -224,10 +224,10 @@ export const Login = ({
               editable={step === LoginSteps.emailAuth && !loading}
               validators={[
                 validators.required(lume ? "请输入用户名。" : strings.emailRequired()),
-                (value, values) =>
+                (value) =>
                   lume && validLumeUsername(value)
                     ? undefined
-                    : validators.email(strings.enterAValidEmailAddress())(value, values)
+                    : validators.email(strings.enterAValidEmailAddress())(value)
               ]}
               onSubmitEditing={() => {
                 if (step === LoginSteps.emailAuth) {

@@ -37,13 +37,11 @@ import { InteractionManager, Platform } from "react-native";
 import Share from "react-native-share";
 import { DatabaseLogger, db } from "../common/database";
 import { AttachmentDialog } from "../components/attachments";
-import { AuthMode } from "../components/auth/common";
 import { presentDialog } from "../components/dialog/functions";
 import NoteHistory from "../components/note-history";
 import { AddNotebookSheet } from "../components/sheets/add-notebook";
 import ExportNotesSheet from "../components/sheets/export-notes";
 import PaywallSheet from "../components/sheets/paywall";
-import PublishNoteSheet from "../components/sheets/publish-note";
 import { ReferencesList } from "../components/sheets/references";
 import { useSideBarDraggingStore } from "../components/side-menu/dragging-store";
 import { ButtonProps } from "../components/ui/button";
@@ -59,6 +57,7 @@ import {
   VaultRequestType
 } from "../services/event-manager";
 import Navigation from "../services/navigation";
+import { lumeShareAccount, shareLumeItem } from "../services/lume-sharing";
 import Notifications from "../services/notifications";
 import { PinnedNotesWidget } from "../services/pinned-notes-widget";
 import SettingsService from "../services/settings";
@@ -106,6 +105,7 @@ export type ActionId =
   | "add-reminder"
   | "copy"
   | "share"
+  | "share-account"
   | "read-only"
   | "local-only"
   | "duplicate"
@@ -116,7 +116,6 @@ export type ActionId =
   | "copy-id"
   | "reminders"
   | "lock-unlock"
-  | "publish"
   | "export"
   | "notebooks"
   | "add-tag"
@@ -603,6 +602,32 @@ export const useActions = ({
     );
   }
 
+  if ((item.type === "note" || item.type === "notebook") && user && lumeShareAccount() && !item.id.startsWith("lume-")) {
+    actions.push({
+      id: "share-account",
+      title: "共享",
+      icon: "share",
+      onPress: async () => {
+        close();
+        await sleep(300);
+        presentDialog({
+          title: "共享",
+          input: true,
+          inputPlaceholder: "对方的 Lume 用户名",
+          positiveText: "共享",
+          positivePress: async (value: string) => {
+            try {
+              await shareLumeItem(item, (value || "").trim().toLowerCase());
+              ToastManager.show({ message: "已共享", type: "success" });
+            } catch (error) {
+              ToastManager.error(error as Error, undefined, "local");
+            }
+          }
+        });
+      }
+    });
+  }
+
   if (item.type === "notebook") {
     actions.push(
       {
@@ -862,39 +887,6 @@ export const useActions = ({
       setNotifPinned(isNotePinnedInNotifications(item));
     }
 
-    async function publishNote() {
-      if (!user) {
-        ToastManager.show({
-          heading: strings.loginRequired(),
-          context: "local",
-          func: () => {
-            Navigation.navigate("Auth", {
-              mode: AuthMode.login
-            });
-          },
-          actionText: strings.login()
-        });
-        return;
-      }
-
-      if (!user?.isEmailConfirmed) {
-        ToastManager.show({
-          heading: strings.confirmEmailToPublish(),
-          context: "local"
-        });
-        return;
-      }
-      if (locked) {
-        ToastManager.show({
-          heading: strings.lockedNotesPublishFailed(),
-          type: "error",
-          context: "local"
-        });
-        return;
-      }
-      PublishNoteSheet.present(item as Note);
-    }
-
     async function shareNote() {
       try {
         if (item.type !== "note") return;
@@ -1103,7 +1095,7 @@ export const useActions = ({
       },
       {
         id: "share",
-        title: strings.share(),
+        title: "分享副本",
         icon: "share-variant",
         onPress: shareNote
       },
@@ -1145,14 +1137,6 @@ export const useActions = ({
         onPress: addToVault,
         checked: locked
       },
-      {
-        id: "publish",
-        title: isPublished ? strings.published() : strings.publish(),
-        icon: "cloud-upload-outline",
-        checked: isPublished,
-        onPress: publishNote
-      },
-
       {
         id: "export",
         title: strings.export(),

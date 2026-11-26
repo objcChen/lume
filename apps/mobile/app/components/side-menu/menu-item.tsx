@@ -61,7 +61,6 @@ export function MenuItem({
     item.dataType as "notebook" | "tag" | "color"
   );
   const update = useRelationStore((state) => state.updater);
-  const unfiledUpdate = item.id === "Monographs" ? update : 0;
   const getTotalNotesRef = useRef(totalNotes.getTotalNotes);
   getTotalNotesRef.current = totalNotes.getTotalNotes;
   const menuItemCount = !item.data
@@ -87,9 +86,6 @@ export function MenuItem({
               break;
             case "Reminders":
               setItemCount(await db.reminders.all.count());
-              break;
-            case "Monographs":
-              setItemCount(await db.notes.unfiled.count());
               break;
             case "Archive":
               setItemCount(await db.notes.archived.count());
@@ -122,7 +118,7 @@ export function MenuItem({
     return () => {
       events?.forEach((e) => e?.unsubscribe());
     };
-  }, [item.data, item.id, unfiledUpdate]);
+  }, [item.data, item.id]);
 
   const _onPress = () => {
     if (useSideBarDraggingStore.getState().dragging) return;

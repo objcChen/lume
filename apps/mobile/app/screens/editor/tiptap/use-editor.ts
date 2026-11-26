@@ -47,6 +47,7 @@ import {
   eSendEvent,
   eSubscribeEvent
 } from "../../../services/event-manager";
+import { sharedEditorState, useLumeSharing } from "../../../services/lume-sharing";
 import Navigation from "../../../services/navigation";
 import { NotePreviewWidget } from "../../../services/note-preview-widget";
 import { PinnedNotesWidget } from "../../../services/pinned-notes-widget";
@@ -181,6 +182,34 @@ export const useEditor = (
       ),
     [sessionIdRef]
   );
+
+  const sendSharedDocument = useCallback(
+    async (tabId: string, noteId: string) => {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const document = await sharedEditorState(noteId);
+        if (useTabStore.getState().getNoteIdForTab(tabId) !== noteId) return;
+        const delivered = await postMessage(
+          NativeEvents.sharedDocument,
+          { noteId, document },
+          tabId
+        );
+        if (delivered) return;
+      }
+    },
+    [postMessage]
+  );
+
+  useEffect(() => {
+    if (!isDefaultEditor) return;
+    return useLumeSharing.subscribe((next, previous) => {
+      if (next.changed === previous.changed) return;
+      for (const tab of useTabStore.getState().tabs) {
+        const noteId = tab.session?.noteId;
+        if (noteId && (next.noteIds[noteId] || previous.noteIds[noteId]))
+          void sendSharedDocument(tab.id, noteId).catch((error) => DatabaseLogger.error(error));
+      }
+    });
+  }, [isDefaultEditor, sendSharedDocument]);
 
   useEffect(() => {
     commands.setInsets(
@@ -778,6 +807,9 @@ export const useEditor = (
             }
           }, 300);
 
+          if (!tabLocked && isDefaultEditor && useLumeSharing.getState().noteIds[item.id]) {
+            await sendSharedDocument(tabId!, item.id).catch((error) => DatabaseLogger.error(error));
+          }
           await commands.setTags(item);
           commands.setSettings();
           setTimeout(() => {
@@ -794,6 +826,8 @@ export const useEditor = (
       commands,
       editorSessionHistory,
       loadContent,
+      sendSharedDocument,
+      isDefaultEditor,
       overlay,
       postMessage,
       reset,

@@ -1,9 +1,14 @@
 import type { Database } from "@notesnook/core";
 
 export type FamilyNoteContext = { userId: string; noteId: string };
+export type NoteModel = { provider: string; model: string; base: string };
+export type NoteModelAction = "rewrite" | "tags";
+export type NoteModelReply = { text: string } | { error: string };
 export type FamilyNoteAccess = {
   inspect(): Promise<string | undefined>;
   attach(expected: string, tag: string): Promise<boolean>;
+  models?(): Promise<{ main?: NoteModel; light?: NoteModel }>;
+  generate?(scope: string, action: NoteModelAction, input: string, expected: NoteModel): Promise<NoteModelReply>;
 };
 
 export function isFamilyTag(value: unknown): value is string {
