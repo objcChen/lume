@@ -4,7 +4,7 @@ Lume 从 Notesnook 分支开发。私有笔记使用 Notesnook 账号与同步�
 
 ## 部署结构
 
-公网 `https://lume.objchen.cn` 在 Lisa 的 Nginx 终止 HTTPS。Lisa 通过 WireGuard 转到 QQG `10.77.0.2:8095`。QQG 的 Compose 项目 `lume` 使用独立网络和 `/data/lume`，包含 DocumentDB、身份认证、笔记同步、事件、对象存储、家庭共享 API、Web 和局域运维邮箱。只有网关绑定 WireGuard，邮箱界面绑定 QQG 回环地址。
+公网 `https://lume.objchen.cn` 在 Lisa 的 Nginx 终止 HTTPS。Lisa 公网 TCP 443 经 Nginx stream 和 PROXY 协议进入回环 HTTPS 监听 `127.0.0.1:8444`。Lisa 通过 WireGuard 转到 QQG `10.77.0.2:8095`。QQG 的 Compose 项目 `lume` 使用独立网络和 `/data/lume`，包含 DocumentDB、身份认证、笔记同步、事件、对象存储、家庭共享 API、Web 和局域运维邮箱。只有网关绑定 WireGuard，邮箱界面绑定 QQG 回环地址。
 
 | 客户端配置 | 地址 |
 | --- | --- |
