@@ -31,10 +31,12 @@ import {
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { db } from "../../common/database";
 import { DDS } from "../../services/device-detection";
+import { eSendEvent } from "../../services/event-manager";
 import { clearMessage, setEmailVerifyMessage } from "../../services/message";
 import Navigation from "../../services/navigation";
 import { useSettingStore } from "../../stores/use-setting-store";
 import { useUserStore } from "../../stores/use-user-store";
+import { eUserLoggedIn } from "../../utils/events";
 import { openLinkInBrowser } from "../../utils/functions";
 import { AppFontSize } from "../../utils/size";
 import { DefaultAppStyles } from "../../utils/styles";
@@ -43,6 +45,7 @@ import { Button } from "../ui/button";
 import FormInput, { createFormRef, validators } from "../ui/input/form-input";
 import Heading from "../ui/typography/heading";
 import Paragraph from "../ui/typography/paragraph";
+import { hideAuth } from "./common";
 import { AuthHeader } from "./header";
 import { SignupContext } from "./signup-context";
 import { RouteParams } from "../../stores/use-navigation-store";
@@ -108,6 +111,13 @@ export const Signup = ({
           state: route.params.state,
           context: "signup"
         });
+      } else {
+        SettingsService.set({
+          sessionExpired: false,
+          userEmailConfirmed: user?.isEmailConfirmed
+        });
+        eSendEvent(eUserLoggedIn, true);
+        hideAuth(route.params?.context);
       }
       return true;
     } catch (e) {
