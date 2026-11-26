@@ -274,6 +274,25 @@ export class Notes implements ICollection {
     );
   }
 
+  get unfiled() {
+    return this.all.where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom("relations")
+            .innerJoin("notebooks", "notebooks.id", "relations.fromId")
+            .select("relations.id")
+            .where("relations.fromType", "==", "notebook")
+            .where("relations.toType", "==", "note")
+            .whereRef("relations.toId", "==", "notes.id")
+            .where(isFalse("relations.deleted"))
+            .where(isFalse("notebooks.dateDeleted"))
+            .where(isFalse("notebooks.deleted"))
+        )
+      )
+    );
+  }
+
   get exportable() {
     return this.collection.createFilter<Note>(
       (qb) => qb.where(isFalse("dateDeleted")).where(isFalse("deleted")),

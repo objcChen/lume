@@ -17,80 +17,75 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { isFeatureAvailable } from "@notesnook/common";
 import { Notebook } from "@notesnook/core";
 import { strings } from "@notesnook/intl";
-import { useThemeColors } from "@notesnook/theme";
-import React, { useEffect, useState } from "react";
-import { TextInput, View } from "react-native";
+import React, { useEffect } from "react";
+import { View } from "react-native";
 import { db } from "../../common/database";
 import NotebookScreen from "../../screens/notebook";
+import { ToastManager } from "../../services/event-manager";
 import Navigation from "../../services/navigation";
 import { TreeItem } from "../../stores/create-notebook-tree-stores";
 import useNavigationStore from "../../stores/use-navigation-store";
 import { useNotebooks } from "../../stores/use-notebook-store";
-import { AppFontSize } from "../../utils/size";
+import { useRelationStore } from "../../stores/use-relation-store";
 import { DefaultAppStyles } from "../../utils/styles";
 import { Properties } from "../properties";
+import { AddNotebookSheet } from "../sheets/add-notebook";
+import PaywallSheet from "../sheets/paywall";
+import { Button } from "../ui/button";
 import { NotebookItem } from "./notebook-item";
-import { SideMenuHeader } from "./side-menu-header";
-import { SideMenuListEmpty } from "./side-menu-list-empty";
 import {
   useSideMenuNotebookExpandedStore,
   useSideMenuNotebookSelectionStore,
   useSideMenuNotebookTreeStore
 } from "./stores";
-import { LegendList } from "@legendapp/list";
-import { useRelationStore } from "../../stores/use-relation-store";
+
 useSideMenuNotebookSelectionStore.setState({
   multiSelect: true
 });
 
+export async function presentAddNotebook() {
+  const feature = await isFeatureAvailable("notebooks");
+  if (!feature.isAllowed) {
+    PaywallSheet.present(feature);
+    return;
+  }
+  AddNotebookSheet.present();
+}
+
 export const SideMenuNotebooks = () => {
   const tree = useSideMenuNotebookTreeStore((state) => state.tree);
   const [notebooks, loading] = useNotebooks();
-  const [isLoading, setIsLoading] = useState(true);
-  const { colors } = useThemeColors();
-  const [filteredNotebooks, setFilteredNotebooks] = React.useState(notebooks);
-  const searchTimer = React.useRef<NodeJS.Timeout>(undefined);
-  const lastQuery = React.useRef<string>(undefined);
-  const updater = useRelationStore(state => state.updater);
-  const loadRootNotebooks = React.useCallback(async () => {
-    if (!filteredNotebooks) return;
-    const _notebooks: Notebook[] = [];
-    for (let i = 0; i < filteredNotebooks.placeholders.length; i++) {
-      _notebooks[i] = (await filteredNotebooks?.item(i))?.item as Notebook;
-    }
-    const items = await useSideMenuNotebookTreeStore
-      .getState()
-      .addNotebooks("root", _notebooks, 0);
-    useSideMenuNotebookTreeStore.getState().setTree(items);
-  }, [filteredNotebooks]);
-
-  const updateNotebooks = React.useCallback(() => {
-    if (lastQuery.current) {
-      db.lookup
-        .notebooks(lastQuery.current)
-        .sorted(db.settings.getGroupOptions("notebooks"))
-        .then((filtered) => {
-          setFilteredNotebooks(filtered);
-        });
-    } else {
-      setFilteredNotebooks(notebooks);
-    }
-  }, [notebooks]);
+  const relationUpdater = useRelationStore((state) => state.updater);
 
   useEffect(() => {
-    updateNotebooks();
-  }, [updateNotebooks,updater]);
+    if (loading || !notebooks) return;
+    if (notebooks.placeholders.length === 0) {
+      useSideMenuNotebookTreeStore.getState().setTree([]);
+      return;
+    }
 
-  useEffect(() => {
-    (async () => {
-      if (!loading) {
-        loadRootNotebooks();
-        setIsLoading(false);
+    let active = true;
+    async function loadRootNotebooks() {
+      if (!notebooks) return;
+      const roots: Notebook[] = [];
+      for (let index = 0; index < notebooks.placeholders.length; index++) {
+        const { item } = await notebooks.item(index);
+        if (item) roots.push(item);
       }
-    })();
-  }, [loadRootNotebooks, loading]);
+      const store = useSideMenuNotebookTreeStore.getState();
+      const items = await store.addNotebooks("root", roots, 0, []);
+      if (active) store.setTree(items);
+    }
+    loadRootNotebooks().catch((error) => {
+      if (active) ToastManager.error(error, "Failed to load notebooks");
+    });
+    return () => {
+      active = false;
+    };
+  }, [loading, notebooks, relationUpdater]);
 
   useEffect(() => {
     useSideMenuNotebookSelectionStore.setState({
@@ -121,86 +116,34 @@ export const SideMenuNotebooks = () => {
     });
   }, []);
 
-  const renderItem = React.useCallback(
-    (info: { item: TreeItem; index: number }) => {
-      return <NotebookItemWrapper index={info.index} item={info.item} />;
-    },
-    []
-  );
+  if (loading || !notebooks) return null;
 
-  return (
-    <View
-      style={{
-        height: "100%"
-      }}
-    >
-      {!notebooks || notebooks.placeholders.length === 0 ? (
-        <SideMenuListEmpty
-          placeholder={strings.emptyPlaceholders("notebook")}
-          isLoading={isLoading}
-        />
-      ) : (
-        <>
-          <LegendList
-            data={tree}
-            bounces={false}
-            bouncesZoom={false}
-            overScrollMode="never"
-            estimatedItemSize={30}
-            ListHeaderComponent={
-              <View
-                style={{
-                  backgroundColor: colors.primary.background,
-                  paddingTop: DefaultAppStyles.GAP_VERTICAL
-                }}
-              >
-                <SideMenuHeader />
-              </View>
-            }
-            renderItem={renderItem}
-          />
-          <View
-            style={{
-              width: "100%",
-              paddingHorizontal: DefaultAppStyles.GAP,
-              backgroundColor: colors.primary.background,
-              borderTopColor: colors.primary.border,
-              borderTopWidth: 1,
-              paddingVertical: DefaultAppStyles.GAP_VERTICAL
-            }}
-          >
-            <TextInput
-              placeholder={strings.filterNotebooks()}
-              style={{
-                fontFamily: "Inter-Regular",
-                fontSize: AppFontSize.xs,
-                paddingTop: 0,
-                paddingBottom: 0
-              }}
-              cursorColor={colors.primary.accent}
-              onChangeText={async (value: string) => {
-                searchTimer.current && clearTimeout(searchTimer.current);
-                searchTimer.current = setTimeout(async () => {
-                  lastQuery.current = value;
-                  updateNotebooks();
-                }, 500);
-              }}
-              placeholderTextColor={colors.primary.placeholder}
-            />
-          </View>
-        </>
-      )}
-    </View>
-  );
+  if (notebooks.placeholders.length === 0) {
+    return (
+      <Button
+        title={strings.addNotebook()}
+        icon="book-plus-outline"
+        type="secondary"
+        testID="sidebar-create-first-notebook"
+        onPress={presentAddNotebook}
+        style={{ marginBottom: DefaultAppStyles.GAP_VERTICAL }}
+      />
+    );
+  }
+
+  return tree.map((item, index) => (
+    <NotebookItemWrapper
+      key={`${item.parentId}-${item.notebook.id}`}
+      index={index}
+      item={item}
+    />
+  ));
 };
 
 const NotebookItemWrapper = React.memo(
   ({ item, index }: { item: TreeItem; index: number }) => {
     const expanded = useSideMenuNotebookExpandedStore(
       (state) => state.expanded[item.notebook.id]
-    );
-    const disableExpand = useSideMenuNotebookTreeStore(
-      (state) => state.isSearching
     );
     const selectionEnabled = useSideMenuNotebookSelectionStore(
       (state) => state.enabled
@@ -235,8 +178,7 @@ const NotebookItemWrapper = React.memo(
     return (
       <View
         style={{
-          paddingHorizontal: DefaultAppStyles.GAP,
-          marginTop: index === 0 ? DefaultAppStyles.GAP_VERTICAL : 0
+          marginBottom: DefaultAppStyles.GAP_VERTICAL_SMALL
         }}
       >
         <NotebookItem
@@ -261,7 +203,6 @@ const NotebookItemWrapper = React.memo(
                 .removeChildren(item.notebook.id);
             }
           }}
-          disableExpand={disableExpand}
           selected={selected}
           selectionEnabled={selectionEnabled}
           selectionStore={useSideMenuNotebookSelectionStore}

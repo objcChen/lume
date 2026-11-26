@@ -1,11 +1,13 @@
 import { Alert, AppState, Linking, Platform } from "react-native";
 import BlobUtil from "react-native-blob-util";
 import DeviceInfo from "react-native-device-info";
+import { create } from "zustand";
 import {
   LUME_RELEASE_ORIGIN,
   LumeRelease,
   readLumeRelease
 } from "../utils/lume-release";
+import { NotesnookModule } from "../utils/notesnook-module";
 
 export const isLumeBuild =
   DeviceInfo.getBundleId() === "cn.objchen.family.notesnook.android" ||
@@ -16,60 +18,84 @@ const android = Platform.OS === "android";
 let lastCheck = 0;
 let promptedBuild: number | undefined;
 let checking = false;
-let downloading = false;
+type PendingUpdate = { release: LumeRelease } & (
+  | { phase: "available" | "opening" | "verifying" | "permission" | "failed" }
+  | { phase: "downloading"; received: number }
+);
 
-async function openUpdate(release: LumeRelease) {
+export const useLumeUpdate = create<{ pending: PendingUpdate | null }>(() => ({
+  pending: null
+}));
+
+export function dismissLumeUpdate() {
+  const pending = useLumeUpdate.getState().pending;
+  if (!pending || isBusy(pending)) return;
+  useLumeUpdate.setState({ pending: null });
+}
+
+function isBusy(pending: PendingUpdate) {
+  return pending.phase === "downloading" ||
+    pending.phase === "verifying" || pending.phase === "opening";
+}
+
+export async function startLumeUpdate() {
+  const pending = useLumeUpdate.getState().pending;
+  if (!pending || isBusy(pending)) return;
+  const { release } = pending;
+  const setPending = (update: PendingUpdate | null) =>
+    useLumeUpdate.setState({ pending: update });
   const url = LUME_RELEASE_ORIGIN + release.path;
   if (!android) {
+    setPending({ release, phase: "opening" });
     try {
       await Linking.openURL(url);
+      setPending(null);
     } catch {
-      Alert.alert("无法打开下载链接", "请在 Safari 中打开 Lume 官网下载。");
+      setPending({ release, phase: "failed" });
     }
     return;
   }
-  if (downloading) return;
-  downloading = true;
+
+  setPending({ release, phase: "verifying" });
   const path = `${BlobUtil.fs.dirs.CacheDir}/lume-${release.build}.apk`;
   try {
     const verify = async () =>
       Number((await BlobUtil.fs.stat(path)).size) === release.size &&
       (await BlobUtil.fs.hash(path, "sha256")) === release.sha256;
     if (!(await BlobUtil.fs.exists(path)) || !(await verify())) {
+      setPending({ release, phase: "downloading", received: 0 });
       const response = await BlobUtil.config({
         path,
         overwrite: true,
         followRedirect: false,
-        timeout: 180000
-      }).fetch("GET", url);
+        timeout: 600000
+      }).fetch("GET", url).progress({ interval: 250 }, (received) => {
+        if (useLumeUpdate.getState().pending?.phase === "downloading") {
+          setPending({ release, phase: "downloading", received: Number(received) });
+        }
+      });
+      setPending({ release, phase: "verifying" });
       if (response.info().status !== 200 || !(await verify())) {
+        await BlobUtil.fs.unlink(path).catch(() => {});
         throw new Error("APK verification failed");
       }
+    }
+    if (!(await NotesnookModule.canRequestPackageInstalls())) {
+      setPending({ release, phase: "permission" });
+      return;
     }
     await BlobUtil.android.actionViewIntent(
       path,
       "application/vnd.android.package-archive"
     );
+    setPending(null);
   } catch {
-    Alert.alert(
-      "更新未完成",
-      "请检查网络后重试。如果系统要求授权，请允许 Lume 安装未知应用。也可以到官网下载。",
-      [
-        { text: "关闭", style: "cancel" },
-        {
-          text: "打开官网",
-          onPress: () =>
-            void Linking.openURL(LUME_RELEASE_ORIGIN).catch(() => {})
-        }
-      ]
-    );
-  } finally {
-    downloading = false;
+    setPending({ release, phase: "failed" });
   }
 }
 
 export async function checkLumeUpdate(manual = false) {
-  if (!isLumeBuild || checking || downloading) return;
+  if (!isLumeBuild || checking || useLumeUpdate.getState().pending) return;
   if (!manual && Date.now() - lastCheck < 6 * 60 * 60 * 1000) return;
   checking = true;
   const controller = new AbortController();
@@ -102,19 +128,7 @@ export async function checkLumeUpdate(manual = false) {
       return;
     }
     promptedBuild = release.build;
-    Alert.alert(
-      `Lume ${release.version} 有更新`,
-      android
-        ? `构建 ${release.build}。下载完成后，请在系统安装界面确认更新。`
-        : `构建 ${release.build}。请在 Safari 下载 IPA 到「文件」，用原有签名配置自签后安装。`,
-      [
-        { text: "稍后", style: "cancel" },
-        {
-          text: android ? "下载并安装" : "下载 IPA",
-          onPress: () => void openUpdate(release)
-        }
-      ]
-    );
+    useLumeUpdate.setState({ pending: { release, phase: "available" } });
   } catch {
     if (manual) Alert.alert("暂时无法检查更新", "请检查网络后重试。");
   } finally {

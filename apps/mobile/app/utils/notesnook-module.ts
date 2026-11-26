@@ -28,6 +28,8 @@ export type ShortcutInfo = {
 
 interface NotesnookModuleInterface {
   getActivityName: () => Promise<string>;
+  canRequestPackageInstalls: () => Promise<boolean>;
+  openPackageInstallSettings: () => Promise<void>;
   setBackgroundColor: (color: string) => void;
   setSecureMode: (enabled: boolean) => void;
   saveAndFinish: () => void;
@@ -70,6 +72,8 @@ interface NotesnookModuleInterface {
 export const NotesnookModule: NotesnookModuleInterface = Platform.select({
   ios: {
     getActivityName: () => {},
+    canRequestPackageInstalls: async () => false,
+    openPackageInstallSettings: async () => {},
     setBackgroundColor: () => {},
     setSecureMode: () => {},
     saveAndFinish: () => {},

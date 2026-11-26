@@ -157,20 +157,15 @@ export const HomePicker = createSettingsPicker({
 });
 
 export const SidebarTabPicker = createSettingsPicker({
-  getValue: () => useSettingStore.getState().settings.defaultSidebarTab,
+  getValue: () =>
+    useSettingStore.getState().settings.defaultSidebarTab === 2 ? 2 : 0,
   updateValue: async (item) => {
     SettingsService.set({ defaultSidebarTab: item });
   },
-  formatValue: (item) => {
-    const SidebarTabs = [
-      strings.routes.Home(),
-      strings.routes.Notebooks(),
-      strings.routes.Tags()
-    ];
-    return SidebarTabs[item];
-  },
+  formatValue: (item) =>
+    item === 2 ? strings.routes.Tags() : strings.routes.Home(),
   getItemKey: (item) => `side-bar-tab-picker-${item}`,
-  options: [0, 1, 2],
+  options: [0, 2],
   compareValue: (current, item) => current === item,
   isFeatureAvailable: async () => {
     const result = await isFeatureAvailable("defaultSidebarTab");

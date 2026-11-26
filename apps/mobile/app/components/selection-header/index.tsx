@@ -52,12 +52,14 @@ export const SelectionHeader = React.memo(
     items,
     type,
     id,
-    renderedInRoute
+    renderedInRoute,
+    publishedOnly = false
   }: {
     items?: VirtualizedGrouping<Item>;
     id?: string;
     type?: ItemType;
     renderedInRoute?: string;
+    publishedOnly?: boolean;
   }) => {
     const menuRef = useRef<Menu>(null);
     const { colors } = useThemeColors();
@@ -171,7 +173,7 @@ export const SelectionHeader = React.memo(
           />
           {!selectedItemsList.length
             ? null
-            : (focusedRouteId === "Monographs"
+            : (publishedOnly
               ? [
                 {
                   title: strings.unpublish(),

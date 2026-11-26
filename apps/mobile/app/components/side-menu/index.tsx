@@ -33,13 +33,12 @@ import { deleteItems } from "../../utils/functions";
 import { AppFontSize } from "../../utils/size";
 import { DefaultAppStyles } from "../../utils/styles";
 import { presentDialog } from "../dialog/functions";
-import { AddNotebookSheet } from "../sheets/add-notebook";
 import Sort from "../sheets/sort";
 import { IconButton } from "../ui/icon-button";
 import { Pressable } from "../ui/pressable";
 import Paragraph from "../ui/typography/paragraph";
 import { SideMenuHome } from "./side-menu-home";
-import { SideMenuNotebooks } from "./side-menu-notebooks";
+import { presentAddNotebook } from "./side-menu-notebooks";
 import { SideMenuTags } from "./side-menu-tags";
 import {
   useSideMenuNotebookSelectionStore,
@@ -157,9 +156,7 @@ const SimpleTabView = ({
 
 const renderScene = createSceneMap({
   home: SideMenuHome,
-  notebooks: SideMenuNotebooks,
-  tags: SideMenuTags,
-  settings: () => null
+  tags: SideMenuTags
 });
 
 export const SideMenu = React.memo(
@@ -170,16 +167,12 @@ export const SideMenu = React.memo(
       (state) => state.settings.appLanguage
     );
     const [index, setIndex] = React.useState(
-      SettingsService.getProperty("defaultSidebarTab")
+      () => (SettingsService.getProperty("defaultSidebarTab") === 2 ? 1 : 0)
     );
     const routes = React.useMemo<SimpleRoute[]>(() => [
       {
         key: "home",
         title: strings.home()
-      },
-      {
-        key: "notebooks",
-        title: strings.notebooks()
       },
       {
         key: "tags",
@@ -211,9 +204,8 @@ const TabBar = (props: SimpleTabBarProps) => {
   useSettingStore((state) => state.settings.appLanguage);
   const dragging = useSideBarDraggingStore((state) => state.dragging);
   const { colors, isDark } = useThemeColors();
-  const groupOptions = useGroupOptions(
-    props.navigationState.index === 1 ? "notebooks" : "tags"
-  );
+  const isTags = props.navigationState.routes[props.navigationState.index]?.key === "tags";
+  const groupOptions = useGroupOptions(isTags ? "tags" : "notebooks");
   const notebookSelectionEnabled = useSideMenuNotebookSelectionStore(
     (state) => state.enabled
   );
@@ -221,19 +213,6 @@ const TabBar = (props: SimpleTabBarProps) => {
     (state) => state.enabled
   );
   const isSelectionEnabled = notebookSelectionEnabled || tagSelectionEnabled;
-
-  const getIcon = (key: string) => {
-    switch (key) {
-      case "home":
-        return "home-outline";
-      case "notebooks":
-        return "book-outline";
-      case "tags":
-        return "pound";
-      default:
-        return "home-outline";
-    }
-  };
 
   return (
     <View
@@ -265,8 +244,7 @@ const TabBar = (props: SimpleTabBarProps) => {
               id: "move",
               title: strings.move(),
               icon: "arrow-right-bold-box-outline",
-              hidden:
-                !notebookSelectionEnabled || props.navigationState.index !== 1
+              hidden: !notebookSelectionEnabled
             },
             {
               id: "close",
@@ -386,50 +364,50 @@ const TabBar = (props: SimpleTabBarProps) => {
                   gap: DefaultAppStyles.GAP_SMALL
                 }}
               >
-                {props.navigationState.routes.map((route, index) => {
-                  const isFocused = props.navigationState.index === index;
-
-                  return (
-                    <Pressable
-                      key={route.key}
-                      testID={`tab-${route.key}`}
-                      onPress={() => {
-                        props.jumpTo(route.key);
-                        switch (route.key) {
-                          case "notebooks":
-                            Navigation.routeNeedsUpdate(
-                              "Notebooks",
-                              Navigation.routeUpdateFunctions.Notebooks
-                            );
-                            break;
-                          case "tags":
-                            Navigation.routeNeedsUpdate(
-                              "Tags",
-                              Navigation.routeUpdateFunctions.Tags
-                            );
-                            break;
-                          default:
-                            break;
-                        }
-                      }}
-                      style={{
-                        borderRadius: 10,
-                        paddingVertical: 2,
-                        width: 40,
-                        height: 40
-                      }}
-                      type={isFocused ? "selected" : "plain"}
-                    >
-                      <Icon
-                        name={getIcon(route.key)}
-                        color={
-                          isFocused ? colors.selected.icon : colors.primary.icon
-                        }
-                        size={AppFontSize.lg}
-                      />
-                    </Pressable>
-                  );
-                })}
+                <Pressable
+                  testID="tab-home"
+                  accessibilityLabel={strings.home()}
+                  onPress={() => props.jumpTo("home")}
+                  style={{ borderRadius: 10, width: 40, height: 40 }}
+                  type={isTags ? "plain" : "selected"}
+                >
+                  <Icon
+                    name="home-outline"
+                    color={isTags ? colors.primary.icon : colors.selected.icon}
+                    size={AppFontSize.lg}
+                  />
+                </Pressable>
+                <IconButton
+                  name="book-plus-outline"
+                  testID="sidebar-create-notebook"
+                  accessibilityLabel={strings.addNotebook()}
+                  onPress={presentAddNotebook}
+                  size={AppFontSize.lg}
+                  style={{ borderRadius: 10, width: 40, height: 40 }}
+                  top={0}
+                  bottom={0}
+                  left={0}
+                  right={0}
+                />
+                <Pressable
+                  testID="tab-tags"
+                  accessibilityLabel={strings.tags()}
+                  onPress={() => {
+                    props.jumpTo("tags");
+                    Navigation.routeNeedsUpdate(
+                      "Tags",
+                      Navigation.routeUpdateFunctions.Tags
+                    );
+                  }}
+                  style={{ borderRadius: 10, width: 40, height: 40 }}
+                  type={isTags ? "selected" : "plain"}
+                >
+                  <Icon
+                    name="pound"
+                    color={isTags ? colors.selected.icon : colors.primary.icon}
+                    size={AppFontSize.lg}
+                  />
+                </Pressable>
               </View>
 
               <View
@@ -439,97 +417,67 @@ const TabBar = (props: SimpleTabBarProps) => {
                   gap: DefaultAppStyles.GAP_SMALL
                 }}
               >
-                {props.navigationState.index > 0 ? (
-                  <>
-                    <IconButton
-                      name="plus"
-                      testID="sidebar-add-button"
-                      size={AppFontSize.lg - 2}
-                      top={10}
-                      color={colors.primary.icon}
-                      onPress={async () => {
-                        if (props.navigationState.index === 1) {
-                          const notebooksFeature =
-                            await isFeatureAvailable("notebooks");
-                          if (!notebooksFeature.isAllowed) {
-                            PaywallSheet.present(notebooksFeature);
-                            return;
-                          }
-
-                          AddNotebookSheet.present();
-                        } else {
-                          const tagsFeature = await isFeatureAvailable("tags");
-                          if (!tagsFeature.isAllowed) {
-                            PaywallSheet.present(tagsFeature);
-                            return;
-                          }
-                          presentDialog({
-                            title: strings.addTag(),
-                            paragraph: strings.addTagDesc(),
-                            input: true,
-                            positiveText: strings.add(),
-                            positivePress: async (tag) => {
-                              if (tag) {
-                                await db.tags.add({
-                                  title: tag
-                                });
-                                useTagStore.getState().refresh();
-                                return true;
-                              }
-                              ToastManager.show({
-                                context: "local",
-                                type: "error",
-                                message: strings.allFieldsRequired()
-                              });
-                              return false;
-                            }
-                          });
-                        }
-                      }}
-                      style={{
-                        width: 35,
-                        height: 35
-                      }}
-                    />
-
-                    <IconButton
-                      name={
-                        groupOptions?.sortDirection === "asc"
-                          ? "sort-ascending"
-                          : "sort-descending"
+                {isTags ? (
+                  <IconButton
+                    name="plus"
+                    testID="sidebar-add-button"
+                    size={AppFontSize.lg - 2}
+                    top={10}
+                    color={colors.primary.icon}
+                    onPress={async () => {
+                      const tagsFeature = await isFeatureAvailable("tags");
+                      if (!tagsFeature.isAllowed) {
+                        PaywallSheet.present(tagsFeature);
+                        return;
                       }
-                      top={10}
-                      testID="sidebar-sort-button"
-                      color={colors.primary.icon}
-                      onPress={() => {
-                        presentSheet({
-                          component: (
-                            <Sort
-                              dataType={
-                                props.navigationState.index === 1
-                                  ? "notebook"
-                                  : "tag"
-                              }
-                              group={
-                                props.navigationState.index === 1
-                                  ? "notebooks"
-                                  : "tags"
-                              }
-                              hideGroupOptions
-                            />
-                          )
-                        });
-                      }}
-                      style={{
-                        width: 35,
-                        height: 35
-                      }}
-                      size={AppFontSize.lg - 2}
-                    />
-                  </>
+                      presentDialog({
+                        title: strings.addTag(),
+                        paragraph: strings.addTagDesc(),
+                        input: true,
+                        positiveText: strings.add(),
+                        positivePress: async (tag) => {
+                          if (tag) {
+                            await db.tags.add({ title: tag });
+                            useTagStore.getState().refresh();
+                            return true;
+                          }
+                          ToastManager.show({
+                            context: "local",
+                            type: "error",
+                            message: strings.allFieldsRequired()
+                          });
+                          return false;
+                        }
+                      });
+                    }}
+                    style={{ width: 35, height: 35 }}
+                  />
                 ) : null}
+                <IconButton
+                  name={
+                    groupOptions?.sortDirection === "asc"
+                      ? "sort-ascending"
+                      : "sort-descending"
+                  }
+                  top={10}
+                  testID="sidebar-sort-button"
+                  color={colors.primary.icon}
+                  onPress={() => {
+                    presentSheet({
+                      component: (
+                        <Sort
+                          dataType={isTags ? "tag" : "notebook"}
+                          group={isTags ? "tags" : "notebooks"}
+                          hideGroupOptions
+                        />
+                      )
+                    });
+                  }}
+                  style={{ width: 35, height: 35 }}
+                  size={AppFontSize.lg - 2}
+                />
 
-                {props.navigationState.index === 0 ? (
+                {!isTags ? (
                   <>
                     <IconButton
                       onPress={() => {

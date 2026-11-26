@@ -110,6 +110,56 @@ test("get all notes", () =>
     expect(await db.notes.all.count()).toBeGreaterThan(0);
   }));
 
+test("list active notes without an active notebook", async () => {
+  const db = await databaseTest();
+  const unfiled = await db.notes.add({
+    ...TEST_NOTE,
+    title: "Placement unfiled"
+  });
+  const filed = await db.notes.add({ ...TEST_NOTE, title: "Placement filed" });
+  const orphaned = await db.notes.add({ ...TEST_NOTE, title: "Orphaned" });
+  const missingNotebook = await db.notes.add({ title: "Missing notebook" });
+  const deletedNotebook = await db.notes.add({ title: "Deleted notebook" });
+  const archived = await db.notes.add({ ...TEST_NOTE, title: "Archived" });
+  const trashed = await db.notes.add({ ...TEST_NOTE, title: "Trashed" });
+  const deleted = await db.notes.add({ ...TEST_NOTE, title: "Deleted" });
+  const active = await db.notebooks.add({ title: "Active" });
+  const inactive = await db.notebooks.add({ title: "Inactive" });
+  const removed = await db.notebooks.add({ title: "Removed" });
+  if (!active || !inactive || !removed)
+    throw new Error("Could not create notebooks");
+
+  const tag = await db.tags.add({ title: "Unfiled tag" });
+  await db.relations.add(
+    { type: "tag", id: tag },
+    { type: "note", id: unfiled }
+  );
+  await db.notes.addToNotebook(active, filed);
+  await db.notes.addToNotebook(inactive, filed, orphaned);
+  await db.notes.addToNotebook("missing", missingNotebook);
+  await db.notes.addToNotebook(removed, deletedNotebook);
+  await db.notebooks.moveToTrash(inactive);
+  await db.notebooks.collection.softDelete([removed]);
+  await db.notes.archive(true, archived);
+  await db.notes.moveToTrash(trashed);
+  await db.notes.remove(deleted);
+
+  expect((await db.notes.unfiled.items()).map(({ id }) => id).sort()).toEqual(
+    [unfiled, orphaned, missingNotebook, deletedNotebook].sort()
+  );
+  const results = await db.lookup.notesWithHighlighting(
+    "placement",
+    db.notes.unfiled
+  );
+  expect(await results.ids()).toEqual([unfiled]);
+
+  await db.notes.addToNotebook(active, unfiled);
+  await db.notes.removeFromNotebook(active, filed);
+  expect((await db.notes.unfiled.items()).map(({ id }) => id).sort()).toEqual(
+    [filed, orphaned, missingNotebook, deletedNotebook].sort()
+  );
+});
+
 test("note without a title should get a premade title", () =>
   noteTest().then(async ({ db, id }) => {
     const note = await db.notes.note(id);

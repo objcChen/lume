@@ -13,6 +13,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.drawable.Icon;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -52,6 +53,30 @@ public class RCTNNativeModule extends ReactContextBaseJavaModule {
         return "NNativeModule";
     }
 
+    @ReactMethod
+    public void canRequestPackageInstalls(Promise promise) {
+        try {
+            promise.resolve(Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+                    || mContext.getPackageManager().canRequestPackageInstalls());
+        } catch (Exception error) {
+            promise.reject("PACKAGE_INSTALL_PERMISSION", error);
+        }
+    }
+
+    @ReactMethod
+    public void openPackageInstallSettings(Promise promise) {
+        try {
+            Intent intent = new Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.fromParts("package", mContext.getPackageName(), null)
+            );
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            mContext.startActivity(intent);
+            promise.resolve(null);
+        } catch (Exception error) {
+            promise.reject("PACKAGE_INSTALL_SETTINGS", error);
+        }
+    }
 
     @ReactMethod
     public void setBackgroundColor(final String color) {

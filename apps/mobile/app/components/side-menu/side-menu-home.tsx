@@ -38,7 +38,10 @@ import { ColorSection } from "./color-section";
 import { MenuItem } from "./menu-item";
 import { PinnedSection } from "./pinned-section";
 import { SideMenuHeader } from "./side-menu-header";
+import { SideMenuNotebooks } from "./side-menu-notebooks";
 import { familyNotesPage } from "../../screens/family-notes";
+
+const drawerItems = MenuItemsList.filter((item) => item.id !== "Notes");
 
 export function SideMenuHome() {
   const { colors } = useThemeColors();
@@ -79,6 +82,7 @@ export function SideMenuHome() {
             bounces={false}
             renderItem={() => (
               <>
+                <SideMenuNotebooks />
                 <ReorderableList
                   onListOrderChanged={(data) => {
                     db.settings.setSideBarOrder("routes", data);
@@ -89,7 +93,7 @@ export function SideMenuHome() {
                   itemOrder={order}
                   hiddenItems={hiddensItems}
                   alwaysBounceVertical={false}
-                  data={MenuItemsList}
+                  data={drawerItems}
                   style={{
                     width: "100%"
                   }}

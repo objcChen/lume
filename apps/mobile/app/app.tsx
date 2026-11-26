@@ -33,6 +33,7 @@ import AppLocked from "./components/app-lock";
 import DialogProvider from "./components/dialog-provider";
 import { withErrorBoundry } from "./components/exception-handler";
 import GlobalSafeAreaProvider from "./components/globalsafearea";
+import { LumeUpdateDialog } from "./components/lume-update-dialog";
 import { Toast } from "./components/toast";
 import { useAppEvents } from "./hooks/use-app-events";
 import {
@@ -112,6 +113,7 @@ const App = (props: { configureMode?: "note-preview" }) => {
         </ScopedThemeProvider>
         <DialogProvider />
         <AppLocked />
+        {!props.configureMode && <LumeUpdateDialog />}
       </GestureHandlerRootView>
     </SafeAreaProvider>
   );

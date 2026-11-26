@@ -18,7 +18,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 import { resolveItems } from "@notesnook/common";
-import { Color, Note, Tag, VirtualizedGrouping } from "@notesnook/core";
+import {
+  Color,
+  FilteredSelector,
+  Note,
+  Tag,
+  VirtualizedGrouping
+} from "@notesnook/core";
 import { strings } from "@notesnook/intl";
 import React, { useEffect, useRef, useState } from "react";
 import { db } from "../../common/database";
@@ -53,6 +59,10 @@ export interface RouteProps<T extends RouteName> extends NavigationProps<T> {
   focusControl?: boolean;
   canGoBack?: boolean;
   rightButtons?: (params: NotesScreenParams) => HeaderRightButton[];
+  title?: string;
+  searchItems?: () => FilteredSelector<Note>;
+  publishedOnly?: boolean;
+  listControls?: React.ReactNode;
 }
 
 function getItemType(routeName: RouteName) {
@@ -69,7 +79,10 @@ const NotesPage = ({
   placeholder,
   onPressFloatingButton,
   focusControl = true,
-  rightButtons
+  title: routeTitle,
+  searchItems,
+  publishedOnly = false,
+  listControls
 }: RouteProps<"NotesPage" | "TaggedNotes" | "Monographs" | "ColoredNotes">) => {
   const params = useRef<NotesScreenParams>(
     route?.params || ({} as NotesScreenParams)
@@ -80,7 +93,8 @@ const NotesPage = ({
   const [item, setItem] = useState<Tag | Color | undefined>(
     params.current.item
   );
-  const title = item?.type === "tag" ? "#" + item?.title : item?.title;
+  const title =
+    routeTitle || (item?.type === "tag" ? "#" + item.title : item?.title);
   const accentColor =
     route.name === "ColoredNotes" ? (item as Color)?.colorCode : undefined;
   const updateOnFocus = useRef(false);
@@ -187,26 +201,21 @@ const NotesPage = ({
     <>
       <Header
         renderedInRoute={route.name}
-        title={
-          route.name === "Monographs" ? strings.routes[route.name]() : title
-        }
+        title={title}
         canGoBack={params?.current?.canGoBack}
         hasSearch={true}
         id={route.name === "Monographs" ? "Monographs" : params?.current?.id}
         onSearch={() => {
-          if (route.name !== "Monographs" && !item) return;
-
           const selector =
-            route.name === "Monographs"
-              ? db.monographs.all
-              : item && db.relations.from(item, "note").selector;
+            searchItems?.() ||
+            (item && db.relations.from(item, "note").selector);
 
           if (!selector) return;
 
           Navigation.push("Search", {
             placeholder: strings.searchInRoute(title || route.name),
             type: "note",
-            title: title!,
+            title: title || route.name,
             route: route.name,
             items: selector
           });
@@ -214,6 +223,7 @@ const NotesPage = ({
         onPressDefaultRightButton={onPressFloatingButton}
       />
 
+      {listControls}
       <DelayLayout color={accentColor} wait={loadingNotes}>
         <List
           data={notes}
@@ -229,7 +239,7 @@ const NotesPage = ({
           placeholder={placeholder}
         />
 
-        {!isMonograph &&
+        {!publishedOnly &&
         ((notes?.placeholders && (notes?.placeholders?.length || 0) > 0) ||
           isFocused) ? (
           <FloatingButton
@@ -244,6 +254,7 @@ const NotesPage = ({
         items={notes}
         type="note"
         renderedInRoute={route.name}
+        publishedOnly={publishedOnly}
       />
     </>
   );

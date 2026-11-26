@@ -17,13 +17,20 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-import React from "react";
+import { strings } from "@notesnook/intl";
+import React, { useState } from "react";
+import { View } from "react-native";
 import NotesPage from ".";
 import { db } from "../../common/database";
+import { Button } from "../../components/ui/button";
 import Navigation, { NavigationProps } from "../../services/navigation";
 import { NotesScreenParams } from "../../stores/use-navigation-store";
-import { openMonographsWebpage } from "./common";
-import { strings } from "@notesnook/intl";
+import { useSelectionStore } from "../../stores/use-selection-store";
+import {
+  getPlaceholderData,
+  openEditor,
+  openMonographsWebpage
+} from "./common";
 
 export const getMonographPlaceholderData = () => ({
   title: strings.yourMonographs(),
@@ -39,31 +46,82 @@ export const Monographs = ({
   navigation,
   route
 }: NavigationProps<"Monographs">) => {
+  const [published, setPublished] = useState(false);
+  const selectionMode = useSelectionStore((state) => state.selectionMode);
+
   return (
     <NotesPage
+      key={published ? "published" : "unfiled"}
       navigation={navigation}
       route={route}
-      get={Monographs.get}
-      placeholder={getMonographPlaceholderData()}
-      onPressFloatingButton={openMonographsWebpage}
+      get={published ? getPublishedNotes : Monographs.get}
+      title={published ? "已发布" : strings.routes.Monographs()}
+      searchItems={published ? publishedNotes : unfiledNotes}
+      placeholder={
+        published
+          ? getMonographPlaceholderData()
+          : {
+              ...getPlaceholderData(),
+              title: "未归入笔记本",
+              paragraph: "没有关联笔记本的笔记会显示在这里。"
+            }
+      }
+      onPressFloatingButton={published ? openMonographsWebpage : openEditor}
+      publishedOnly={published}
+      listControls={
+        !selectionMode && (
+          <View style={{ flexDirection: "row", paddingHorizontal: 12 }}>
+            <Button
+              style={{ flex: 1 }}
+              type={published ? "transparent" : "selected"}
+              bold={!published}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: !published }}
+              title="未归入笔记本"
+              onPress={() => setPublished(false)}
+            />
+            <Button
+              style={{ flex: 1 }}
+              type={published ? "selected" : "transparent"}
+              bold={published}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: published }}
+              title="已发布"
+              onPress={() => setPublished(true)}
+            />
+          </View>
+        )
+      }
       canGoBack={route.params?.canGoBack}
       focusControl={true}
     />
   );
 };
 
-Monographs.get = async (params?: NotesScreenParams, grouped = true) => {
-  if (!grouped) {
-    return await db.monographs.all.items();
-  }
+const unfiledNotes = () => db.notes.unfiled;
+const publishedNotes = () => db.monographs.all;
 
-  return await db.monographs.all.grouped(db.settings.getGroupOptions("notes"));
+Monographs.get = async (params?: NotesScreenParams, grouped = true) => {
+  const notes = unfiledNotes();
+  return grouped
+    ? notes.grouped(db.settings.getGroupOptions("notes"))
+    : notes.items();
+};
+
+const getPublishedNotes = async (
+  params?: NotesScreenParams,
+  grouped = true
+) => {
+  const notes = publishedNotes();
+  return grouped
+    ? notes.grouped(db.settings.getGroupOptions("notes"))
+    : notes.items();
 };
 
 Monographs.navigate = (canGoBack?: boolean) => {
   Navigation.navigate<"Monographs">("Monographs", {
     type: "monograph",
-    id: "monograph",
+    id: "Monographs",
     canGoBack: canGoBack as boolean
   });
 };
