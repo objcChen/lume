@@ -1,0 +1,5 @@
+"NSCameraUsageDescription" = "拍摄照片并添加到笔记。";
+"NSFaceIDUsageDescription" = "使用面容 ID 解锁 Lume。";
+"NSLocalNetworkUsageDescription" = "连接局域网内的家庭服务器，以登录并同步加密笔记。";
+"NSLocationWhenInUseUsageDescription" = "此权限由系统组件声明，Notesnook 不会主动请求位置信息。";
+"NSPhotoLibraryUsageDescription" = "从照片图库选择照片并添加到笔记。";

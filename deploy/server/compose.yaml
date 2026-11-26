@@ -1,0 +1,214 @@
+x-discovery: &discovery
+  SELF_HOSTED: "1"
+  NOTESNOOK_SERVER_PORT: "5264"
+  NOTESNOOK_SERVER_HOST: notesnook-server
+  IDENTITY_SERVER_PORT: "8264"
+  IDENTITY_SERVER_HOST: identity-server
+  SSE_SERVER_PORT: "7264"
+  SSE_SERVER_HOST: sse-server
+  INSTANCE_NAME: Lume
+  NOTESNOOK_API_SECRET: ${NOTESNOOK_API_SECRET:?private env required}
+  NOTESNOOK_APP_HOST: ${LUME_ORIGIN:?public HTTPS origin required}
+  NOTESNOOK_APP_PUBLIC_URL: ${LUME_ORIGIN:?public HTTPS origin required}
+  IDENTITY_SERVER_URL: ${LUME_ORIGIN:?public HTTPS origin required}/_auth
+  AUTH_SERVER_PUBLIC_URL: ${LUME_ORIGIN:?public HTTPS origin required}/_auth
+  NOTESNOOK_API_PUBLIC_URL: ${LUME_ORIGIN:?public HTTPS origin required}/_sync
+  ATTACHMENTS_SERVER_PUBLIC_URL: ${LUME_ORIGIN:?public HTTPS origin required}
+  MONOGRAPH_PUBLIC_URL: ${LUME_ORIGIN:?public HTTPS origin required}/_publish
+
+services:
+  notesnook-db:
+    image: ghcr.io/documentdb/documentdb/documentdb-local:pg17-1.0.0@sha256:5c3df9c6aeb50b649fe7b296e83f59751131e4283f2e655980064d2ac7ebfdac
+    restart: unless-stopped
+    environment:
+      USERNAME: lume
+      PASSWORD: ${DOCDB_PASSWORD:?private env required}
+      DOCUMENTDB_USAGE_TELEMETRY: "false"
+      ENABLE_TELEMETRY: "false"
+    command: ["--tlsMode", "requireTLS", "--cert-path", "/tls/server.pem", "--key-file", "/tls/server.key"]
+    volumes:
+      - ${LUME_DATA_DIR:?data directory required}/documentdb:/data
+      - ${LUME_DATA_DIR}/tls/database.pem:/tls/server.pem:ro
+      - ${LUME_DATA_DIR}/tls/database.key:/tls/server.key:ro
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/documentdb-healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  trial-mail:
+    image: ${NN_MAIL_IMAGE:-axllent/mailpit:latest@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e}
+    restart: unless-stopped
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+      MP_DATABASE: /data/mail.db
+      MP_MAX_AGE: 3d
+    ports: ["127.0.0.1:18948:8025"]
+    volumes: ["${LUME_DATA_DIR}/mail:/data"]
+
+  notesnook-s3:
+    image: ${NN_S3_IMAGE:-pgsty/silo:RELEASE.2026-09-16T00-00-00Z@sha256:635197cb9f36d01bee221d34d1c7d7960f6a95c48b0b6c01d99cd13bdae51a46}
+    restart: unless-stopped
+    command: ["server", "/data/s3", "--console-address", ":9090"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?private env required}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?private env required}
+      MINIO_BROWSER: "off"
+    volumes: ["${LUME_DATA_DIR}/s3:/data/s3"]
+    healthcheck:
+      test: ["CMD", "silo", "healthcheck", "ready"]
+      interval: 8s
+      timeout: 5s
+      retries: 20
+
+  setup-s3:
+    image: ${NN_MC_IMAGE:-pgsty/mc:RELEASE.2026-09-13T00-00-00Z@sha256:aa5cc1401b3e1ab482d215d5717e9e69b4f14970a3656f330ed20a549fe19020}
+    entrypoint: ["/bin/sh","-ec"]
+    command:
+      - |
+        mc alias set silo http://notesnook-s3:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}" >/dev/null
+        mc mb --ignore-existing silo/attachments
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?private env required}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?private env required}
+    depends_on:
+      notesnook-s3: {condition: service_healthy}
+
+  setup-identity-keys:
+    image: ${NN_IDENTITY_IMAGE:-streetwriters/identity:latest@sha256:5e6eed47697455e1a549e947edb43d81a8455c8fc1732029494759d95912f545}
+    user: "0"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        chown 1000:1000 /app/keystore /app/.aspnet/DataProtection-Keys
+        chmod 700 /app/keystore /app/.aspnet/DataProtection-Keys
+    volumes:
+      - ${LUME_DATA_DIR}/identity-keys:/app/keystore
+      - ${LUME_DATA_DIR}/identity-protection:/app/.aspnet/DataProtection-Keys
+
+  identity-server:
+    image: ${NN_IDENTITY_IMAGE:-streetwriters/identity:latest@sha256:5e6eed47697455e1a549e947edb43d81a8455c8fc1732029494759d95912f545}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8264/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    volumes:
+      - ${LUME_DATA_DIR}/identity-keys:/app/keystore
+      - ${LUME_DATA_DIR}/identity-protection:/app/.aspnet/DataProtection-Keys
+      - ${LUME_DATA_DIR}/tls/ca-bundle.pem:/lume-ca-bundle.pem:ro
+    environment:
+      <<: *discovery
+      SSL_CERT_FILE: /lume-ca-bundle.pem
+      MONGODB_CONNECTION_STRING: mongodb://lume:${DOCDB_PASSWORD}@notesnook-db:10260/identity?authSource=admin&authMechanism=SCRAM-SHA-256&tls=true&directConnection=true
+      MONGODB_DATABASE_NAME: identity
+      DISABLE_SIGNUPS: ${DISABLE_SIGNUPS:-true}
+      SMTP_HOST: trial-mail
+      SMTP_PORT: "1025"
+      SMTP_USERNAME: noreply@notesnook.test
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?private env required}
+    depends_on:
+      notesnook-db: {condition: service_healthy}
+      trial-mail: {condition: service_started}
+      setup-identity-keys: {condition: service_completed_successfully}
+
+  notesnook-server:
+    image: ${NN_SYNC_IMAGE:-streetwriters/notesnook-sync:latest@sha256:7d34249355eac88e3b0d07c526486710df58da84121aca0fc928c03899126909}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:5264/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    volumes:
+      - ${LUME_DATA_DIR}/tls/ca-bundle.pem:/lume-ca-bundle.pem:ro
+    environment:
+      <<: *discovery
+      SSL_CERT_FILE: /lume-ca-bundle.pem
+      MONGODB_CONNECTION_STRING: mongodb://lume:${DOCDB_PASSWORD}@notesnook-db:10260/?authSource=admin&authMechanism=SCRAM-SHA-256&tls=true&directConnection=true
+      MONGODB_DATABASE_NAME: notesnook
+      S3_INTERNAL_SERVICE_URL: http://notesnook-s3:9000
+      S3_INTERNAL_BUCKET_NAME: attachments
+      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?private env required}
+      S3_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?private env required}
+      S3_SERVICE_URL: ${LUME_ORIGIN:?public HTTPS origin required}
+      S3_REGION: us-east-1
+      S3_BUCKET_NAME: attachments
+    depends_on:
+      identity-server: {condition: service_started}
+      setup-s3: {condition: service_completed_successfully}
+
+  sse-server:
+    image: ${NN_SSE_IMAGE:-streetwriters/sse:latest@sha256:52cad0b1424efe97b556b651aaf32b0ba284289934e8b5b69937600c50f064f4}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:7264/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    environment: *discovery
+    depends_on:
+      - identity-server
+      - notesnook-server
+
+  monograph-server:
+    image: ${NN_MONO_IMAGE:-streetwriters/monograph:latest@sha256:1b7fcf885c8d3cb33ba74354ee32970430f7a6e992de96b61de2e8a310330a66}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      API_HOST: http://notesnook-server:5264
+      PUBLIC_URL: ${LUME_ORIGIN:?public HTTPS origin required}/_publish
+    depends_on:
+      - notesnook-server
+
+  family-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lume
+      POSTGRES_PASSWORD: ${FAMILY_DB_PASSWORD:?private env required}
+    volumes: ["${LUME_DATA_DIR}/family:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "lume"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+  family-api:
+    build: ../family-api
+    restart: unless-stopped
+    environment:
+      SHARED_HOST: 0.0.0.0
+      SHARED_DATABASE_URL: postgresql://lume:${FAMILY_DB_PASSWORD}@family-db/lume
+      SHARED_ISSUER: http://identity-server:8264
+      SHARED_RESOURCE_SECRET: ${NOTESNOOK_API_SECRET}
+      SHARED_INTROSPECTION_URL: ${LUME_ORIGIN}/_auth/connect/introspect
+    depends_on:
+      family-db: {condition: service_healthy}
+      identity-server: {condition: service_started}
+
+  gateway:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    ports: ["${LUME_BIND_ADDR:?private WireGuard address required}:8095:8080"]
+    volumes:
+      - ./qqg.nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${LUME_WEB_DIR:?web distribution directory required}:/usr/share/nginx/html:ro
+    depends_on:
+      - identity-server
+      - notesnook-server
+      - sse-server
+      - monograph-server
+      - family-api

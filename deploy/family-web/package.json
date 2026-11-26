@@ -1,0 +1,22 @@
+{
+  "name": "family-notes-editor",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "build": "vite build --base /family-notes/",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@tiptap/core": "2.6.6",
+    "@tiptap/extension-collaboration": "2.6.6",
+    "@tiptap/pm": "2.6.6",
+    "@tiptap/starter-kit": "2.6.6",
+    "y-prosemirror": "1.2.11",
+    "yjs": "13.6.33"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "6.2.5",
+    "vite": "6.4.1"
+  }
+}

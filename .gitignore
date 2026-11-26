@@ -1,0 +1,19 @@
+build
+coverage
+node_modules
+dist
+.DS_STORE
+nx-cloud.env
+.idea
+.eslintcache
+.env.local
+.nyc_output
+site
+node_modules.backup
+.nx
+/*.patch
+.taskcache
+# Lume self-hosted runtime
+/deploy/server/.env*
+/deploy/family-web/dist/
+/deploy/**/__pycache__/

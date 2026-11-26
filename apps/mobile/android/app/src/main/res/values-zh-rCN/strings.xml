@@ -1,0 +1,31 @@
+<resources>
+    <string name="title_activity_share">存入 Lume</string>
+    <string name="add_widget">添加小组件</string>
+    <string name="take_a_quick_note">快速记一篇笔记</string>
+    <string name="reminders">查看即将到来的提醒</string>
+    <string name="reminders_title">提醒</string>
+    <string name="note">笔记</string>
+    <string name="note_description">将一篇笔记添加到主屏幕</string>
+    <string name="quick_note">快速记笔记</string>
+    <string name="widget_reminders_empty">点击 + 添加提醒</string>
+    <string name="pinned_notes_title">置顶笔记</string>
+    <string name="pinned_notes_description">快速查看置顶笔记</string>
+    <string name="widget_pinned_notes_empty">没有置顶笔记</string>
+    <string name="widget_preview_note_title">会议笔记</string>
+    <string name="widget_preview_note_body">讨论后续安排并确认时间。</string>
+    <string name="widget_preview_note_title_alt">购物清单</string>
+    <string name="widget_preview_note_body_alt">牛奶、酸面包、鸡蛋、咖啡豆</string>
+    <string name="widget_preview_reminder_title">去散步</string>
+    <string name="widget_preview_reminder_time">即将提醒：今天 17:00</string>
+    <string name="widget_preview_reminder_title_alt">联系牙医</string>
+    <string name="widget_preview_reminder_time_alt">即将提醒：明天 09:00</string>
+    <string name="widget_note_unconfigured_title">点击选择笔记</string>
+    <string name="widget_note_unconfigured_body">选择要在此显示的笔记。</string>
+    <string name="reminder_ongoing">进行中</string>
+    <string name="reminder_snoozed_until">延后至 %1$s</string>
+    <string name="reminder_today">今天 %1$s</string>
+    <string name="reminder_tomorrow">明天 %1$s</string>
+    <string name="reminder_yesterday">昨天 %1$s</string>
+    <string name="reminder_upcoming">即将提醒：%1$s</string>
+    <string name="reminder_last">上次提醒：%1$s</string>
+</resources>

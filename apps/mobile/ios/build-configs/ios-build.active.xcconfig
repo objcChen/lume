@@ -1,0 +1,10 @@
+// Local family trial identifiers
+IOS_CURRENT_PROJECT_VERSION = 2201
+IOS_MARKETING_VERSION = 3.4.16
+IOS_MAIN_BUNDLE_ID = cn.objchen.family.notesnook.trial
+IOS_WIDGET_BUNDLE_ID = cn.objchen.family.notesnook.trial.notewidget
+IOS_SHARE_BUNDLE_ID = cn.objchen.family.notesnook.trial.share
+APP_DISPLAY_NAME = Lume
+IOS_MAIN_PROFILE =
+IOS_WIDGET_PROFILE =
+IOS_SHARE_PROFILE =

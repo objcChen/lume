@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="referrer" content="no-referrer">
+    <meta name="color-scheme" content="light dark">
+    <title>家庭共享</title>
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <main>
+      <aside class="sidebar" id="sidebar" aria-label="共享笔记列表">
+        <header class="sidebar-heading">
+          <h1>家庭共享</h1>
+          <button id="close" class="icon" type="button" aria-label="关闭家庭共享" title="关闭家庭共享">×</button>
+        </header>
+        <div class="sidebar-actions">
+          <button type="button" class="primary" data-testid="family-create" disabled>新建笔记</button>
+          <button type="button" data-testid="family-join-menu" aria-expanded="false" aria-controls="join-form" disabled>加入</button>
+        </div>
+        <form class="panel" id="join-form" hidden>
+          <label>邀请口令
+            <textarea data-testid="family-join-code" rows="2" required spellcheck="false" autocapitalize="none" autocomplete="off"></textarea>
+          </label>
+          <button class="primary" data-testid="family-join" type="submit">打开共享笔记</button>
+        </form>
+        <nav data-testid="family-note-list"></nav>
+        <details class="account" hidden>
+          <summary>我的账号 ID</summary>
+          <div class="stack">
+            <input aria-label="我的账号 ID" data-testid="family-account" readonly>
+            <button id="copy-account" type="button">复制账号 ID</button>
+          </div>
+        </details>
+      </aside>
+      <section id="writing" aria-label="共享笔记" hidden>
+        <header class="note-header">
+          <button id="back" type="button">笔记列表</button>
+          <output data-testid="family-status" role="status"></output>
+          <button type="button" data-testid="family-share-menu" aria-expanded="false" aria-controls="sharing" hidden>共享设置</button>
+        </header>
+        <section class="panel" id="sharing" hidden>
+          <form id="share-form">
+            <label>家庭成员账号 ID
+              <input data-testid="family-member" required spellcheck="false" autocapitalize="none" autocomplete="off">
+            </label>
+            <label>权限
+              <select id="member-role">
+                <option value="editor">可编辑</option>
+                <option value="viewer">仅查看</option>
+              </select>
+            </label>
+            <div class="actions">
+              <button class="primary" data-testid="family-grant" type="submit">生成邀请口令</button>
+              <button id="revoke" type="button">移除权限</button>
+            </div>
+          </form>
+          <div id="invitation" class="stack" hidden>
+            <label>邀请口令
+              <textarea data-testid="family-invite-code" rows="2" readonly></textarea>
+            </label>
+            <button id="copy-invite" type="button">复制邀请口令</button>
+          </div>
+        </section>
+        <article>
+          <input data-testid="family-title" aria-label="笔记标题" placeholder="标题" autocomplete="off" maxlength="512">
+          <div id="formatting" class="actions" role="group" aria-label="文本格式">
+            <button type="button" data-format="toggleBold" aria-label="加粗"><b>粗体</b></button>
+            <button type="button" data-format="toggleItalic" aria-label="斜体"><i>斜体</i></button>
+            <button type="button" data-format="toggleBulletList">项目列表</button>
+            <button type="button" data-format="toggleOrderedList">编号列表</button>
+            <button type="button" data-format="undo">撤销</button>
+            <button type="button" data-format="redo">重做</button>
+          </div>
+          <div id="body"></div>
+        </article>
+      </section>
+      <section class="empty" id="empty">
+        <p>正在连接 Notesnook…</p>
+      </section>
+    </main>
+    <div id="message" role="status" hidden></div>
+  </body>
+</html>
