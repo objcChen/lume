@@ -135,14 +135,14 @@ android {
     }
     namespace "com.streetwriters.notesnook"
     defaultConfig {
-        applicationId "com.streetwriters.notesnook"
+        applicationId "cn.objchen.family.notesnook.android"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         multiDexEnabled true
         if (project.hasProperty("prBuildNumber")) {
             versionCode Integer.parseInt(prBuildNumber())
         } else {
-            versionCode 3122
+            versionCode 3127
         }
         versionName getNpmVersion()
         testBuildType System.getProperty('testBuildType', 'debug')
