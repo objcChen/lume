@@ -166,7 +166,30 @@ def register_integrated_sharing(app, dsn, config):
                 """,
                 (g.subject, g.subject, g.subject, g.subject),
             ).fetchall()
+            editing = db.execute(
+                """
+                SELECT a.share_id,a.entry_id,array_agg(i.username ORDER BY i.username)
+                FROM lume_share_editing a
+                JOIN lume_shares s ON s.id=a.share_id
+                JOIN lume_share_identities i ON i.subject=a.subject
+                WHERE a.expires_at>statement_timestamp() AND a.subject<>%s
+                    AND (s.owner_sub=%s OR EXISTS (
+                        SELECT 1 FROM lume_share_members
+                        WHERE share_id=s.id AND member_sub=%s
+                    ))
+                    AND (s.owner_sub=a.subject OR EXISTS (
+                        SELECT 1 FROM lume_share_members
+                        WHERE share_id=s.id AND member_sub=a.subject
+                    ))
+                GROUP BY a.share_id,a.entry_id ORDER BY a.share_id,a.entry_id
+                """,
+                (g.subject, g.subject, g.subject),
+            ).fetchall()
         return {
+            "editing": [
+                {"shareId": str(share_id), "entryId": entry_id, "usernames": usernames}
+                for share_id, entry_id, usernames in editing
+            ],
             "shares": [
                 {
                     "id": str(share_id),
@@ -226,6 +249,10 @@ def register_integrated_sharing(app, dsn, config):
             if subject == g.subject:
                 abort(409)
             if request.method == "DELETE":
+                db.execute(
+                    "DELETE FROM lume_share_editing WHERE share_id=%s AND subject=%s",
+                    (share_id, subject),
+                )
                 db.execute(
                     "DELETE FROM lume_share_members WHERE share_id=%s AND member_sub=%s",
                     (share_id, subject),
@@ -337,6 +364,30 @@ def register_integrated_sharing(app, dsn, config):
             "next": cursor,
             "has_more": cursor < head,
         }
+
+    @app.put(ENTRY + "/editing")
+    def mark_share_editing(share_id, entry_id):
+        item_id(entry_id)
+        if entry_id == "notebook-metadata":
+            abort(404)
+        with psycopg.connect(dsn) as db:
+            share_access(db, share_id, changing=True)
+            if not read_entry(db, share_id, entry_id):
+                abort(404)
+            db.execute(
+                """DELETE FROM lume_share_editing WHERE (share_id,entry_id,subject) IN (
+                       SELECT share_id,entry_id,subject FROM lume_share_editing
+                       WHERE expires_at<=statement_timestamp() FOR UPDATE SKIP LOCKED
+                   )"""
+            )
+            db.execute(
+                """INSERT INTO lume_share_editing(share_id,entry_id,subject,expires_at)
+                   VALUES(%s,%s,%s,statement_timestamp()+INTERVAL '8 seconds')
+                   ON CONFLICT(share_id,entry_id,subject)
+                   DO UPDATE SET expires_at=EXCLUDED.expires_at""",
+                (share_id, entry_id, g.subject),
+            )
+        return "", 204
 
     @app.put(UPDATES + "/<uuid:update_id>")
     def append_share_update(share_id, entry_id, update_id):

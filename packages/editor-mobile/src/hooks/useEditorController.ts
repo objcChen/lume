@@ -45,7 +45,7 @@ import { injectCss, transform } from "../utils/css";
 import { EditorEvents } from "../utils/editor-events";
 import { SharedDocument, SharedDocumentState } from "../utils/shared-document";
 import { pendingSaveRequests } from "../utils/pending-saves";
-import { useTabContext, useTabStore } from "./useTabStore";
+import { useSharedHeader, useTabContext, useTabStore } from "./useTabStore";
 
 type Attachment = {
   hash: string;
@@ -90,6 +90,8 @@ export type EditorController = {
   previewAttachment: (attachment: Attachment) => void;
   content: MutableRefObject<string | null>;
   onUpdate: () => void;
+  bindSharedEditor: (editor: Editor) => void;
+  reportSharedInput: () => void;
   titlePlaceholder: string;
   openLink: (url: string) => boolean;
   setTitlePlaceholder: React.Dispatch<React.SetStateAction<string>>;
@@ -155,6 +157,25 @@ export function useEditorController({
     if (sharedNoteId.current !== tab.session?.noteId) detachSharedDocument();
   }, [detachSharedDocument, tab.session?.noteId]);
   useLayoutEffect(() => detachSharedDocument, [detachSharedDocument]);
+
+  const bindSharedEditor = useCallback((editor: Editor) => {
+    if (sharedNoteId.current === tabRef.current.session?.noteId)
+      sharedDocument.current?.bind(editor);
+  }, []);
+
+  const lastSharedInput = useRef<{ noteId: string; at: number }>();
+  const reportSharedInput = useCallback(() => {
+    const { id, session } = tabRef.current;
+    const noteId = session?.noteId;
+    const status = useSharedHeader.getState();
+    if (!noteId || status.noteId !== noteId || !status.shared) return;
+
+    const now = performance.now();
+    if (lastSharedInput.current?.noteId === noteId && now - lastSharedInput.current.at < 2500)
+      return;
+    lastSharedInput.current = { noteId, at: now };
+    post(EditorEvents.sharedEditing, undefined, id, noteId);
+  }, []);
 
   if (!tabRef.current.session?.noteId && loading) {
     setTimeout(() => {
@@ -370,11 +391,17 @@ export function useEditorController({
 
       const editor = editors[tabRef.current.id];
       switch (type) {
+        case "native:shared-status": {
+          if (value.noteId !== tabRef.current.session?.noteId) return;
+          useSharedHeader.setState(value, true);
+          break;
+        }
         case "native:shared-document": {
           // Let native retry if this editor has not committed its tab yet.
           if (!editor || value.noteId !== tabRef.current.session?.noteId) return;
           const state = value.document as SharedDocumentState | undefined;
           if (state && sharedDocument.current?.key === state.key) {
+            sharedDocument.current.bind(editor);
             sharedDocument.current.apply(state.updates);
             htmlContentRef.current = editor.getHTML();
             setLoading(false);
@@ -393,8 +420,12 @@ export function useEditorController({
               })
               .catch(() => setTimeout(() => deliver(update, updateId), 1500));
           }
+          const onLocalUpdate = (update: string) => {
+            reportSharedInput();
+            deliver(update);
+          };
           sharedNoteId.current = noteId;
-          sharedDocument.current = new SharedDocument(editor, state.key, state.seed, state.updates, deliver, (title) => {
+          sharedDocument.current = new SharedDocument(editor, state.key, state.seed, state.updates, onLocalUpdate, (title) => {
             const element = globalThis.editorTitles[tabId]?.current;
             if (element && element.value !== title) element.value = title;
             setTitle(title);
@@ -485,7 +516,7 @@ export function useEditorController({
       }
       post(type); // Notify that message was delivered successfully.
     },
-    [update, setTheme, scrollTo, countWords, detachSharedDocument]
+    [update, setTheme, scrollTo, countWords, detachSharedDocument, reportSharedInput]
   );
 
   useEffect(() => {
@@ -577,6 +608,8 @@ export function useEditorController({
     content: htmlContentRef,
     openLink,
     onUpdate: onUpdate,
+    bindSharedEditor,
+    reportSharedInput,
     countWords,
     copyToClipboard,
     getAttachmentData,

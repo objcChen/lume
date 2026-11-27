@@ -183,6 +183,24 @@ export const useEditor = (
     [sessionIdRef]
   );
 
+  const activeTabId = useTabStore((state) => state.currentTab);
+  const activeNoteId = useTabStore((state) => state.getCurrentNoteId());
+  const shared = useLumeSharing((state) => !!activeNoteId && !!state.noteIds[activeNoteId]);
+  const editing = useLumeSharing((state) => activeNoteId ? state.editing[activeNoteId] : undefined);
+  const sendSharedStatus = useCallback((tabId: string, noteId: string) => {
+    const { noteIds, editing } = useLumeSharing.getState();
+    return postMessage(NativeEvents.sharedStatus, {
+      noteId,
+      shared: !!noteIds[noteId],
+      editing: editing[noteId]
+    }, tabId);
+  }, [postMessage]);
+
+  useEffect(() => {
+    if (isDefaultEditor && activeTabId && activeNoteId)
+      void sendSharedStatus(activeTabId, activeNoteId);
+  }, [isDefaultEditor, activeTabId, activeNoteId, shared, editing, sendSharedStatus]);
+
   const sendSharedDocument = useCallback(
     async (tabId: string, noteId: string) => {
       for (let attempt = 0; attempt < 4; attempt++) {
@@ -193,10 +211,14 @@ export const useEditor = (
           { noteId, document },
           tabId
         );
-        if (delivered) return;
+        if (delivered) {
+          if (useTabStore.getState().currentTab === tabId)
+            void sendSharedStatus(tabId, noteId);
+          return;
+        }
       }
     },
-    [postMessage]
+    [postMessage, sendSharedStatus]
   );
 
   useEffect(() => {

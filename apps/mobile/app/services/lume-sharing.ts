@@ -25,6 +25,7 @@ export type SharedEditorState = {
   seed: SharedSeed;
   updates: string[];
 };
+type EditingStatus = { shareId: string; entryId: string; usernames: string[] };
 type Entry = { id: string; head: number; revision: number };
 type Share = {
   id: string;
@@ -54,10 +55,12 @@ type Cache = {
 export const useLumeSharing = create<{
   notebookIds: Record<string, boolean>;
   noteIds: Record<string, boolean>;
+  editing: Record<string, string>;
   changed: number;
-}>(() => ({ notebookIds: {}, noteIds: {}, changed: 0 }));
+}>(() => ({ notebookIds: {}, noteIds: {}, editing: {}, changed: 0 }));
 
 let cache: Cache | undefined;
+let editingTimeout: ReturnType<typeof setTimeout> | undefined;
 let registered: string | undefined;
 const keys = new Map<string, SerializedKey>();
 
@@ -429,10 +432,45 @@ export async function saveSharedUpdate(
   });
 }
 
+export function markLumeNoteEditing(noteId: string) {
+  const account = lumeShareAccount();
+  const entry = cache?.account === account ? cache?.notes[noteId] : undefined;
+  if (
+    !account || !entry || AppState.currentState !== "active"
+  ) return;
+
+  void request(account, `${entryPath(entry.shareId, entry.entryId)}/editing`, "PUT")
+    .catch(() => {
+      // Presence is best effort and must not be replayed like document changes.
+    });
+}
+
+function showEditing(data: Cache, statuses: EditingStatus[]) {
+  assertAccount(data.account);
+  const labels = new Map(statuses.map(({ shareId, entryId, usernames }) => [
+    `${shareId}/${entryId}`, usernames.join("、")
+  ]));
+  const editing: Record<string, string> = {};
+  for (const [noteId, { shareId, entryId }] of Object.entries(data.notes)) {
+    const label = labels.get(`${shareId}/${entryId}`);
+    if (label) editing[noteId] = label;
+  }
+
+  useLumeSharing.setState({ editing });
+  clearTimeout(editingTimeout);
+  if (labels.size) {
+    editingTimeout = setTimeout(() => useLumeSharing.setState({ editing: {} }), 5000);
+  }
+}
+
 async function synchronize(previous: Cache) {
   const account = previous.account;
   const previousShares = previous.shares;
-  const { shares } = await request<{ shares: Share[] }>(account);
+  const { shares, editing = [] } = await request<{
+    shares: Share[];
+    editing?: EditingStatus[];
+  }>(account);
+  showEditing(previous, editing);
   let changed = JSON.stringify(previousShares) !== JSON.stringify(shares);
   const data: Cache = { account, shares, notes: { ...previous.notes } };
   let notebooksChanged = false;
@@ -588,5 +626,6 @@ export function clearLumeSharing() {
   cache = undefined;
   registered = undefined;
   keys.clear();
-  useLumeSharing.setState({ noteIds: {}, notebookIds: {}, changed: 0 });
+  clearTimeout(editingTimeout);
+  useLumeSharing.setState({ noteIds: {}, notebookIds: {}, editing: {}, changed: 0 });
 }

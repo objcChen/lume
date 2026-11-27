@@ -1592,6 +1592,7 @@ export function getSettingsGroups(): SettingSection[] {
         {
           id: "model-settings",
           name: "模型",
+          description: "配置模型API",
           icon: "brain",
           type: "screen",
           component: "model-settings"

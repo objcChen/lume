@@ -606,7 +606,7 @@ export const useActions = ({
     actions.push({
       id: "share-account",
       title: "共享",
-      icon: "share",
+      icon: "account-multiple-outline",
       onPress: async () => {
         close();
         await sleep(300);

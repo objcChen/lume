@@ -208,7 +208,7 @@ export const NotebookItem = ({
           >
             {notebook?.title}
           </Paragraph>
-          {shared ? <AppIcon name="share" size={16} accessibilityLabel="已共享" /> : null}
+          {shared ? <AppIcon name="account-multiple-outline" size={16} accessibilityLabel="已共享" /> : null}
         </View>
 
         <View

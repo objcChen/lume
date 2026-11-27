@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 import { ControlledMenu, MenuItem as MenuItemInner } from "@szhsin/react-menu";
+import AccountMultipleOutlineIcon from "mdi-react/AccountMultipleOutlineIcon";
 import ArrowBackIcon from "mdi-react/ArrowBackIcon";
 import ArrowTopIcon from "mdi-react/ArrowTopIcon";
 import ArrowDownIcon from "mdi-react/ArrowDownIcon";
@@ -34,7 +35,7 @@ import PencilLockIcon from "mdi-react/PencilLockIcon";
 import TableOfContentsIcon from "mdi-react/TableOfContentsIcon";
 import React, { useRef, useState } from "react";
 import { useSafeAreaStore } from "../hooks/useSafeArea";
-import { useTabContext, useTabStore } from "../hooks/useTabStore";
+import { useSharedHeader, useTabContext, useTabStore } from "../hooks/useTabStore";
 import { Settings } from "../utils";
 import { EditorEvents } from "../utils/editor-events";
 import styles from "./styles.module.css";
@@ -138,6 +139,8 @@ function Header({
   hasRedo: boolean;
 }): JSX.Element {
   const tab = useTabContext();
+  const shared = useSharedHeader((state) => state.noteId === tab.session?.noteId && state.shared);
+  const editing = useSharedHeader((state) => state.noteId === tab.session?.noteId ? state.editing : undefined);
   const editor = editors[tab.id];
   const tableOfContents = editorControllers[tab.id]?.getTableOfContents?.();
   const insets = useSafeAreaStore((state) => state.insets);
@@ -179,28 +182,56 @@ function Header({
           }}
           id="header"
         >
-          {settings.deviceMode !== "mobile" && !settings.fullscreen ? (
-            <div />
-          ) : (
-            <IconButton
-              onPress={() => {
-                post(EditorEvents.back, undefined, tab.id, tab.session?.noteId);
-              }}
-              style={{ width: 40, height: 40 }}
-            >
-              <ArrowBackIcon
-                size={25 * settings.fontScale}
-                style={{ position: "absolute" }}
+          <div style={{ display: "flex", alignItems: "center", minWidth: 0, gap: 4 }}>
+            {settings.deviceMode === "mobile" || settings.fullscreen ? (
+              <IconButton
+                onPress={() => {
+                  post(EditorEvents.back, undefined, tab.id, tab.session?.noteId);
+                }}
+                style={{ width: 40, height: 40, flexShrink: 0 }}
+              >
+                <ArrowBackIcon
+                  size={25 * settings.fontScale}
+                  style={{ position: "absolute" }}
+                  color="var(--nn_primary_icon)"
+                />
+              </IconButton>
+            ) : null}
+            {shared ? (
+              <AccountMultipleOutlineIcon
+                role="img"
+                aria-label="已共享"
+                size={20 * settings.fontScale}
                 color="var(--nn_primary_icon)"
+                style={{ flexShrink: 0 }}
               />
-            </IconButton>
-          )}
+            ) : null}
+            {shared && editing ? (
+              <span
+                role="status"
+                title={`${editing}正在编辑`}
+                style={{
+                  minWidth: 0,
+                  display: "flex",
+                  whiteSpace: "nowrap",
+                  fontSize: 12 * settings.fontScale,
+                  color: "var(--nn_primary_paragraph)"
+                }}
+              >
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {editing}
+                </span>
+                <span style={{ flexShrink: 0 }}>正在编辑</span>
+              </span>
+            ) : null}
+          </div>
 
           <div
             style={{
               display: "flex",
               alignItems: "center",
               flexDirection: "row",
+              flexShrink: 0,
               gap: 8
             }}
           >

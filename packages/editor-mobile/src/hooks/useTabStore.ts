@@ -81,6 +81,12 @@ export const useTabStore = create(
 
 globalThis.tabStore = useTabStore;
 
+export const useSharedHeader = create<{
+  noteId?: string;
+  shared?: boolean;
+  editing?: string;
+}>(() => ({}));
+
 export const TabContext = createContext<TabItem>({} as TabItem);
 
 export const useTabContext = () => {

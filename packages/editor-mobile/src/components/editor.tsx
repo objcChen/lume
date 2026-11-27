@@ -471,6 +471,12 @@ const Tiptap = ({
         }}
         spellCheck={!tab.session?.spellCheckDisabled}
         ref={editorRoot}
+        onInputCapture={(event) => {
+          const target = event.target as HTMLElement;
+          if (event.nativeEvent.isTrusted &&
+            (getContentDiv().contains(target) || target === editorTitles[tab.id]?.current))
+            controller.reportSharedInput();
+        }}
         onDoubleClick={onClickEmptyArea}
       >
         <Header
@@ -973,6 +979,7 @@ const Tiptap = ({
               setUndo(false);
               setRedo(false);
             }
+            controller.bindSharedEditor(editor);
             if (undo !== editor.can().undo()) {
               setUndo(editor.can().undo());
             }

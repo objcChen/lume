@@ -66,3 +66,13 @@ CREATE TABLE IF NOT EXISTS lume_share_updates (
     UNIQUE (share_id, entry_id, id),
     FOREIGN KEY (share_id, entry_id) REFERENCES lume_share_entries(share_id, id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS lume_share_editing (
+    share_id uuid NOT NULL,
+    entry_id text NOT NULL,
+    subject text NOT NULL REFERENCES lume_share_identities(subject) ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL,
+    PRIMARY KEY (share_id, entry_id, subject),
+    FOREIGN KEY (share_id, entry_id) REFERENCES lume_share_entries(share_id, id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS lume_share_editing_expiry ON lume_share_editing(expires_at);

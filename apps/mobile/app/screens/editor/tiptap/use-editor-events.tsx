@@ -58,7 +58,7 @@ import {
   eUnSubscribeEvent,
   presentSheet
 } from "../../../services/event-manager";
-import { saveSharedUpdate } from "../../../services/lume-sharing";
+import { markLumeNoteEditing, saveSharedUpdate } from "../../../services/lume-sharing";
 import Navigation from "../../../services/navigation";
 import { runNoteModel, selectedModel } from "../../../services/models";
 import SettingsService from "../../../services/settings";
@@ -368,6 +368,16 @@ export const useEditorEvents = (
       const saveNoteId = editorMessage.noteId || noteId;
 
       switch (editorMessage.type) {
+        case EditorEvents.sharedEditing: {
+          const tabs = useTabStore.getState();
+          if (
+            editorMessage.tabId === tabs.currentTab && noteId &&
+            editorMessage.noteId === noteId && editorState().currentlyEditing
+          ) {
+            markLumeNoteEditing(noteId);
+          }
+          break;
+        }
         case EditorEvents.sharedUpdate: {
           const { key, updateId, update } = editorMessage.value || {};
           let saved = false;

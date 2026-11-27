@@ -100,6 +100,7 @@ const NoteItem = ({
   const selectionMode = useSelectionStore((state) => state.selectionMode);
   const [selected] = useIsSelected(item);
   const shared = useLumeSharing((state) => state.noteIds[item.id]);
+  const editing = useLumeSharing((state) => state.editing[item.id]);
   return (
     <>
       <View
@@ -124,7 +125,6 @@ const NoteItem = ({
           </Paragraph>
         )}
 
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
         {compactMode ? (
           <Paragraph
             numberOfLines={1}
@@ -145,9 +145,6 @@ const NoteItem = ({
           </Heading>
         )}
 
-        {shared ? <AppIcon name="share" size={16} color={primaryColors.heading} accessibilityLabel="已共享" /> : null}
-        </View>
-
         {item.headline && !compactMode ? (
           <Paragraph
             style={{
@@ -162,7 +159,7 @@ const NoteItem = ({
           </Paragraph>
         ) : null}
 
-        {compactMode ? null : (
+        {!compactMode || (shared && !isTrash) ? (
           <View
             style={{
               flexDirection: "row",
@@ -175,7 +172,27 @@ const NoteItem = ({
               flexWrap: "wrap"
             }}
           >
-            {!isTrash ? (
+            {shared && !isTrash ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1 }}>
+                <AppIcon
+                  name="account-multiple-outline"
+                  size={AppFontSize.sm}
+                  color={primaryColors.icon}
+                  accessibilityLabel="已共享"
+                />
+                {editing ? (
+                  <Paragraph
+                    numberOfLines={1}
+                    style={{ flexShrink: 1 }}
+                    size={AppFontSize.xxs}
+                    color={primaryColors.paragraph}
+                  >
+                    {editing}正在编辑
+                  </Paragraph>
+                ) : null}
+              </View>
+            ) : null}
+            {!compactMode && (!isTrash ? (
               <>
                 {item.conflicted ? (
                   <Icon
@@ -371,9 +388,9 @@ const NoteItem = ({
                   {strings.note()}
                 </Paragraph>
               </>
-            )}
+            ))}
           </View>
-        )}
+        ) : null}
       </View>
       <View
         style={{

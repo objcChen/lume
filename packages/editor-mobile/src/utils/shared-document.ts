@@ -19,11 +19,12 @@ const received = Symbol("remote-shared-update");
 export class SharedDocument {
   readonly doc = new Y.Doc();
   readonly title = this.doc.getMap<string>("title");
+  private editor?: Editor;
   private readonly applied = new Set<string>();
   private readonly fragment = this.doc.getXmlFragment("body");
 
   constructor(
-    readonly editor: Editor,
+    editor: Editor,
     readonly key: string,
     seed: SharedDocumentState["seed"],
     updates: string[],
@@ -48,10 +49,23 @@ export class SharedDocument {
     this.apply(updates);
     this.title.observe(() => onTitleChange(this.title.get("value") || ""));
     onTitleChange(this.title.get("value") || "");
-    editor.registerPlugin(ySyncPlugin(this.fragment));
+    this.bind(editor);
     this.doc.on("update", (update: Uint8Array, origin: unknown) => {
       if (origin !== received) onUpdate(Buffer.from(update).toString("base64"));
     });
+  }
+
+  bind(editor: Editor) {
+    if (editor === this.editor) return;
+    this.unbind();
+    this.editor = editor;
+    editor.registerPlugin(ySyncPlugin(this.fragment));
+  }
+
+  private unbind() {
+    if (this.editor && !this.editor.isDestroyed)
+      this.editor.unregisterPlugin(ySyncPluginKey);
+    this.editor = undefined;
   }
 
   apply(updates: string[]) {
@@ -71,7 +85,7 @@ export class SharedDocument {
   }
 
   destroy() {
-    this.editor.unregisterPlugin(ySyncPluginKey);
+    this.unbind();
     this.doc.destroy();
   }
 }

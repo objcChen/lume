@@ -14,6 +14,7 @@ from urllib.parse import parse_qs
 from uuid import uuid4
 
 import jwt
+import psycopg
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from shared import create_app, initialize
@@ -173,6 +174,44 @@ class SharedNotes(unittest.TestCase):
             return subject, username
 
         return register(), register()
+
+    def test_editing_status_is_ephemeral_and_member_only(self):
+        (owner, username), (member, recipient) = self.share_identities()
+        outsider = str(uuid4())
+        path = "/v2/shares/" + str(uuid4())
+        entry = path + "/entries/note-id"
+        editing = entry + "/editing"
+        membership = path + "/members/" + recipient
+        self.assertEqual(self.call("PUT", path, owner, json={
+            "kind": "note", "sourceId": "note-id", "key": "key"
+        }).status_code, 201)
+        self.assertEqual(self.call("PUT", entry, owner, json={
+            "revision": 0, "cipher": "opaque"
+        }).status_code, 201)
+        self.assertEqual(self.call("PUT", membership, owner, json={"key": "key"}).status_code, 204)
+
+        def statuses(subject):
+            return self.call("GET", "/v2/shares", subject).json["editing"]
+
+        self.assertEqual(self.call("PUT", editing, outsider).status_code, 404)
+        self.assertEqual(self.call("PUT", path + "/entries/other/editing", owner).status_code, 404)
+        self.assertEqual(self.call("PUT", editing, owner, json={"username": "forged"}).status_code, 204)
+        self.assertEqual(statuses(owner), [])
+        self.assertEqual(statuses(outsider), [])
+        self.assertEqual(statuses(member), [{
+            "shareId": path.rsplit("/", 1)[1], "entryId": "note-id", "usernames": [username]
+        }])
+        self.assertEqual(self.call("PUT", editing, member).status_code, 204)
+        self.assertEqual(statuses(owner)[0]["usernames"], [recipient])
+        self.assertEqual(self.call("DELETE", membership, owner).status_code, 204)
+        self.assertEqual(statuses(owner), [])
+        self.assertEqual(statuses(member), [])
+        with psycopg.connect(self.settings["SHARED_DATABASE_URL"]) as db:
+            db.execute("UPDATE lume_share_editing SET expires_at = statement_timestamp() - INTERVAL '1 second'")
+        self.assertEqual(self.call("PUT", membership, owner, json={"key": "key"}).status_code, 204)
+        self.assertEqual(statuses(member), [])
+        self.assertEqual(self.call("PUT", entry + "/updates/" + str(uuid4()), owner, json={"cipher": "update"}).status_code, 201)
+        self.assertEqual(statuses(member), [])
 
     def test_integrated_sharing_member_revision_and_privacy(self):
         (owner, username), (member, recipient) = self.share_identities()
