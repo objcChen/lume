@@ -39,6 +39,7 @@ import { MenuItem } from "./menu-item";
 import { PinnedSection } from "./pinned-section";
 import { SideMenuHeader } from "./side-menu-header";
 import { SideMenuNotebooks } from "./side-menu-notebooks";
+import { UpcomingReminders } from "./upcoming-reminders";
 
 const drawerItems = MenuItemsList.filter((item) => item.id !== "Notes");
 
@@ -119,6 +120,7 @@ export function SideMenuHome() {
                 />
                 <ColorSection />
                 <PinnedSection />
+                <UpcomingReminders />
               </>
             )}
             style={{

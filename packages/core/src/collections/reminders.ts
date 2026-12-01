@@ -194,10 +194,37 @@ export function isReminderToday(reminder: Reminder) {
   return dayjs(time).isToday();
 }
 
-export function getUpcomingReminderTime(reminder: Reminder) {
+export function getUpcomingSidebarReminders(
+  reminders: Reminder[],
+  now = Date.now()
+) {
+  const end = dayjs(now).add(30, "day").valueOf();
+  return reminders
+    .flatMap((reminder) => {
+      if (
+        reminder.disabled ||
+        reminder.deleted ||
+        reminder.mode === "permanent"
+      )
+        return [];
+      const date =
+        reminder.snoozeUntil && reminder.snoozeUntil > now
+          ? reminder.snoozeUntil
+          : getUpcomingReminderTime(reminder, now);
+      return date > now && date <= end ? [{ reminder, date }] : [];
+    })
+    .sort(
+      (a, b) => a.date - b.date || a.reminder.id.localeCompare(b.reminder.id)
+    );
+}
+
+export function getUpcomingReminderTime(
+  reminder: Reminder,
+  referenceTime = Date.now()
+) {
   if (reminder.mode === "once") return reminder.date;
 
-  const now = dayjs();
+  const now = dayjs(referenceTime);
   const today = now.startOf("day");
   // time of day at which the reminder fires
   const time = dayjs(reminder.date);

@@ -87,6 +87,7 @@ const defaultSettings: SettingItemMap = {
   "sideBarOrder:routes": [],
   "sideBarOrder:colors": [],
   "sideBarOrder:shortcuts": [],
+  "sideBarOrder:notebooks": [],
 
   "sideBarHiddenItems:routes": [],
   "sideBarHiddenItems:colors": []

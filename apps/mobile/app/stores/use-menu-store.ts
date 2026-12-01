@@ -27,6 +27,8 @@ import {
 import { create } from "zustand";
 import { db } from "../common/database";
 
+type MenuOrderSection = Exclude<SideBarSection, "notebooks">;
+
 export interface MenuStore {
   menuPins: (Notebook | Tag)[];
   colorNotes: Color[];
@@ -35,7 +37,7 @@ export interface MenuStore {
   clearAll: () => void;
   loadingShortcuts: boolean;
   loadingColors: boolean;
-  order: Record<SideBarSection, string[]>;
+  order: Record<MenuOrderSection, string[]>;
   hiddenItems: Record<SideBarHideableSection, string[]>;
 }
 
@@ -57,8 +59,8 @@ export const useMenuStore = create<MenuStore>((set, get) => ({
     db.shortcuts.resolved().then((shortcuts) => {
       set({ menuPins: [...(shortcuts as [])], loadingShortcuts: false });
     });
-    const sections = ["colors", "shortcuts", "routes"];
-    const order: Record<SideBarSection, string[]> = {
+    const sections: MenuOrderSection[] = ["colors", "shortcuts", "routes"];
+    const order: Record<MenuOrderSection, string[]> = {
       colors: [],
       shortcuts: [],
       routes: []
@@ -68,11 +70,9 @@ export const useMenuStore = create<MenuStore>((set, get) => ({
       routes: []
     };
     for (const section of sections) {
-      order[section as SideBarSection] = db.settings.getSideBarOrder(
-        section as SideBarSection
-      );
-      hiddenItems[section as SideBarHideableSection] =
-        db.settings.getSideBarHiddenItems(section as SideBarHideableSection);
+      order[section] = db.settings.getSideBarOrder(section);
+      if (section !== "shortcuts")
+        hiddenItems[section] = db.settings.getSideBarHiddenItems(section);
     }
 
     if (

@@ -30,7 +30,12 @@ import { useSettingStore } from "../stores/use-setting-store";
 import { fluidTabsRef, rootNavigatorRef } from "../utils/global-refs";
 import Navigation from "../services/navigation";
 import { isFeatureAvailable, useIsFeatureAvailable } from "@notesnook/common";
-import { isInternalLink, parseInternalLink } from "@notesnook/core";
+import {
+  isInternalLink,
+  orderSidebarItems,
+  parseInternalLink
+} from "@notesnook/core";
+import { DatabaseLogger, db } from "../common/database";
 import { eSendEvent } from "../services/event-manager";
 import { editorState } from "../screens/editor/tiptap/utils";
 import { eOnLoadNote } from "../utils/events";
@@ -160,11 +165,37 @@ const AppNavigation = React.memo(
               });
               return;
           }
-        } else {
-          setHome(DEFAULT_HOME);
         }
       }
-    }, []);
+
+      if (home || loading) return;
+
+      let active = true;
+      async function loadNotebookHome() {
+        const ids = await db.notebooks.roots.ids(
+          db.settings.getGroupOptions("notebooks")
+        );
+        if (!active) return;
+
+        const [firstNotebook] = orderSidebarItems(
+          ids.map((id) => ({ id })),
+          db.settings.getSideBarOrder("notebooks")
+        );
+        setHome(
+          firstNotebook
+            ? { name: "Notebook", params: { id: firstNotebook.id } }
+            : DEFAULT_HOME
+        );
+      }
+      void loadNotebookHome().catch((error) => {
+        if (!active) return;
+        DatabaseLogger.error(error, "Failed to load the first notebook");
+        setHome(DEFAULT_HOME);
+      });
+      return () => {
+        active = false;
+      };
+    }, [home, homepageV2, loading]);
 
     React.useEffect(() => {
       if (!homepageV2 || loading) return;

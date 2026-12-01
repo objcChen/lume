@@ -479,7 +479,7 @@ export type ToolbarConfigPlatforms =
   | "mobile"
   | "tablet"
   | "smallTablet";
-export type SideBarSection = "routes" | "colors" | "shortcuts";
+export type SideBarSection = "routes" | "colors" | "shortcuts" | "notebooks";
 export type SideBarHideableSection = "routes" | "colors";
 export type SettingItemMap = {
   trashCleanupInterval: TrashCleanupInterval;
