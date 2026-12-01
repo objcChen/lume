@@ -26,7 +26,7 @@ import {
   READONLY_MOBILE_STATIC_TOOLBAR_GROUPS,
   READONLY_MOBILE_TOOLBAR_NODES
 } from "./tool-definitions.js";
-import { useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 import { Editor } from "../types.js";
 import { FamilyRewrite } from "./tools/family-rewrite/index.js";
 import { ToolbarGroup } from "./components/toolbar-group.js";
@@ -40,6 +40,7 @@ import { ToolbarDefinition } from "./types.js";
 
 type ToolbarProps = FlexProps & {
   familyNotes?: FamilyNoteAccess;
+  leadingTool?: ReactNode;
   editor: Editor;
   location: ToolbarLocation;
   tools?: ToolbarDefinition;
@@ -49,7 +50,7 @@ type ToolbarProps = FlexProps & {
 
 export function Toolbar(props: ToolbarProps) {
   const {
-    editor, familyNotes,
+    editor, familyNotes, leadingTool,
     location,
     tools = getDefaultPresets().default,
     defaultFontFamily,
@@ -110,6 +111,7 @@ export function Toolbar(props: ToolbarProps) {
           }}
           {...flexProps}
         >
+          {leadingTool}
           {toolbarTools.map((tools) => {
             return (
               <ToolbarGroup
@@ -125,7 +127,7 @@ export function Toolbar(props: ToolbarProps) {
               />
             );
           })}
-          {editor.isEditable && (
+          {editor.isEditable && !leadingTool && (
             <FamilyRewrite familyNotes={familyNotes} editor={editor} icon="familyRewrite" title="AI 改写选区" />
           )}
         </Flex>

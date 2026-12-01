@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { showFeatureUnavailable } from "../../services/feature-restriction";
 import { LegendList } from "@legendapp/list";
 import { useIsFeatureAvailable } from "@notesnook/common";
 import { Color, Note } from "@notesnook/core";
@@ -27,11 +28,7 @@ import { View } from "react-native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import { notesnook } from "../../../e2e/test.ids";
 import { db } from "../../common/database";
-import {
-  eSendEvent,
-  sendItemUpdateEvent,
-  ToastManager
-} from "../../services/event-manager";
+import { eSendEvent, sendItemUpdateEvent } from "../../services/event-manager";
 import Navigation from "../../services/navigation";
 import { useMenuStore } from "../../stores/use-menu-store";
 import { useRelationStore } from "../../stores/use-relation-store";
@@ -40,7 +37,6 @@ import { refreshNotesPage } from "../../utils/events";
 import { AppFontSize } from "../../utils/size";
 import { DefaultAppStyles } from "../../utils/styles";
 import ColorPicker from "../dialogs/color-picker";
-import PaywallSheet from "../sheets/paywall";
 import { Button } from "../ui/button";
 import { Pressable } from "../ui/pressable";
 
@@ -118,16 +114,7 @@ export const ColorTags = ({ item }: { item: Note }) => {
 
   const onPress = React.useCallback(async () => {
     if (colorFeature && !colorFeature.isAllowed) {
-      ToastManager.show({
-        message: colorFeature.error,
-        type: "info",
-        context: "local",
-        actionText: strings.upgrade(),
-        func: () => {
-          PaywallSheet.present(colorFeature);
-          ToastManager.hide();
-        }
-      });
+      showFeatureUnavailable(colorFeature, "local");
       return;
     }
     useSettingStore.getState().setSheetKeyboardHandler(false);

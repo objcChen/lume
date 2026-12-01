@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 /* eslint-disable no-inner-declarations */
+import { showFeatureUnavailable } from "../services/feature-restriction";
 import { isFeatureAvailable, useAreFeaturesAvailable } from "@notesnook/common";
 import {
   Color,
@@ -41,7 +42,6 @@ import { presentDialog } from "../components/dialog/functions";
 import NoteHistory from "../components/note-history";
 import { AddNotebookSheet } from "../components/sheets/add-notebook";
 import ExportNotesSheet from "../components/sheets/export-notes";
-import PaywallSheet from "../components/sheets/paywall";
 import { ReferencesList } from "../components/sheets/references";
 import { useSideBarDraggingStore } from "../components/side-menu/dragging-store";
 import { ButtonProps } from "../components/ui/button";
@@ -151,15 +151,7 @@ export const getDefaultDragAction = (): Action => ({
   onPress: async () => {
     const feature = await isFeatureAvailable("customizableSidebar");
     if (feature && !feature.isAllowed) {
-      ToastManager.show({
-        message: feature.error,
-        type: "info",
-        context: "local",
-        actionText: strings.upgrade(),
-        func: () => {
-          PaywallSheet.present(feature);
-        }
-      });
+      showFeatureUnavailable(feature, "local");
       return;
     }
     useSideBarDraggingStore.setState({
@@ -311,15 +303,7 @@ export const useActions = ({
         await db.shortcuts.remove(item.id);
       } else {
         if (features && !features?.shortcuts.isAllowed) {
-          ToastManager.show({
-            message: features?.shortcuts.error,
-            type: "info",
-            context: "local",
-            actionText: strings.upgrade(),
-            func: () => {
-              PaywallSheet.present(features?.shortcuts);
-            }
-          });
+          showFeatureUnavailable(features?.shortcuts, "local");
           return;
         }
         await db.shortcuts.add({
@@ -579,15 +563,7 @@ export const useActions = ({
             setDefaultTag(undefined);
           } else {
             if (features && !features.defaultNotebookAndTag.isAllowed) {
-              ToastManager.show({
-                message: features.defaultNotebookAndTag.error,
-                type: "info",
-                context: "local",
-                actionText: strings.upgrade(),
-                func: () => {
-                  PaywallSheet.present(features.defaultNotebookAndTag);
-                }
-              });
+              showFeatureUnavailable(features.defaultNotebookAndTag, "local");
               return;
             }
 
@@ -636,16 +612,7 @@ export const useActions = ({
         icon: "plus",
         onPress: async () => {
           if (features && !features.notebooks.isAllowed) {
-            ToastManager.show({
-              message: features.notebooks.error,
-              type: "info",
-              context: "local",
-              actionText: strings.upgrade(),
-              func: () => {
-                ToastManager.hide();
-                PaywallSheet.present(features.notebooks);
-              }
-            });
+            showFeatureUnavailable(features.notebooks, "local");
             return;
           }
           close();
@@ -678,15 +645,7 @@ export const useActions = ({
             setDefaultNotebook(undefined);
           } else {
             if (features && !features.defaultNotebookAndTag.isAllowed) {
-              ToastManager.show({
-                message: features.defaultNotebookAndTag.error,
-                type: "info",
-                context: "local",
-                actionText: strings.upgrade(),
-                func: () => {
-                  PaywallSheet.present(features.defaultNotebookAndTag);
-                }
-              });
+              showFeatureUnavailable(features.defaultNotebookAndTag, "local");
               return;
             }
 
@@ -753,15 +712,7 @@ export const useActions = ({
       checked: isHomepage,
       onPress: async () => {
         if (features && !features?.customHomepage.isAllowed) {
-          ToastManager.show({
-            message: features?.customHomepage.error,
-            type: "info",
-            context: "local",
-            actionText: strings.upgrade(),
-            func: () => {
-              PaywallSheet.present(features?.customHomepage);
-            }
-          });
+          showFeatureUnavailable(features?.customHomepage, "local");
           return;
         }
 
@@ -853,15 +804,7 @@ export const useActions = ({
 
     async function pinToNotifications() {
       if (features && !features?.pinNoteInNotification.isAllowed) {
-        ToastManager.show({
-          message: features?.pinNoteInNotification.error,
-          type: "info",
-          actionText: strings.upgrade(),
-          context: "local",
-          func: () => {
-            PaywallSheet.present(features?.pinNoteInNotification);
-          }
-        });
+        showFeatureUnavailable(features?.pinNoteInNotification, "local");
         return;
       }
 
@@ -1070,14 +1013,7 @@ export const useActions = ({
             title: strings.dataTypesPluralCamelCase.reminder(),
             onAdd: async () => {
               if (features && !features.activeReminders.isAllowed) {
-                ToastManager.show({
-                  type: "info",
-                  message: features.activeReminders.error,
-                  actionText: strings.upgrade(),
-                  func: () => {
-                    PaywallSheet.present(features.activeReminders);
-                  }
-                });
+                showFeatureUnavailable(features.activeReminders);
               }
               AddReminder.present(undefined, item);
               close();
@@ -1201,15 +1137,7 @@ export const useActions = ({
             setItem((await db.notes.note(item.id)) as Item);
           } else {
             if (features && !features?.expiringNotes.isAllowed) {
-              ToastManager.show({
-                message: features?.expiringNotes.error,
-                type: "info",
-                actionText: strings.upgrade(),
-                context: "local",
-                func: () => {
-                  PaywallSheet.present(features?.expiringNotes);
-                }
-              });
+              showFeatureUnavailable(features?.expiringNotes, "local");
               return;
             }
 
@@ -1281,15 +1209,7 @@ export const useActions = ({
       locked: !features?.androidLauncherShortcuts.isAllowed,
       onPress: async () => {
         if (features && !features?.androidLauncherShortcuts.isAllowed) {
-          ToastManager.show({
-            message: features?.androidLauncherShortcuts.error,
-            type: "info",
-            actionText: strings.upgrade(),
-            context: "local",
-            func: () => {
-              PaywallSheet.present(features?.androidLauncherShortcuts);
-            }
-          });
+          showFeatureUnavailable(features?.androidLauncherShortcuts, "local");
           return;
         }
 

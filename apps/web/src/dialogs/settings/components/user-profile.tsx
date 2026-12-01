@@ -17,12 +17,13 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-import { Flex, Image, Progress, Text } from "@theme-ui/components";
+import { useProfilePicture } from "@notesnook/common";
+import { Flex, Image, Text } from "@theme-ui/components";
 import { Edit, User as UserIcon } from "../../../components/icons";
 import { useStore as useUserStore } from "../../../stores/user-store";
 import { useStore as useSettingStore } from "../../../stores/setting-store";
 import { getObjectIdTimestamp } from "@notesnook/core";
-import { formatBytes, getFormattedDate } from "@notesnook/common";
+import { getFormattedDate } from "@notesnook/common";
 import { db } from "../../../common/db";
 import { showToast } from "../../../utils/toast";
 import { EditProfilePictureDialog } from "../../edit-profile-picture-dialog";
@@ -101,8 +102,8 @@ type Props = {
 export function UserProfile({ minimal }: Props) {
   const user = useUserStore((store) => store.user);
   const profile = useSettingStore((store) => store.profile);
+  const pictureURI = useProfilePicture(profile);
 
-  const { title, trial } = getSubscriptionInfo(user);
 
   if (!user || !user.id)
     return (
@@ -161,10 +162,10 @@ export function UserProfile({ minimal }: Props) {
             }
           }}
         >
-          {profile?.profilePicture ? (
+          {pictureURI ? (
             <Image
               sx={{ width: "100%", height: "100%", objectFit: "contain" }}
-              src={profile.profilePicture}
+              src={pictureURI}
             />
           ) : (
             <UserIcon size={minimal ? 20 : 24} />
@@ -195,15 +196,6 @@ export function UserProfile({ minimal }: Props) {
           </Flex>
         </Flex>
         <Flex sx={{ flexDirection: "column", flex: 1 }}>
-          <Text
-            variant="subBody"
-            sx={{
-              color: "accent"
-            }}
-          >
-            {`${title}${trial ? " (trial)" : ""}`}
-          </Text>
-
           <Text variant={minimal ? "body" : "subtitle"}>
             {profile?.fullName || strings.yourFullName()}{" "}
             {minimal ? null : (
@@ -245,22 +237,6 @@ export function UserProfile({ minimal }: Props) {
               </>
             )}
           </Text>
-          {user.totalStorage && !minimal ? (
-            <Flex sx={{ maxWidth: 300, alignItems: "center", gap: 1 }}>
-              <Progress
-                max={user.totalStorage === -1 ? Infinity : user.totalStorage}
-                value={user.storageUsed || 0}
-                color="var(--accent)"
-              />
-              <Text variant="subBody" sx={{ flexShrink: 0 }}>
-                {formatBytes(user.storageUsed || 0)}/
-                {user.totalStorage === -1
-                  ? strings.unlimited()
-                  : formatBytes(user.totalStorage)}{" "}
-                {strings.used()}
-              </Text>
-            </Flex>
-          ) : null}
         </Flex>
       </Flex>
       {/* <Button

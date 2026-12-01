@@ -25,6 +25,7 @@ import useTablet from "./hooks/use-tablet";
 import { useStore } from "./stores/app-store";
 import { useStore as useSettingStore } from "./stores/setting-store";
 import { Toaster } from "react-hot-toast";
+import { GlobalAssistant } from "./components/assistant";
 import NavigationMenu from "./components/navigation-menu";
 import StatusBar from "./components/status-bar";
 import { FlexScrollContainer } from "./components/scroll-container";
@@ -51,7 +52,10 @@ import { NavigationEvents } from "./navigation";
 
 new WebExtensionRelay();
 
+import { useSharingRuntime } from "./components/shared-notes";
+
 function App() {
+  useSharingRuntime();
   const isMobile = useMobile();
   const isFocusMode = useStore((store) => store.isFocusMode);
   const { isFocused } = useWindowFocus();
@@ -114,6 +118,7 @@ function App() {
         </div>
       </Suspense>
       <AppEffects />
+      <GlobalAssistant />
 
       <Flex
         id="app"

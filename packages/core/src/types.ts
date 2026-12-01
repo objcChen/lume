@@ -492,7 +492,8 @@ export type SettingItemMap = {
   defaultTag: string | undefined;
   profile: Profile | undefined;
   "vault:lockAfter": number;
-} & Record<`groupOptions:${GroupingKey}`, GroupOptions> &
+} & Record<`lume:assistant:${string}`, string> &
+  Record<`groupOptions:${GroupingKey}`, GroupOptions> &
   Record<
     | `groupOptions:notes:notebooks`
     | `groupOptions:notes:tags`
@@ -695,7 +696,9 @@ export type UserKeys = Partial<
 
 export type Profile = {
   fullName?: string;
+  /** Inline picture from profiles created before attachment-backed avatars. */
   profilePicture?: string;
+  profilePictureHash?: string;
 };
 
 export type InboxApiKey = {

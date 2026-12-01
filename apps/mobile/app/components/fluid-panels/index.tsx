@@ -19,13 +19,14 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import React, {
   forwardRef,
+  useCallback,
   RefObject,
   useEffect,
   useImperativeHandle,
   useRef,
   useState
 } from "react";
-import { BackHandler, Platform, ViewProps } from "react-native";
+import { BackHandler, Keyboard, Platform, ViewProps } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   runOnJS,
@@ -48,6 +49,8 @@ interface TabProps extends ViewProps {
   dimensions: { width: number; height: number };
   widths: { sidebar: number; list: number; editor: number };
   onChangeTab: (data: { i: number; from: number }) => void;
+  assistant: (active: boolean, close: () => void) => React.ReactNode;
+  assistantWidth: number;
   onScroll: (offset: number) => void;
   enabled: boolean;
   onDrawerStateChange: (state: boolean) => void;
@@ -76,6 +79,8 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
     dimensions,
     widths,
     onChangeTab,
+    assistant,
+    assistantWidth,
     onScroll,
     enabled,
     onDrawerStateChange,
@@ -85,6 +90,8 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
 ) {
   const deviceMode = useSettingStore((state) => state.deviceMode);
   const fullscreen = useSettingStore((state) => state.fullscreen);
+  const isTablet = deviceMode === "tablet";
+  const tabletAssistantOffset = useSharedValue(0);
   const editorStartPosition = widths.sidebar + widths.list;
   const translateX = useSharedValue(
     initialPage === "editor" ? editorStartPosition : widths ? widths.sidebar : 0
@@ -94,6 +101,9 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
     initialPage === "editor" && deviceMode !== "tablet" ? 2 : 1
   );
   const previousTab = useSharedValue(1);
+  const assistantGesture = useSharedValue(false);
+  const showAssistant = useSharedValue(false);
+  const [assistantActive, setAssistantActive] = useState(false);
   const isDrawerOpen = useSharedValue(false);
   const gestureStartValue = useSharedValue({
     x: 0,
@@ -130,15 +140,37 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
     prevWidths.current = widths;
   }, [deviceMode, widths, fullscreen, translateX, editorPosition, onChangeTab]);
 
+  const closeAssistant = useCallback(() => {
+    Keyboard.dismiss();
+    currentTab.value = 1;
+    if (isTablet) {
+      tabletAssistantOffset.value = withSpring(0, SnappySpringConfig, (finished) => {
+        if (finished) showAssistant.value = false;
+      });
+      return;
+    }
+    translateX.value = withSpring(
+      homePosition,
+      SnappySpringConfig,
+      (finished) => {
+        if (finished) showAssistant.value = false;
+      }
+    );
+  }, [currentTab, homePosition, isTablet, showAssistant, tabletAssistantOffset, translateX]);
+
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (isDrawerOpen.value && !forcedLock.value) {
+      if (currentTab.value === 3 || (isDrawerOpen.value && !forcedLock.value)) {
         const routeNames = rootNavigatorRef.current?.getState().routes;
         if (routeNames) {
           const currentRoute = routeNames[routeNames.length - 1].name;
           if (currentRoute !== "FluidPanelsView") return false;
         }
 
+        if (currentTab.value === 3) {
+          closeAssistant();
+          return true;
+        }
         translateX.value = withTiming(homePosition);
         onDrawerStateChange(false);
         isDrawerOpen.value = false;
@@ -150,7 +182,9 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
       sub && sub.remove();
     };
   }, [
-    forcedLock.value,
+    closeAssistant,
+    currentTab,
+    forcedLock,
     homePosition,
     isDrawerOpen,
     onDrawerStateChange,
@@ -161,7 +195,10 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
     ref,
     (): TabsRef => ({
       goToPage: (page: FluidTabPage, animated = true) => {
+        showAssistant.value = false;
+        if (currentTab.value === 3) currentTab.value = 1;
         if (deviceMode === "tablet") {
+          tabletAssistantOffset.value = 0;
           translateX.value = animated ? withTiming(0) : 0;
           return;
         }
@@ -181,7 +218,10 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
         tabChangedFromSwipeAction.value = false;
       },
       goToIndex: (index: number, animated = true) => {
+        showAssistant.value = false;
+        if (currentTab.value === 3) currentTab.value = 1;
         if (deviceMode === "tablet") {
+          tabletAssistantOffset.value = 0;
           translateX.value = animated ? withTiming(0) : 0;
           return;
         }
@@ -229,17 +269,13 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
           return;
         }
         translateX.value = animated ? withTiming(homePosition) : homePosition;
-        if (!animated) {
-          translateX.value = 299;
-          translateX.value = 300;
-        }
         useSideBarDraggingStore.setState({
           dragging: false
         });
         onDrawerStateChange(false);
         isDrawerOpen.value = false;
       },
-      page: () => (currentTab.value === 1 ? "home" : "editor"),
+      page: () => (currentTab.value === 2 ? "editor" : "home"),
       setScrollEnabled: () => true,
       node: node,
       tabChangedFromSwipeAction: tabChangedFromSwipeAction
@@ -253,13 +289,16 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
       editorPosition,
       forcedLock,
       isDrawerOpen,
-      tabChangedFromSwipeAction
+      showAssistant,
+      tabChangedFromSwipeAction,
+      tabletAssistantOffset
     ]
   );
 
   useAnimatedReaction(
     () => currentTab.value,
     (result) => {
+      runOnJS(setAssistantActive)(result === 3);
       if (setDisabled) {
         if (result === 2) {
           runOnJS(setDisabled)(!isIPhone);
@@ -293,10 +332,16 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
   const gesture = Gesture.Pan()
     .maxPointers(1)
     .enabled(enabled && !disabled)
+    .onTouchesDown((event, manager) => {
+      if (!isTablet || currentTab.value === 3) return;
+      const x = event.changedTouches[0]?.absoluteX;
+      if (x === undefined || x < homePosition || x >= editorPosition) manager.fail();
+    })
     .activeOffsetX([-5, 5])
     .failOffsetY([-10, 10])
     .onBegin((event) => {
       locked.value = false;
+      assistantGesture.value = false;
       gestureStartValue.value = {
         x: event.absoluteX,
         y: event.absoluteY
@@ -316,7 +361,35 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
     })
     .onChange((event) => {
       if (locked.value || forcedLock.value) return;
-      const value = translateX.value + event.changeX * -1;
+      if (isTablet) {
+        const x = gestureStartValue.value.x;
+        if (currentTab.value !== 3 && (x < homePosition || x >= editorPosition)) return;
+        const progress = tabletAssistantOffset.value - event.changeX;
+        if (progress <= 0 && !assistantGesture.value) return;
+        assistantGesture.value = true;
+        showAssistant.value = true;
+        tabletAssistantOffset.value = Math.min(assistantWidth, Math.max(0, progress));
+        return;
+      }
+      const value = translateX.value - event.changeX;
+      if (
+        currentTab.value === 3 ||
+        assistantGesture.value ||
+        (currentTab.value === 1 &&
+          (!isSmallTab || gestureStartValue.value.x < widths.list) &&
+          !isDrawerOpen.value &&
+          startX.value >= homePosition - 1 &&
+          value > homePosition)
+      ) {
+        assistantGesture.value = true;
+        showAssistant.value = true;
+        translateX.value = Math.min(
+          editorPosition,
+          Math.max(homePosition, value)
+        );
+        return;
+      }
+      showAssistant.value = false;
       if (
         value < 0 ||
         (currentTab.value === 2 && Platform.OS === "android") ||
@@ -331,7 +404,35 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
     })
     .onEnd((event) => {
       if (locked.value || forcedLock.value) return;
+      if (isTablet) {
+        if (!assistantGesture.value) return;
+        const projected = tabletAssistantOffset.value - event.velocityX / 40;
+        if (projected > (currentTab.value === 3 ? assistantWidth - 100 : 150)) {
+          currentTab.value = 3;
+          tabletAssistantOffset.value = withSpring(assistantWidth, SnappySpringConfig);
+        } else {
+          runOnJS(closeAssistant)();
+        }
+        return;
+      }
       if (currentTab.value === 2 && Platform.OS === "android") return;
+      if (assistantGesture.value) {
+        const projected = translateX.value - event.velocityX / 40;
+        const remainOpen =
+          currentTab.value === 3
+            ? projected > editorPosition - 100
+            : projected > homePosition + 150;
+        if (remainOpen) {
+          currentTab.value = 3;
+          isDrawerOpen.value = false;
+          runOnJS(onDrawerStateChange)(false);
+          translateX.value = withSpring(editorPosition, SnappySpringConfig);
+        } else {
+          runOnJS(closeAssistant)();
+        }
+        return;
+      }
+      if (currentTab.value === 3) return;
       const velocityX =
         event.velocityX < 0 ? event.velocityX * -1 : event.velocityX;
       const isSwipeLeft = startX.value > translateX.value;
@@ -400,6 +501,16 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
       currentTab.value = 1;
       isDrawerOpen.value = false;
       startX.value = 0;
+    })
+    .onFinalize((_event, success) => {
+      if (success || !assistantGesture.value) return;
+      if (currentTab.value === 3 && isTablet) {
+        tabletAssistantOffset.value = withSpring(assistantWidth, SnappySpringConfig);
+      } else if (currentTab.value === 3) {
+        translateX.value = withSpring(editorPosition, SnappySpringConfig);
+      } else {
+        runOnJS(closeAssistant)();
+      }
     });
 
   const animatedStyles = useAnimatedStyle(() => {
@@ -411,6 +522,11 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
       ]
     };
   }, []);
+
+  const assistantStyle = useAnimatedStyle(() => ({
+    opacity: showAssistant.value ? 1 : 0,
+    transform: [{ translateX: isTablet ? assistantWidth - tabletAssistantOffset.value : 0 }]
+  }));
 
   return (
     <GestureDetector gesture={gesture}>
@@ -428,6 +544,28 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
         ]}
       >
         {children}
+        {enabled && (
+          <Animated.View
+            importantForAccessibility={
+              assistantActive ? "auto" : "no-hide-descendants"
+            }
+            accessibilityElementsHidden={!assistantActive}
+            pointerEvents={assistantActive ? "auto" : "none"}
+            style={[
+              {
+                position: "absolute",
+                left: isTablet ? 0 : editorPosition,
+                top: 0,
+                bottom: 0,
+                width: assistantWidth,
+                zIndex: 2
+              },
+              assistantStyle
+            ]}
+          >
+            {assistant(assistantActive, closeAssistant)}
+          </Animated.View>
+        )}
       </Animated.View>
     </GestureDetector>
   );

@@ -68,8 +68,6 @@ async function login() {
     .replaceTextById("input.password", USER.login.password!)
     .tapReturnKeyById("input.password")
     .wait(4000)
-    .tapById("paywall-close")
-    .wait(3000)
     .isVisibleById("Search in Notes")
     .run();
 }

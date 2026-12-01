@@ -47,5 +47,8 @@ export type { SyncOptions } from "./api/sync/index.js";
 export { sanitizeTag } from "./collections/tags.js";
 export { default as DataURL } from "./utils/dataurl.js";
 export { type ResolveInternalLink } from "./content-types/tiptap.js";
-export type * from "./api/wrapped.js";
+
+export type { AssistantMessage, AssistantSession } from "./assistant-history.js";
+export * from "./assistant/actions.js";
 export * from "./sidebar.js";
+export * from "./assistant/model-protocol.js";

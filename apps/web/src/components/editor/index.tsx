@@ -65,7 +65,7 @@ import Config from "../../utils/config";
 import { ScopedThemeProvider } from "../theme-provider";
 import { showToast } from "../../utils/toast";
 import { Item, MaybeDeletedItem, isDeleted } from "@notesnook/core";
-import { debounce, debounceWithId } from "@notesnook/common";
+import { debounce } from "@notesnook/common";
 import { Freeze } from "react-freeze";
 import { UnlockView } from "../unlock";
 import DiffViewer from "../diff-viewer";
@@ -85,6 +85,8 @@ import { ConfirmDialog } from "../../dialogs/confirm";
 const PDFPreview = React.lazy(() => import("../pdf-preview"));
 
 const autoSaveToast = { show: true, hide: () => {} };
+
+import { useSharedNotes } from "../shared-notes/service";
 
 export async function saveContent(
   noteId: string,
@@ -121,7 +123,7 @@ export async function saveContent(
     );
   });
 }
-const deferredSave = debounceWithId(saveContent, 100);
+const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 export default function TabsView() {
   const tabs = useEditorStore((store) => store.tabs);
@@ -293,6 +295,8 @@ function EditorView({
           return;
         }
 
+        if (useSharedNotes.getState().notes[session.note.id] || session.note.id.startsWith("lume-")) return;
+
         const isContent =
           item.type === "tiptap" && item.noteId === session.note.id;
         const isNote = item.type === "note" && item.id === session.note.id;
@@ -374,7 +378,7 @@ function EditorView({
         }
         onContentChange={() => (lastChangedTime.current = Date.now())}
         onSelectionChange={() => root.current?.classList.remove("searching")}
-        onSave={(content, ignoreEdit) => {
+        onSave={(content, ignoreEdit, saveImmediately) => {
           const currentSession = useEditorStore
             .getState()
             .getSession(session.id);
@@ -409,7 +413,22 @@ function EditorView({
             id: session.id,
             length: data.length
           });
-          deferredSave(session.id, session.id, ignoreEdit, data);
+          clearTimeout(saveTimers.get(session.id));
+          saveTimers.delete(session.id);
+          if (saveImmediately) {
+            return saveContent(session.id, ignoreEdit, data).then(() => {
+              if (
+                useEditorStore.getState().getSession(session.id, ["default"])
+                  ?.saveState !== SaveState.Saved
+              )
+                throw new Error("笔记尚未保存，请检查编辑器的保存状态。");
+            });
+          }
+          const timer = setTimeout(() => {
+            saveTimers.delete(session.id);
+            void saveContent(session.id, ignoreEdit, data);
+          }, 100);
+          saveTimers.set(session.id, timer);
         }}
         options={{
           readonly: session?.type === "readonly" || session?.type === "deleted",

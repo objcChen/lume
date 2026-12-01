@@ -28,10 +28,18 @@ import { hosts, SubscriptionPlan, SubscriptionStatus } from "@notesnook/core";
 import Config from "../utils/config";
 import { FileStorage } from "../interfaces/fs";
 
+const lumeHosts: Partial<Record<keyof typeof hosts, string>> = {
+  API_HOST: "https://lume.objchen.cn/_sync",
+  AUTH_HOST: "https://lume.objchen.cn/_auth",
+  SSE_HOST: "https://lume.objchen.cn/_events",
+  MONOGRAPH_HOST: "https://lume.objchen.cn/_publish",
+  NOTESNOOK_HOST: "https://lume.objchen.cn"
+};
+
 function getHostUrl(hostUrl: keyof typeof hosts, defaultUrl: string) {
   if (IS_TESTING) return defaultUrl;
   const envValue = import.meta.env[`NN_${hostUrl}`];
-  return envValue || defaultUrl;
+  return envValue || (IS_DESKTOP_APP ? lumeHosts[hostUrl] : undefined) || defaultUrl;
 }
 
 const db = database;

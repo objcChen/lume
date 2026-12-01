@@ -17,11 +17,15 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { showFeatureUnavailable } from "../../services/feature-restriction";
+import { mdiClipboardTextOutline } from "@mdi/js";
 import { strings } from "@notesnook/intl";
 import { useThemeColors } from "@notesnook/theme";
 import React from "react";
 import { View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import { openAssistant } from "../../screens/assistant";
 import { db } from "../../common/database";
 import { useGroupOptions } from "../../hooks/use-group-options";
 import { presentSheet, ToastManager } from "../../services/event-manager";
@@ -32,6 +36,7 @@ import { useThemeStore } from "../../stores/use-theme-store";
 import { deleteItems } from "../../utils/functions";
 import { AppFontSize } from "../../utils/size";
 import { DefaultAppStyles } from "../../utils/styles";
+import { AIIcon } from "../ai-icon";
 import { presentDialog } from "../dialog/functions";
 import Sort from "../sheets/sort";
 import { IconButton } from "../ui/icon-button";
@@ -48,7 +53,6 @@ import { useSideBarDraggingStore } from "./dragging-store";
 import { Button } from "../ui/button";
 import SettingsService from "../../services/settings";
 import { isFeatureAvailable } from "@notesnook/common";
-import PaywallSheet from "../sheets/paywall";
 import useGlobalSafeAreaInsets from "../../hooks/use-global-safe-area-insets";
 
 /**
@@ -220,6 +224,8 @@ const TabBar = (props: SimpleTabBarProps) => {
         flexDirection: "row",
         width: "100%",
         justifyContent: "space-between",
+        flexWrap: "wrap",
+        rowGap: 4,
         backgroundColor: colors.primary.background,
         paddingHorizontal: DefaultAppStyles.GAP,
         paddingVertical: DefaultAppStyles.GAP_SMALL,
@@ -377,18 +383,6 @@ const TabBar = (props: SimpleTabBarProps) => {
                     size={AppFontSize.lg}
                   />
                 </Pressable>
-                <IconButton
-                  name="notebook-plus"
-                  testID="sidebar-create-notebook"
-                  accessibilityLabel={strings.addNotebook()}
-                  onPress={presentAddNotebook}
-                  size={AppFontSize.lg}
-                  style={{ borderRadius: 10, width: 40, height: 40 }}
-                  top={0}
-                  bottom={0}
-                  left={0}
-                  right={0}
-                />
                 <Pressable
                   testID="tab-tags"
                   accessibilityLabel={strings.tags()}
@@ -408,12 +402,47 @@ const TabBar = (props: SimpleTabBarProps) => {
                     size={AppFontSize.lg}
                   />
                 </Pressable>
+                <IconButton
+                  name="notebook-plus"
+                  testID="sidebar-create-notebook"
+                  accessibilityLabel={strings.addNotebook()}
+                  onPress={presentAddNotebook}
+                  size={AppFontSize.lg}
+                  style={{ borderRadius: 10, width: 40, height: 40 }}
+                  top={0}
+                  bottom={0}
+                  left={0}
+                  right={0}
+                />
+                <Pressable
+                  testID="sidebar-ai"
+                  accessibilityLabel="Lume AI"
+                  accessibilityRole="button"
+                  onPress={openAssistant}
+                  style={{ borderRadius: 10, width: 40, height: 40 }}
+                  type="plain"
+                >
+                  <AIIcon color={colors.primary.accent} size={AppFontSize.lg} />
+                </Pressable>
+                <Pressable
+                  testID="sidebar-clipboard"
+                  accessibilityLabel="跨端剪贴板"
+                  accessibilityRole="button"
+                  onPress={Navigation.openClipboard}
+                  style={{ borderRadius: 10, width: 40, height: 40 }}
+                  type="plain"
+                >
+                  <Svg width={AppFontSize.lg} height={AppFontSize.lg} viewBox="0 0 24 24" accessible={false}>
+                    <Path fill={colors.primary.icon} d={mdiClipboardTextOutline} />
+                  </Svg>
+                </Pressable>
               </View>
 
               <View
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
+                  marginLeft: "auto",
                   gap: DefaultAppStyles.GAP_SMALL
                 }}
               >
@@ -427,7 +456,7 @@ const TabBar = (props: SimpleTabBarProps) => {
                     onPress={async () => {
                       const tagsFeature = await isFeatureAvailable("tags");
                       if (!tagsFeature.isAllowed) {
-                        PaywallSheet.present(tagsFeature);
+                        showFeatureUnavailable(tagsFeature);
                         return;
                       }
                       presentDialog({

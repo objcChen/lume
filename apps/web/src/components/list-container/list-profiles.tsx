@@ -54,7 +54,6 @@ export function ListItemWrapper(props: ListItemWrapperProps) {
         <Note
           compact={compact}
           item={item}
-          date={getDate(item, group)}
           context={context}
           {...(isNoteResolvedData(data) ? data : {})}
         />
@@ -142,7 +141,10 @@ export function getListItemPlaceholderData(
   }
 }
 
-function getDate(item: Item, groupType?: GroupingKey): number {
+function getDate(
+  item: Extract<Item, { type: "trash" }>,
+  groupType?: GroupingKey
+): number {
   return (
     getSortValue(
       groupType

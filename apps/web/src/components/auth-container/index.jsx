@@ -63,6 +63,30 @@ function randomTitle() {
 }
 
 function AuthContainer(props) {
+  if (IS_DESKTOP_APP) {
+    return (
+      <Flex
+        sx={{
+          position: "relative",
+          height: "100%",
+          bg: "background-secondary"
+        }}
+      >
+        {props.children}
+        <Button
+          variant="anchor"
+          sx={{ position: "absolute", bottom: 3, right: 3, zIndex: 2 }}
+          onClick={() => SettingsDialog.show({ activeSection: "servers" })}
+        >
+          配置服务器URL
+        </Button>
+      </Flex>
+    );
+  }
+  return <WebAuthContainer {...props} />;
+}
+
+function WebAuthContainer(props) {
   const testimonial = useMemo(() => getRandomTestimonial(), []);
   const title = useMemo(() => randomTitle(), []);
 

@@ -9,7 +9,10 @@ import {
 } from "../utils/lume-release";
 import { NotesnookModule } from "../utils/notesnook-module";
 
+const isNewAndroidPackage = DeviceInfo.getBundleId() === "cn.objchen.lume.android";
+
 export const isLumeBuild =
+  isNewAndroidPackage ||
   DeviceInfo.getBundleId() === "cn.objchen.family.notesnook.android" ||
   DeviceInfo.getBundleId() === "cn.objchen.family.notesnook.full" ||
   (Platform.OS === "ios" && DeviceInfo.getApplicationName() === "Lume");
@@ -112,7 +115,7 @@ export async function checkLumeUpdate(manual = false) {
       throw new Error(`Update check returned ${response.status}`);
     const release = readLumeRelease(
       await response.json(),
-      android ? "android" : "ios",
+      isNewAndroidPackage ? "androidNext" : android ? "android" : "ios",
       DeviceInfo.getBuildNumber()
     );
     if (!manual && AppState.currentState !== "active") return;

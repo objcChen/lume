@@ -17,19 +17,51 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-import { SettingComponent, SettingsGroup } from "./types";
+import { SettingsGroup } from "./types";
 import { appVersion } from "../../utils/version";
-import { writeText } from "clipboard-polyfill";
-import { showToast } from "../../utils/toast";
 import { checkForUpdate, downloadUpdate } from "../../utils/updater";
-import { isMacStoreApp } from "../../utils/platform";
+import { desktop } from "../../common/desktop-bridge";
+import { isMac } from "../../utils/platform";
 import { clearLogs, downloadLogs } from "../../utils/logger";
 import { useAutoUpdateStore } from "../../hooks/use-auto-updater";
-import { IssueDialog } from "../issue-dialog";
 import { strings } from "@notesnook/intl";
-import { desktop } from "../../common/desktop-bridge";
-import { TaskManager } from "../../common/task-manager";
-import { useStore as useSettingStore } from "../../stores/setting-store";
+import { showToast } from "../../utils/toast";
+
+async function checkMacRelease() {
+  const origin = "https://lume.objchen.cn";
+  try {
+    const version = await desktop?.updater.checkMacRelease.query();
+    const versionPattern = /^\d+\.\d+\.\d+$/;
+    if (
+      !version ||
+      !versionPattern.test(version) ||
+      !versionPattern.test(appVersion.clean)
+    )
+      throw new Error();
+    const current = appVersion.clean.split(".").map(Number);
+    const latest: number[] = version.split(".").map(Number);
+    const firstDifference = latest.findIndex(
+      (part, index) => part !== current[index]
+    );
+    if (
+      firstDifference < 0 ||
+      latest[firstDifference] < current[firstDifference]
+    ) {
+      showToast("info", "当前已是最新版本");
+      return;
+    }
+    showToast(
+      "info",
+      `Lume ${version} 可下载`,
+      [
+        { text: "前往官网", onClick: () => window.open(`${origin}/#downloads`) }
+      ],
+      0
+    );
+  } catch {
+    showToast("error", "无法检查更新，请稍后再试");
+  }
+}
 
 export const AboutSettings: SettingsGroup[] = [
   {
@@ -39,296 +71,30 @@ export const AboutSettings: SettingsGroup[] = [
     settings: [
       {
         key: "version",
-        title: strings.version(),
-        description: () => {
-          const status = useAutoUpdateStore.getState().status;
-          if (status?.type === "available")
-            return strings.newVersionAvailable(status.version);
-          return appVersion.formatted;
-        },
+        title: "检查更新",
+        description: appVersion.clean,
         onStateChange: (listener) =>
-          useAutoUpdateStore.subscribe((s) => s.status, listener),
+          useAutoUpdateStore.subscribe((state) => state.status, listener),
         components: () => {
-          const status = useAutoUpdateStore.getState().status;
-          const copyVersionButton: SettingComponent = {
-            type: "button",
-            action: async () => {
-              await writeText(appVersion.formatted);
-              showToast("info", strings.copied());
-            },
-            title: strings.copy(),
-            variant: "secondary"
-          };
-          if (
-            useSettingStore.getState().isFlatpak ||
-            useSettingStore.getState().isSnap ||
-            useSettingStore.getState().isPortable
-          ) {
-            return [copyVersionButton];
-          }
-
+          const isMacDesktop = IS_DESKTOP_APP && isMac();
+          const isAvailable =
+            !isMacDesktop &&
+            useAutoUpdateStore.getState().status?.type === "available";
           return [
-            status?.type === "available"
-              ? {
-                  type: "button",
-                  action: downloadUpdate,
-                  title: strings.installUpdate(),
-                  variant: "secondary"
-                }
-              : {
-                  type: "button",
-                  action: checkForUpdate,
-                  title: strings.checkForUpdates(),
-                  variant: "secondary"
-                },
-            copyVersionButton
+            {
+              type: "button",
+              action: isAvailable
+                ? downloadUpdate
+                : isMacDesktop
+                ? checkMacRelease
+                : checkForUpdate,
+              title: isAvailable
+                ? strings.installUpdate()
+                : strings.checkForUpdates(),
+              variant: "secondary"
+            }
           ];
         }
-      },
-      {
-        key: "release-track",
-        title: strings.releaseTrack(),
-        description: strings.releaseTrackDesc(),
-        isHidden: () =>
-          useSettingStore.getState().isFlatpak ||
-          useSettingStore.getState().isSnap ||
-          useSettingStore.getState().isPortable,
-        components: [
-          {
-            type: "dropdown",
-            options: [
-              {
-                title: strings.stable(),
-                value: "stable"
-              },
-              {
-                title: strings.beta(),
-                value: "beta"
-              }
-            ],
-            selectedOption: async () => {
-              if (IS_DESKTOP_APP)
-                return (
-                  (await desktop?.updater.releaseTrack.query()) || "stable"
-                );
-
-              return (
-                document.cookie
-                  .split("; ")
-                  .find((row) => row.startsWith("release-track="))
-                  ?.split("=")[1] || "stable"
-              );
-            },
-            async onSelectionChanged(value) {
-              if (IS_DESKTOP_APP) {
-                return await desktop?.updater.changeReleaseTrack.mutate({
-                  track: value
-                });
-              }
-              const registration =
-                await navigator.serviceWorker.getRegistration();
-              if (!registration) return;
-              const worker =
-                registration.active ||
-                registration.waiting ||
-                registration.installing;
-              if (!worker) return;
-              if (worker.state === "activated") {
-                await switchReleaseTrack(value);
-              } else {
-                await TaskManager.startTask({
-                  type: "modal",
-                  title: strings.changingReleaseTrack(),
-                  subtitle: strings.changingReleaseTrackWait(),
-                  action: () =>
-                    new Promise<void>((resolve) => {
-                      worker.onstatechange = async function () {
-                        if (this.state === "activated") {
-                          await switchReleaseTrack(value);
-                          resolve();
-                        }
-                      };
-                    })
-                });
-              }
-            }
-          }
-        ]
-      },
-      {
-        key: "source-code",
-        title: strings.sourceCode(),
-        description: strings.sourceCodeDescription(),
-        components: [
-          {
-            type: "button",
-            action: () => {
-              window.open(
-                "https://github.com/streetwriters/notesnook",
-                "_blank"
-              );
-            },
-            title: strings.viewSourceCode(),
-            variant: "secondary"
-          }
-        ]
-      },
-      {
-        key: "roadmap",
-        title: strings.roadmap(),
-        description: strings.roadmapDesc(),
-        components: [
-          {
-            type: "button",
-            action: () =>
-              void window.open("https://notesnook.com/roadmap", "_blank"),
-            title: strings.checkRoadmap(),
-            variant: "secondary"
-          }
-        ]
-      },
-      {
-        key: "available-on-mobile",
-        title: isMacStoreApp()
-          ? strings.availableOnIOS()
-          : strings.availableOnIOSAndAndroid(),
-        description: isMacStoreApp()
-          ? strings.availableOnIOSDescription()
-          : strings.availableOnIOSAndAndroidDescription(),
-        components: [
-          {
-            type: "button",
-            action: () =>
-              void window.open(
-                isMacStoreApp()
-                  ? "https://apps.apple.com/us/app/notesnook-take-private-notes/id1544027013"
-                  : "https://notesnook.com/downloads",
-                "_blank"
-              ),
-            title: strings.network.download(),
-            variant: "secondary"
-          }
-        ]
-      }
-    ]
-  },
-  {
-    key: "community",
-    section: "about",
-    header: strings.community(),
-    settings: [
-      {
-        key: "telegram",
-        title: strings.joinTelegram(),
-        description: strings.joinTelegramDesc(),
-        components: [
-          {
-            type: "button",
-            action: () => void window.open("https://t.me/notesnook", "_blank"),
-            title: strings.joinTelegram(),
-            variant: "secondary"
-          }
-        ]
-      },
-      {
-        key: "mastodon",
-        title: strings.joinMastodon(),
-        description: strings.joinMastodonDesc(),
-        components: [
-          {
-            type: "button",
-            action: () =>
-              void window.open("https://fosstodon.org/@notesnook", "_blank"),
-            title: strings.follow(),
-            variant: "secondary"
-          }
-        ]
-      },
-      {
-        key: "twitter",
-        title: strings.followOnX(),
-        description: strings.followOnXDesc(),
-        components: [
-          {
-            type: "button",
-            action: () =>
-              void window.open("https://twitter.com/notesnook", "_blank"),
-            title: strings.follow(),
-            variant: "secondary"
-          }
-        ]
-      },
-      {
-        key: "discord",
-        title: strings.joinDiscord(),
-        description: strings.joinDiscordDesc(),
-        components: [
-          {
-            type: "button",
-            action: () =>
-              void window.open(
-                "https://discord.com/invite/zQBK97EE22",
-                "_blank"
-              ),
-            title: strings.joinCommunity(),
-            variant: "secondary"
-          }
-        ]
-      }
-    ]
-  }
-];
-
-export const LegalSettings: SettingsGroup[] = [
-  {
-    key: "legal",
-    section: "legal",
-    header: strings.legal(),
-    settings: [
-      {
-        key: "privacy-policy",
-        title: strings.privacyPolicy(),
-        description: strings.privacyPolicyDesc(),
-        components: [
-          {
-            type: "button",
-            action: () =>
-              void window.open("https://notesnook.com/privacy", "_blank"),
-            title: strings.open(),
-            variant: "secondary"
-          }
-        ]
-      },
-      {
-        key: "tos",
-        title: strings.tos(),
-        description: strings.tosDesc(),
-        components: [
-          {
-            type: "button",
-            action: () =>
-              void window.open("https://notesnook.com/terms", "_blank"),
-            title: strings.open(),
-            variant: "secondary"
-          }
-        ]
-      },
-      {
-        key: "license",
-        title: strings.license(),
-        description: strings.licenseDescription(),
-        components: [
-          {
-            type: "button",
-            action: () =>
-              void window.open(
-                "https://github.com/streetwriters/notesnook/blob/master/LICENSE",
-                "_blank"
-              ),
-            title: strings.open(),
-            variant: "secondary"
-          }
-        ]
       }
     ]
   }
@@ -336,72 +102,13 @@ export const LegalSettings: SettingsGroup[] = [
 
 export const SupportSettings: SettingsGroup[] = [
   {
-    key: "support",
-    section: "support",
-    header: strings.helpAndSupport(),
-    settings: [
-      {
-        key: "report-issue",
-        title: strings.reportAnIssue(),
-        description: strings.reportAnIssueDesc(),
-        components: [
-          {
-            type: "button",
-            action: () => IssueDialog.show({}),
-            title: strings.report(),
-            variant: "secondary"
-          }
-        ]
-      },
-      {
-        key: "email-us",
-        title: strings.emailSupport(),
-        description: strings.emailSupportDesc(),
-        components: [
-          {
-            type: "button",
-            action: async () => {
-              await navigator.clipboard.writeText("support@streetwriters.co");
-              showToast("info", strings.copied());
-            },
-            title: strings.copy(),
-            variant: "secondary"
-          },
-          {
-            type: "button",
-            action: () => {
-              window.open("mailto:support@streetwriters.co", "_blank");
-            },
-            title: strings.send(),
-            variant: "secondary"
-          }
-        ]
-      },
-      {
-        key: "docs",
-        title: strings.documentation(),
-        description: strings.documentationDesc(),
-        components: [
-          {
-            type: "button",
-            action: () =>
-              void window.open("https://notesnook.com/help/", "_blank"),
-            title: strings.open(),
-            variant: "secondary"
-          }
-        ]
-      }
-    ]
-  },
-  {
     key: "troubleshooting",
     section: "support",
-    header: strings.debugging(),
+    header: "调试",
     settings: [
       {
         key: "download-logs",
-        title: strings.debugLogs(),
-        description: strings.debugLogsDesc(),
+        title: "查看日志",
         components: [
           {
             type: "button",
@@ -420,12 +127,3 @@ export const SupportSettings: SettingsGroup[] = [
     ]
   }
 ];
-
-async function switchReleaseTrack(track: string) {
-  const registration = await navigator.serviceWorker.getRegistration();
-  if (!registration) return;
-  await registration.unregister();
-  for (const key of await caches.keys()) await caches.delete(key);
-  document.cookie = `release-track=${track}; Secure; Path=/; max-age=2147483647`;
-  window.location.reload();
-}

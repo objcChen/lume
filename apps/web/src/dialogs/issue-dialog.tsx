@@ -136,7 +136,7 @@ export const IssueDialog = DialogManager.register(function IssueDialog(
           p={1}
           sx={{ borderRadius: "default" }}
         >
-          {strings.issueNotice[0]()}{" "}
+          {strings.publicIssueNotice()}{" "}
           <Link
             href="https://github.com/streetwriters/notesnook/issues"
             title="github.com/streetwriters/notesnook/issues"
@@ -144,15 +144,6 @@ export const IssueDialog = DialogManager.register(function IssueDialog(
           >
             github.com/streetwriters/notesnook/issues
           </Link>
-          {strings.issueNotice[1]()}{" "}
-          <Link
-            href="https://discord.gg/zQBK97EE22"
-            title={strings.issueNotice[2]()}
-            target="_blank"
-          >
-            {strings.issueNotice[2]()}
-          </Link>
-          /
         </Text>
         <Text variant="subBody" mt={1}>
           {getDeviceInfo([`Plan: ${getSubscriptionInfo().title}`])

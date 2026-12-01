@@ -162,6 +162,9 @@ export const useEditor = (
   const insets = useGlobalSafeAreaInsets();
   const isDefaultEditor = editorId === "";
   const saveCount = useRef<Record<string, number>>({});
+  const activeBodySaves = useRef(
+    new Map<string, Promise<string | undefined>>()
+  );
   const lastContentChangeTime = useRef<Record<string, number>>({});
   const lock = useRef(false);
   const currentLoadingNoteId = useRef<string>(undefined);
@@ -1054,7 +1057,8 @@ export const useEditor = (
       tabId,
       pendingChanges,
       sourceNoteId,
-      pendingChangesAt
+      pendingChangesAt,
+      commit = false
     }: {
       noteId?: string;
       title?: string;
@@ -1064,6 +1068,7 @@ export const useEditor = (
       pendingChanges?: boolean;
       sourceNoteId?: string;
       pendingChangesAt?: number;
+      commit?: boolean;
     }) => {
       DatabaseLogger.log(
         `saveContent... title: ${!!title}, content: ${!!content}, noteId: ${noteId}`
@@ -1120,6 +1125,27 @@ export const useEditor = (
         pendingChangesAt
       };
 
+      const write = () => {
+        if (type !== EditorEvents.content || !params.id)
+          return saveNote(params);
+        const id = params.id;
+        const previous = activeBodySaves.current.get(id);
+        const saved = previous ? previous.then(() => saveNote(params)) : saveNote(params);
+        activeBodySaves.current.set(id, saved);
+        const clear = () => {
+          if (activeBodySaves.current.get(id) === saved)
+            activeBodySaves.current.delete(id);
+        };
+        void saved.then(clear, clear);
+        return saved;
+      };
+
+      if (commit) {
+        // An AI edit supersedes any scheduled body save for this same note.
+        clearTimeout(timers.current[`${noteId || tabId}:${type}`]);
+        return write();
+      }
+
       withTimer(
         `${noteId || tabId}:${type}`,
         () => {
@@ -1133,12 +1159,12 @@ export const useEditor = (
           if (useSettingStore.getState().isAppLoading) {
             const sub = useSettingStore.subscribe((state) => {
               if (!state.isAppLoading) {
-                saveNote(params);
+                void write();
                 sub();
               }
             });
           } else {
-            saveNote(params);
+            void write();
           }
         },
         150

@@ -1,6 +1,6 @@
 export const LUME_RELEASE_ORIGIN = "https://lume.objchen.cn";
 
-export type LumePlatform = "android" | "ios";
+export type LumePlatform = "android" | "androidNext" | "ios";
 
 export type LumeRelease = {
   version: string;
@@ -26,7 +26,7 @@ export function readLumeRelease(
     platform
   ];
   if (release === undefined) return;
-  const suffix = platform === "android" ? "arm64.apk" : "Unsigned.ipa";
+  const suffix = platform === "ios" ? "Unsigned.ipa" : "arm64.apk";
   if (
     !release ||
     typeof release.version !== "string" ||

@@ -25,14 +25,13 @@ import {
   Cross,
   Icon,
   Lock,
+  LumeAI,
   NewTab,
   Note,
   NoteRemove,
   Pin,
   Plus,
   Properties,
-  Publish,
-  Published,
   Readonly,
   Redo,
   Search,
@@ -70,10 +69,9 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { AppEventManager, AppEvents } from "../../common/app-events";
 import { useWindowControls } from "../../hooks/use-window-controls";
-import { useStore as useMonographStore } from "../../stores/monograph-store";
+import { openNoteAssistant } from "../assistant/note-assistant";
 import { useStore as useUserStore } from "../../stores/user-store";
 import { db } from "../../common/db";
-import { showPublishView } from "../publish-view";
 import { restrictToHorizontalAxis } from "@dnd-kit/modifiers";
 import useMobile from "../../hooks/use-mobile";
 import { strings } from "@notesnook/intl";
@@ -94,12 +92,24 @@ type ToolButton = {
   onClick: (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void;
 };
 
+import { SharePeople } from "../shared-notes/actions";
+import { useSharedNotes } from "../shared-notes/service";
+
 export function EditorActionBar() {
   const { isMaximized, isFullscreen, hasNativeWindowControls } =
     useWindowControls();
   const activeTab = useEditorStore((store) => store.getActiveTab());
   const activeSession = useEditorStore((store) =>
     activeTab ? store.getSession(activeTab.sessionId) : undefined
+  );
+  const noteId = activeSession && "note" in activeSession ? activeSession.note.id : undefined;
+  const shared = useSharedNotes((state) => !!noteId && !!state.notes[noteId]);
+  const editing = useSharedNotes((state) => noteId ? state.editing[noteId] : undefined);
+  const sharingIndicator = shared && (
+    <Flex sx={{ alignItems: "center", gap: 1, px: 2, whiteSpace: "nowrap" }} title="共享" role="status">
+      <SharePeople />
+      {editing && <span>{editing}正在编辑</span>}
+    </Flex>
   );
   const editorManager = useEditorManager((store) =>
     activeSession?.id ? store.editors[activeSession?.id] : undefined
@@ -109,11 +119,6 @@ export function EditorActionBar() {
     (store) => store.arePropertiesVisible
   );
   const isTOCVisible = useEditorStore((store) => store.isTOCVisible);
-  const monographs = useMonographStore((store) => store.monographs);
-  const isNotePublished =
-    activeSession &&
-    "note" in activeSession &&
-    db.monographs.isPublished(activeSession.note.id);
   const isMobile = useMobile();
   const isTablet = useTablet();
 
@@ -137,24 +142,6 @@ export function EditorActionBar() {
       enabled: editorManager?.canRedo,
       onClick: () => editorManager?.editor?.redo(),
       hidden: activeSession?.type === "readonly"
-    },
-    {
-      title: isNotePublished ? strings.published() : strings.publish(),
-      icon: isNotePublished ? Published : Publish,
-      hidden: !isLoggedIn,
-      hideOnMobile: true,
-      enabled:
-        activeSession &&
-        (activeSession.type === "default" || activeSession.type === "readonly"),
-      onClick: (e) => {
-        if (
-          !activeSession ||
-          (activeSession.type !== "default" &&
-            activeSession.type !== "readonly")
-        )
-          return;
-        showPublishView(activeSession.note, e.target as HTMLElement);
-      }
     },
     {
       title: strings.toc(),
@@ -216,9 +203,10 @@ export function EditorActionBar() {
           >
             <ArrowLeft size={18} />
           </Button>
+          {sharingIndicator}
         </Flex>
       ) : (
-        <TabStrip />
+        <>{sharingIndicator}<TabStrip /></>
       )}
       <Flex
         sx={{
@@ -235,32 +223,49 @@ export function EditorActionBar() {
         }}
       >
         {tools.map((tool) => (
-          <Button
-            data-test-id={tool.title}
-            disabled={!tool.enabled}
-            variant={tool.title === "Close" ? "error" : "secondary"}
-            title={tool.title}
-            key={tool.title}
-            sx={{
-              p: 1,
-              alignItems: "center",
-              bg: tool.toggled ? "background-selected" : "transparent",
-              display: [
-                "hideOnMobile" in tool && tool.hideOnMobile ? "none" : "flex",
-                tool.hidden ? "none" : "flex"
-              ],
-              flexShrink: 0,
-              "&:hover svg path": {
-                fill:
-                  tool.title === "Close"
-                    ? "var(--accentForeground-error) !important"
-                    : "var(--icon)"
-              }
-            }}
-            onClick={tool.onClick}
-          >
-            <tool.icon size={16} />
-          </Button>
+          <React.Fragment key={tool.title}>
+            {tool.icon === Properties &&
+              activeSession?.type === "default" &&
+              isLoggedIn &&
+              !isLockedSession(activeSession) && (
+                <button
+                  type="button"
+                  className="lume-note-ai-trigger"
+                  title="笔记 AI"
+                  aria-label="笔记 AI"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={openNoteAssistant}
+                >
+                  <LumeAI size={16} color="accent" />
+                </button>
+              )}
+
+            <Button
+              data-test-id={tool.title}
+              disabled={!tool.enabled}
+              variant={tool.title === "Close" ? "error" : "secondary"}
+              title={tool.title}
+              sx={{
+                p: 1,
+                alignItems: "center",
+                bg: tool.toggled ? "background-selected" : "transparent",
+                display: [
+                  "hideOnMobile" in tool && tool.hideOnMobile ? "none" : "flex",
+                  tool.hidden ? "none" : "flex"
+                ],
+                flexShrink: 0,
+                "&:hover svg path": {
+                  fill:
+                    tool.title === "Close"
+                      ? "var(--accentForeground-error) !important"
+                      : "var(--icon)"
+                }
+              }}
+              onClick={tool.onClick}
+            >
+              <tool.icon size={16} />
+            </Button>
+          </React.Fragment>
         ))}
       </Flex>
     </>

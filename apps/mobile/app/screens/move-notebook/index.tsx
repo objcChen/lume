@@ -16,6 +16,7 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
+import { showFeatureUnavailable } from "../../services/feature-restriction";
 import { Notebook } from "@notesnook/core";
 import { strings } from "@notesnook/intl";
 import { useThemeColors } from "@notesnook/theme";
@@ -54,7 +55,6 @@ import { useNavigationFocus } from "../../hooks/use-navigation-focus";
 import { eSendEvent, ToastManager } from "../../services/event-manager";
 import { eUpdateNotebookRoute } from "../../utils/events";
 import { isFeatureAvailable } from "@notesnook/common";
-import PaywallSheet from "../../components/sheets/paywall";
 
 const {
   useNotebookExpandedStore,
@@ -263,16 +263,7 @@ export const MoveNotebook = (props: NavigationProps<"MoveNotebook">) => {
                     "notebooks"
                   );
                   if (!notebooksFeature.isAllowed) {
-                    ToastManager.show({
-                      message: notebooksFeature.error,
-                      type: "info",
-                      context: "local",
-                      actionText: strings.upgrade(),
-                      func: () => {
-                        ToastManager.hide();
-                        PaywallSheet.present(notebooksFeature);
-                      }
-                    });
+                    showFeatureUnavailable(notebooksFeature, "local");
                     return;
                   }
                   AddNotebookSheet.present(
@@ -427,16 +418,7 @@ const NotebookItemWrapper = React.memo(
           onAddNotebook={async () => {
             const notebooksFeature = await isFeatureAvailable("notebooks");
             if (!notebooksFeature.isAllowed) {
-              ToastManager.show({
-                message: notebooksFeature.error,
-                type: "info",
-                context: "local",
-                actionText: strings.upgrade(),
-                func: () => {
-                  ToastManager.hide();
-                  PaywallSheet.present(notebooksFeature);
-                }
-              });
+              showFeatureUnavailable(notebooksFeature, "local");
               return;
             }
             AddNotebookSheet.present(

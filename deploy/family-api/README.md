@@ -16,7 +16,7 @@
 | `SHARED_CA_FILE` | 使用私有 CA 时指定 PEM 路径。默认使用系统信任库。 |
 | `SHARED_AUTH_MODE=jwt`、`SHARED_JWKS_URL` | 仅用于签发 RS256 JWT 访问令牌的部署。JWKS 使用预先配置的 HTTPS 公钥地址。 |
 
-官方自部署使用引用型访问令牌。每个请求都经 HTTPS 向已配置的身份服务查询令牌状态，仅接受通过 issuer、有效期、audience 和 scope 校验的主体。默认资源标识和 audience 均为 `notesnook`，scope 为 `notesnook.sync`。JWT 模式额外校验 RS256 签名。所有 API 接收 `Authorization: Bearer <access token>`。
+官方自部署使用引用型访问令牌。每个请求都经 HTTPS 向已配置的身份服务查询令牌状态，仅接受通过 issuer、有效期、audience 和 scope 校验的主体。默认资源标识和 audience 均为 `notesnook`，scope 为 `notesnook.sync`。JWT 模式额外校验 RS256 签名。账号请求使用 `Authorization: Bearer <access token>`。剪贴板数据接口也接受独立的剪贴板凭据。
 
 ## 客户端协议
 
@@ -55,6 +55,28 @@
 | 提交加密增量 | `PUT /v2/shares/{share}/entries/{entry}/updates/{updateId}`，JSON `{"cipher":"…"}`。同一提交者可用相同的 UUID 和密文安全重试。 |
 
 共享和增量 ID 使用 UUID。未经授权的账户无法列出、读取或修改共享内容。创建及读取加密密文时，客户端应遵守 256 KiB 请求体上限。
+
+## 跨端剪贴板
+
+客户端通过 HTTPS 访问 `/family-api/v2/clipboard`。每个账号共享一个槽位，新内容覆盖此前的文本或文件。文本保存在服务数据库中，支持 1 至 65536 个 UTF-8 字节，来源设备名最多 128 个字节，两者都不能包含空字符。读取时检查有效期。
+
+| 请求 | 行为 |
+| --- | --- |
+| `PUT /v2/clipboard` | JSON 包含 `content`，可选 `deviceName` 和 `ttlSeconds`。有效期默认 86400 秒，可指定正整数秒数，传 `null` 表示长期保留。 |
+| `GET /v2/clipboard` | 返回最新文本、来源、版本和时间。当前为文件、为空或过期返回 204，匹配 `If-None-Match` 或 `since_rev` 返回 304。 |
+| `GET /v2/clipboard/item` | 返回当前内容的类型、版本、来源与有效期。文本包含 `kind=text` 和 `content`，文件包含 `kind=file`、`name`、`mimeType`、`size`（字节）。空或过期返回 204，版本匹配返回 304。 |
+| `PUT /v2/clipboard/file?name=…&deviceName=…` | 请求体为文件原始字节，类型由 `Content-Type` 指定，文件名和可选的设备名使用 URL 编码。单文件最大 100 MiB，支持空文件。超过 8 MiB 时服务端按 5 MiB 分片写入 NAS。全部分片提交成功后才替换原内容，有效期 24 小时。 |
+| `GET /v2/clipboard/file?revision=…` | 当前账号的文件与版本匹配时返回 `{"url":"…"}`。下载链接最长有效 5 分钟，支持 GET 及 Range。无内容或过期返回 404，版本变化返回 409。 |
+| `DELETE /v2/clipboard` | 清空本账号当前的文本或文件。 |
+| `POST /v2/clipboard/token` | 用账号令牌创建或重置凭据，明文只在此次返回。首次创建传 `If-None-Match: *`，已有凭据时返回 412。 |
+| `HEAD /v2/clipboard/token` | 用账号令牌验证待导入的 `X-Clipboard-Token`。匹配返回 204，失效或账号不匹配返回 403。 |
+| `DELETE /v2/clipboard/token` | 用账号令牌吊销当前凭据，已配置设备随后访问会收到 401。 |
+
+图片、视频和其他附件写入同一个私有 S3 桶，剪贴板使用独立的 `lume/clipboard/` 前缀。服务通过 `S3_ENDPOINT_URL`、`S3_REGION` 和 `S3_BUCKET` 配置存储，默认值分别为 `https://file.objchen.cn`、`garage` 和 `files`。凭据由服务端 AWS 凭据链读取，可将凭据文件只读挂载至容器，设置 `AWS_SHARED_CREDENTIALS_FILE` 和 `AWS_PROFILE`。凭据需有该前缀的 PutObject、GetObject、DeleteObject、AbortMultipartUpload 和 ListBucketMultipartUploads 权限。客户端下载时仅获得单个私有对象的临时 URL。直接下载请使用 GET，需要文件大小或 MIME 类型时读取槽位元数据。
+
+文件上传完成后才会发布新版本。替换、过期或清空后的对象由后台任务每分钟检查回收；删除失败会延后重试。上传中断的暂存对象由同一任务回收，保留期一小时。部署时需为文件上传路由配置相应的代理请求体上限及用于上传缓冲的可写临时空间。
+
+在首台设备的 Lume 设置中启用后，将凭据复制并导入同账号的其他设备。重置会同时使各端原凭据失效。运行测试时将 `SHARED_TEST_DB` 指向专用测试库，在此目录执行 `python -m pytest -q`。
 
 ## 复验
 

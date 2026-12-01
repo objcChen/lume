@@ -64,7 +64,6 @@ export type Settings = {
   notifNotes?: boolean;
   pitchBlack?: boolean;
   reduceAnimations?: boolean;
-  rateApp?: boolean | number;
   migrated?: boolean;
   introCompleted?: boolean;
   nextBackupRequestTime?: number;
@@ -194,7 +193,6 @@ export const defaultSettings: SettingStore["settings"] = {
   notifNotes: false,
   pitchBlack: false,
   reduceAnimations: false,
-  rateApp: false,
   migrated: false,
   introCompleted: Config.isTesting ? true : false,
   nextBackupRequestTime: undefined,

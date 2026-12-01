@@ -30,7 +30,6 @@ import {
   Notebook as NotebookItem,
   Tag as TagType,
   createInternalLink,
-  hosts,
   isReminderActive,
   isReminderToday
 } from "@notesnook/core";
@@ -50,7 +49,6 @@ import { CreateColorDialog } from "../../dialogs/create-color-dialog";
 import { MoveNoteDialog } from "../../dialogs/move-note-dialog";
 import { navigate } from "../../navigation";
 import { useEditorStore } from "../../stores/editor-store";
-import { useStore as useMonographStore } from "../../stores/monograph-store";
 import { store } from "../../stores/note-store";
 import { store as selectionStore } from "../../stores/selection-store";
 import { store as tagStore } from "../../stores/tag-store";
@@ -86,7 +84,6 @@ import {
   Text as Plaintext,
   Plus,
   Print,
-  Publish,
   Readonly,
   Reminder,
   RemoveShortcutLink,
@@ -97,22 +94,21 @@ import {
   SyncOff,
   Tag2,
   Tag as TagIcon,
-  Trash,
-  Update
+  Trash
 } from "../icons";
 import { Context } from "../list-container/types";
 import ListItem from "../list-item";
-import { PublishDialog } from "../publish-view";
-import TimeAgo from "../time-ago";
 import { NoteExpiryDateDialog } from "../../dialogs/note-expiry-date-dialog";
 import { withFeatureCheck } from "../../common";
 
 type NoteProps = NoteResolvedData & {
   item: NoteType;
   context?: Context;
-  date: number;
   compact?: boolean;
 };
+
+import { SharePeople, sharingAction } from "../shared-notes/actions";
+import { useSharedNotes } from "../shared-notes/service";
 
 function Note(props: NoteProps) {
   const {
@@ -122,7 +118,6 @@ function Note(props: NoteProps) {
     attachments,
     locked,
     item,
-    date,
     reminder,
     compact,
     context
@@ -133,14 +128,16 @@ function Note(props: NoteProps) {
   const primary: SchemeColors = color ? color.colorCode : "accent-selected";
   const dateFormat = useSettingStore((store) => store.dateFormat);
 
+  const shared = useSharedNotes((state) => state.notes[note.id]);
   return (
     <ListItem
       draggable={true}
       isFocused={isOpened}
       isCompact={compact}
       item={note}
-      title={note.title}
-      body={note.headline as string}
+      title={shared?.title ?? note.title}
+      body={shared?.headline ?? note.headline ?? undefined}
+      bodyLines={1}
       onKeyPress={async (e) => {
         if (e.key === "Delete") {
           await Multiselect.moveNotesToTrash(
@@ -164,13 +161,6 @@ function Note(props: NoteProps) {
       onMiddleClick={() =>
         useEditorStore.getState().openSession(note, { openInNewTab: true })
       }
-      header={
-        <Flex sx={{ alignItems: "center", mb: 1 }}>
-          <Text variant="subBody">
-            {formatDate(date, { type: "date", dateFormat })}
-          </Text>
-        </Flex>
-      }
       footer={
         <Flex
           sx={{
@@ -183,6 +173,7 @@ function Note(props: NoteProps) {
             flexShrink: 0
           }}
         >
+          {shared && <SharePeople size={15} />}
           {compact ? (
             <>
               {note.conflicted && <Alert size={15} color="var(--icon-error)" />}
@@ -190,21 +181,12 @@ function Note(props: NoteProps) {
               {note.favorite && <Star color={primary} size={15} />}
               {note.readonly && <Readonly size={15} />}
               {note.expiryDate?.value ? <Destruct size={13} /> : null}
-
-              <TimeAgo live={true} datetime={date} locale="short" />
             </>
           ) : (
             <>
               {note.conflicted && <Alert size={15} color="icon-error" />}
 
               {note.localOnly && <SyncOff size={13} />}
-
-              {/* <TimeAgo
-                sx={{ flexShrink: 0 }}
-                locale="en_short"
-                live={true}
-                datetime={date}
-              /> */}
 
               {attachments?.total ? (
                 <Flex sx={{ alignItems: "center", justifyContent: "center" }}>
@@ -303,7 +285,6 @@ export default React.memo(Note, function (prevProps, nextProps) {
   const nextItem = nextProps.item;
   return (
     prevProps.compact === nextProps.compact &&
-    prevProps.date === nextProps.date &&
     prevItem.dateModified === nextItem.dateModified &&
     prevProps.notebooks?.dateEdited === nextProps.notebooks?.dateEdited &&
     prevProps.tags?.dateEdited === nextProps.tags?.dateEdited &&
@@ -357,6 +338,7 @@ export const noteMenuItems: (
   // const isSynced = db.notes.note(note.id)?.synced();
   const features = await areFeaturesAvailable(["expiringNotes"]);
   return [
+    ...(ids.length <= 1 && !context?.locked ? sharingAction(note) : []),
     {
       type: "button",
       key: "openinnewtab",
@@ -463,67 +445,6 @@ export const noteMenuItems: (
           format: "pdf"
         });
       }
-    },
-    {
-      type: "button",
-      key: "publish",
-      isDisabled: !db.monographs.isPublished(note.id) && context?.locked,
-      icon: Publish.path,
-      title: strings.publish(),
-      menu: db.monographs.isPublished(note.id)
-        ? {
-            items: [
-              {
-                type: "button",
-                key: "open",
-                title: strings.open(),
-                icon: OpenInNew.path,
-                onClick: async () => {
-                  const url = `${hosts.MONOGRAPH_HOST}/${note.id}`;
-                  window.open(url, "_blank");
-                }
-              },
-              {
-                type: "button",
-                key: "copy-link",
-                title: strings.copyLink(),
-                icon: Copy.path,
-                onClick: async () => {
-                  const url = `${hosts.MONOGRAPH_HOST}/${note.id}`;
-                  await writeToClipboard({
-                    "text/plain": url,
-                    "text/html": `<a href="${url}">${note.title}</a>`,
-                    "text/markdown": `[${note.title}](${url})`
-                  });
-                  showToast("success", strings.linkCopied());
-                }
-              },
-              {
-                type: "button",
-                key: "update",
-                title: strings.update(),
-                icon: Update.path,
-                onClick: () => {
-                  PublishDialog.show({ note });
-                }
-              },
-              {
-                type: "separator",
-                key: "sep"
-              },
-              {
-                type: "button",
-                key: "unpublish",
-                title: strings.unpublish(),
-                icon: Publish.path,
-                onClick: async () => {
-                  await useMonographStore.getState().unpublish(note.id);
-                }
-              }
-            ]
-          }
-        : undefined,
-      onClick: () => PublishDialog.show({ note })
     },
     {
       type: "button",
@@ -680,7 +601,6 @@ export const noteMenuItems: (
       title: strings.moveToTrash(),
       variant: "dangerous",
       icon: Trash.path,
-      isDisabled: ids.length === 1 && db.monographs.isPublished(note.id),
       onClick: () => Multiselect.moveNotesToTrash(ids, ids.length > 1),
       multiSelect: true
     }

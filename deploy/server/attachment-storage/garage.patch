@@ -1,0 +1,145 @@
+diff --git a/Notesnook.API/Services/S3Service.cs b/Notesnook.API/Services/S3Service.cs
+index caa68d5..07f5c3c 100644
+--- a/Notesnook.API/Services/S3Service.cs
++++ b/Notesnook.API/Services/S3Service.cs
+@@ -62,12 +62,29 @@ namespace Notesnook.API.Services
+ 
+         public S3Clients(ILogger<S3Service> logger)
+         {
++            var profileFile = Environment.GetEnvironmentVariable("AWS_SHARED_CREDENTIALS_FILE");
++            string accessKeyId, secretKey;
++            if (!string.IsNullOrEmpty(profileFile))
++            {
++                var profiles = new Amazon.Runtime.CredentialManagement.CredentialProfileStoreChain(profileFile);
++                if (!profiles.TryGetAWSCredentials(Environment.GetEnvironmentVariable("AWS_PROFILE") ?? "nas-files", out var credentials))
++                    throw new InvalidOperationException("NAS S3 credentials profile not found.");
++                var keys = credentials.GetCredentials();
++                accessKeyId = keys.AccessKey;
++                secretKey = keys.SecretKey;
++            }
++            else
++            {
++                accessKeyId = Constants.S3_ACCESS_KEY_ID;
++                secretKey = Constants.S3_ACCESS_KEY;
++            }
++
+             External = new S3FailoverHelper(
+                 S3ClientFactory.CreateS3Clients(
+                     Constants.S3_SERVICE_URL,
+                     Constants.S3_REGION,
+-                    Constants.S3_ACCESS_KEY_ID,
+-                    Constants.S3_ACCESS_KEY,
++                    accessKeyId,
++                    secretKey,
+                     forcePathStyle: true
+                 ),
+                 logger: logger
+@@ -79,8 +96,8 @@ namespace Notesnook.API.Services
+                     S3ClientFactory.CreateS3Clients(
+                         Constants.S3_INTERNAL_SERVICE_URL,
+                         Constants.S3_REGION,
+-                        Constants.S3_ACCESS_KEY_ID,
+-                        Constants.S3_ACCESS_KEY,
++                        accessKeyId,
++                        secretKey,
+                         forcePathStyle: true
+                     ),
+                     logger: logger
+@@ -198,7 +215,7 @@ namespace Notesnook.API.Services
+             {
+                 BucketName = INTERNAL_BUCKET_NAME,
+                 // without the "/", deleting user "ab" would also delete user "abc"'s objects
+-                Prefix = $"{userId}/",
++                Prefix = $"lume/attachments/{userId}/",
+             };
+ 
+             var response = new ListObjectsV2Response();
+@@ -220,16 +237,13 @@ namespace Notesnook.API.Services
+ 
+         public async Task<long> GetObjectSizeAsync(string userId, string name)
+         {
+-            var url = await this.GetPresignedURLAsync(userId, name, HttpVerb.HEAD, S3ClientMode.INTERNAL);
+-            if (url == null) return 0;
+-
+-            using var request = new HttpRequestMessage(HttpMethod.Head, url);
+-            using var response = await httpClientFactory.CreateClient().SendAsync(request);
+-            // a versioned bucket answers HEAD with 405 when the latest version is a delete marker
+-            if (response.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.MethodNotAllowed) return 0;
+-            if (!response.IsSuccessStatusCode)
+-                throw new Exception($"Could not get object size: {response.StatusCode}.");
+-            return response.Content.Headers.ContentLength ?? 0;
++            var key = GetFullObjectName(userId, name);
++            if (key == null) return 0;
++            // Garage behind the NAS ingress accepts signed LIST but rejects HEAD.
++            var page = await S3InternalClient.ExecuteWithFailoverAsync(client => client.ListObjectsV2Async(
++                new ListObjectsV2Request { BucketName = INTERNAL_BUCKET_NAME, Prefix = key, MaxKeys = 1 }),
++                operationName: "GetObjectSize");
++            return page.S3Objects.FirstOrDefault(obj => obj.Key == key)?.Size ?? 0;
+         }
+ 
+ 
+@@ -463,7 +477,7 @@ namespace Notesnook.API.Services
+             var client = mode == S3ClientMode.INTERNAL ? S3InternalClient : S3Client;
+             var bucketName = mode == S3ClientMode.INTERNAL ? INTERNAL_BUCKET_NAME : BUCKET_NAME;
+ 
+-            return await client.ExecuteWithFailoverAsync(client =>
++            var url = await client.ExecuteWithFailoverAsync(client =>
+             {
+                 var request = new GetPreSignedUrlRequest
+                 {
+@@ -481,15 +495,16 @@ namespace Notesnook.API.Services
+                 }
+                 return client.GetPreSignedURLAsync(request);
+             }, operationName: "GetPreSignedURL");
++            return ClientUrl(url, mode);
+         }
+ 
+-        private Task<string> GetPresignedURLForUploadPartAsync(string objectName, string uploadId, int partNumber, S3ClientMode mode = S3ClientMode.EXTERNAL)
++        private async Task<string> GetPresignedURLForUploadPartAsync(string objectName, string uploadId, int partNumber, S3ClientMode mode = S3ClientMode.EXTERNAL)
+         {
+ 
+             var client = mode == S3ClientMode.INTERNAL ? S3InternalClient : S3Client;
+             var bucketName = mode == S3ClientMode.INTERNAL ? INTERNAL_BUCKET_NAME : BUCKET_NAME;
+ 
+-            return client.ExecuteWithFailoverAsync(c => c.GetPreSignedURLAsync(new GetPreSignedUrlRequest
++            var url = await client.ExecuteWithFailoverAsync(c => c.GetPreSignedURLAsync(new GetPreSignedUrlRequest
+             {
+                 BucketName = bucketName,
+                 Expires = System.DateTime.Now.AddHours(1),
+@@ -499,6 +514,15 @@ namespace Notesnook.API.Services
+                 UploadId = uploadId,
+                 Protocol = c.Config.ServiceURL.StartsWith("http://") ? Protocol.HTTP : Protocol.HTTPS,
+             }), operationName: "GetPreSignedURL");
++            return ClientUrl(url, mode);
++        }
++
++        private static string ClientUrl(string signedUrl, S3ClientMode mode)
++        {
++            var origin = Environment.GetEnvironmentVariable("S3_PUBLIC_ORIGIN");
++            if (mode == S3ClientMode.INTERNAL || string.IsNullOrEmpty(origin)) return signedUrl;
++            // The same-origin attachment proxy restores the original Host and raw path/query.
++            return origin.TrimEnd('/') + new Uri(signedUrl).PathAndQuery;
+         }
+ 
+         private static string? GetFullObjectName(string userId, string name)
+@@ -506,7 +530,7 @@ namespace Notesnook.API.Services
+             // the whole name must be made of S3's safe characters (no "/") so it
+             // can't escape the user's directory
+             if (userId == null || name == null || !Regex.IsMatch(name, @"^[0-9a-zA-Z!\-_.*'()]+\z") || name == "." || name == "..") return null;
+-            return $"{userId}/{name}";
++            return $"lume/attachments/{userId}/{name}";
+         }
+ 
+         static bool IsSuccessStatusCode(int statusCode)
+diff --git a/Notesnook.API/Startup.cs b/Notesnook.API/Startup.cs
+index f965f47..015fe9a 100644
+--- a/Notesnook.API/Startup.cs
++++ b/Notesnook.API/Startup.cs
+@@ -232,6 +232,7 @@ namespace Notesnook.API
+             services.AddScoped<IS3Service, S3Service>();
+             services.AddHttpClient("S3Upload", client =>
+             {
++                client.DefaultRequestHeaders.UserAgent.ParseAdd("Lume-Notes/1.0");
+                 client.Timeout = Timeout.InfiniteTimeSpan;
+             });
+             services.AddHttpClient<IURLAnalyzer, URLAnalyzer>();

@@ -21,11 +21,16 @@ import { autoUpdater } from "electron-updater";
 import { config } from "./config";
 
 async function configureAutoUpdater() {
+  if (process.platform === "darwin") return;
   const releaseTrack =
     config.releaseTrack === "stable" ? "latest" : config.releaseTrack;
+  const url =
+    process.platform === "win32"
+      ? `https://lume.objchen.cn/downloads/windows/${releaseTrack}`
+      : `https://notesnook.com/api/v1/releases/${process.platform}/${releaseTrack}`;
   autoUpdater.setFeedURL({
     provider: "generic",
-    url: `https://notesnook.com/api/v1/releases/${process.platform}/${releaseTrack}`,
+    url,
     useMultipleRangeRequest: false,
     channel: releaseTrack
   });

@@ -1,0 +1,4 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/clipboard_widget_btn_secondary_bg" />
+    <corners android:radius="11dp" />
+</shape>

@@ -134,7 +134,7 @@ export const Walkthrough = ({
 let walkthroughState: { [name: string]: boolean } = {};
 
 Walkthrough.update = async (
-  id: "notebooks" | "trialstarted" | "emailconfirmed" | "prouser"
+  id: "emailconfirmed"
 ) => {
   if (walkthroughState[id]) return;
   walkthroughState[id] = true;
@@ -149,7 +149,7 @@ Walkthrough.init = async () => {
 };
 
 Walkthrough.present = async (
-  id: "emailconfirmed" | "prouser",
+  id: "emailconfirmed",
   canSkip = true,
   nopersist?: boolean
 ) => {

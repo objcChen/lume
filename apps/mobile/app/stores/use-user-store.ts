@@ -17,15 +17,13 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { featureRestrictionMessage } from "../services/feature-restriction";
 import { isFeatureAvailable } from "@notesnook/common";
 import { Profile, User } from "@notesnook/core";
 import { create } from "zustand";
 import SettingsService from "../services/settings";
 import { presentDialog } from "../components/dialog/functions";
 import { strings } from "@notesnook/intl";
-import { eSendEvent } from "../services/event-manager";
-import { eCloseSimpleDialog } from "../utils/events";
-import Navigation from "../services/navigation";
 
 export enum SyncStatus {
   Passed,
@@ -73,16 +71,8 @@ export const useUserStore = create<UserStore>((set) => ({
           setTimeout(() => {
             presentDialog({
               title: strings.appLockDisabled(),
-              paragraph: feature?.error,
-              positiveText: strings.upgrade(),
-              negativeText: strings.cancel(),
-              positivePress: async () => {
-                eSendEvent(eCloseSimpleDialog);
-                if (SettingsService.getProperty("serverUrls")) return;
-                Navigation.navigate("PayWall", {
-                  context: "logged-in"
-                });
-              }
+              paragraph: featureRestrictionMessage(feature),
+              positiveText: strings.ok()
             });
           }, 1000);
         }

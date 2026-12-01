@@ -16,6 +16,7 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
+import { useProfilePicture } from "@notesnook/common";
 import { useThemeColors } from "@notesnook/theme";
 import React from "react";
 import { Image, View } from "react-native";
@@ -33,6 +34,7 @@ import SyncStatusButton from "./sync-status-button";
 const SettingsIcon = () => {
   const { colors } = useThemeColors();
   const userProfile = useUserStore((state) => state.profile);
+  const pictureURI = useProfilePicture(userProfile);
 
   return (
     <Pressable
@@ -47,10 +49,10 @@ const SettingsIcon = () => {
         height: 40
       }}
     >
-      {userProfile?.profilePicture ? (
+      {pictureURI ? (
         <Image
           source={{
-            uri: userProfile?.profilePicture
+            uri: pictureURI
           }}
           style={{
             width: 25,

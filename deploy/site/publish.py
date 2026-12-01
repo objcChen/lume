@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish two immutable packages and switch the download page and manifest together."""
+"""Publish immutable packages and switch the download page and manifest together."""
 
 import argparse
 import fcntl
@@ -57,15 +57,28 @@ def install_package(source, packages, expected):
         raise ValueError(f"Refusing to overwrite immutable release: {target}")
 
 
-def publish(directory, android, ios, version, android_version_code):
+def publish(directory, android, ios, version, android_version_code, macos=None, android_next=None, android_next_version_code=None):
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         raise ValueError("Expected a major.minor.patch release version")
     if android_version_code < 1:
         raise ValueError("Expected a positive Android versionCode")
+    sources = {"android": android, "ios": ios}
     manifest = {
         "android": release(android, version, "arm64.apk", android_version_code),
         "ios": release(ios, version, "Unsigned.ipa"),
     }
+    if (android_next is None) != (android_next_version_code is None):
+        raise ValueError("New Android APK and versionCode must be provided together")
+    if android_next is not None:
+        if android_next_version_code < 1:
+            raise ValueError("Expected a positive new Android versionCode")
+        sources["androidNext"] = android_next
+        manifest["androidNext"] = release(
+            android_next, version, "arm64.apk", android_next_version_code
+        )
+    if macos is not None:
+        sources["macos"] = macos
+        manifest["macos"] = release(macos, version, "macOS-arm64.dmg")
     directory.mkdir(parents=True, exist_ok=True)
     packages = directory / "releases"
     packages.mkdir(exist_ok=True)
@@ -76,23 +89,44 @@ def publish(directory, android, ios, version, android_version_code):
         previous = directory / "current/latest.json"
         if previous.exists():
             published = json.loads(previous.read_text())
+            if macos is None and "macos" in published:
+                manifest["macos"] = published["macos"]
+            if android_next is None and "androidNext" in published:
+                manifest["androidNext"] = published["androidNext"]
             for platform, item in manifest.items():
-                if item["versionCode"] < published[platform]["versionCode"]:
+                old = published.get(platform)
+                if old is None:
+                    continue
+                if item["versionCode"] < old["versionCode"]:
                     raise ValueError(f"Cannot publish an older {platform} build")
-                if item["versionCode"] == published[platform]["versionCode"] and item != published[platform]:
+                if item["versionCode"] == old["versionCode"] and item != old:
                     raise ValueError(f"Reusing a {platform} versionCode requires the same package")
-        for platform, source in (("android", android), ("ios", ios)):
+        for platform, source in sources.items():
             install_package(source, packages, manifest[platform]["sha256"])
         generation = Path(tempfile.mkdtemp(prefix="site-", dir=directory))
         pointer = directory / f".{generation.name}"
         try:
             generation.chmod(0o755)
             page = (SITE / "index.html").read_text(encoding="utf-8")
+            if "macos" not in manifest:
+                page = re.sub(r"<!-- LUME_MACOS_START -->.*?<!-- LUME_MACOS_END -->", "", page, flags=re.S)
+            other_platforms = "Windows 和其他平台" if "macos" in manifest else "macOS、Windows 和其他平台"
+            page = page.replace("__LUME_OTHER_PLATFORMS__", other_platforms)
             for platform, item in manifest.items():
                 fmt = f"{item['version']} · 构建 {item['build']} · {item['size'] / 1024**2:.1f} MiB"
-                if platform == "android":
+                if platform in ("android", "androidNext"):
                     fmt += " · ARM64"
+                if platform == "macos":
+                    fmt += " · Apple 芯片"
                 marker = f"__LUME_{platform.upper()}_"
+                if platform == "android" and "androidNext" in manifest:
+                    continue
+                if platform == "androidNext":
+                    marker = "__LUME_ANDROID_"
+                    page = page.replace(
+                        "已安装 Lume 时可以直接覆盖更新。",
+                        "新版可与旧版同时安装。登录原账号后，请先确认笔记已同步，再移除旧版。",
+                    )
                 page = page.replace(marker + "PATH__", item["path"]).replace(marker + "INFO__", fmt)
             (generation / "index.html").write_text(page, encoding="utf-8")
             (generation / "latest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -114,7 +148,11 @@ if __name__ == "__main__":
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--android", type=Path, required=True)
     parser.add_argument("--ios", type=Path, required=True)
+    parser.add_argument("--macos", type=Path)
     parser.add_argument("--version", required=True)
     parser.add_argument("--android-version-code", type=int, required=True)
+    parser.add_argument("--android-next", type=Path)
+    parser.add_argument("--android-next-version-code", type=int)
     args = parser.parse_args()
-    publish(args.directory, args.android, args.ios, args.version, args.android_version_code)
+    publish(args.directory, args.android, args.ios, args.version, args.android_version_code, args.macos,
+            args.android_next, args.android_next_version_code)

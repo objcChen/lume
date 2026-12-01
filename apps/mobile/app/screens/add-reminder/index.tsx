@@ -16,6 +16,7 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
+import { featureRestrictionMessage, showFeatureUnavailable } from "../../services/feature-restriction";
 import { Note, Reminder } from "@notesnook/core";
 import { i18n, strings } from "@notesnook/intl";
 import { useThemeColors } from "@notesnook/theme";
@@ -52,7 +53,6 @@ import {
   useIsFeatureAvailable,
   usePromise
 } from "@notesnook/common";
-import PaywallSheet from "../../components/sheets/paywall";
 import { useNavigationFocus } from "../../hooks/use-navigation-focus";
 import { Pressable } from "../../components/ui/pressable";
 import { TimeSince } from "../../components/ui/time-since";
@@ -185,13 +185,9 @@ export default function AddReminder(props: NavigationProps<"AddReminder">) {
     if (reference || activeReminderFeature === undefined) return;
     if (!activeReminderFeature.isAllowed) {
       presentDialog({
-        title: strings.upgrade(),
-        paragraph: activeReminderFeature.error,
-        positiveText: strings.upgrade(),
-        negativeText: strings.cancel(),
-        positivePress: async () => {
-          PaywallSheet.present(activeReminderFeature);
-        },
+        title: strings.reminders(),
+        paragraph: featureRestrictionMessage(activeReminderFeature),
+        positiveText: strings.ok(),
         onClose: () => {
           props.navigation.navigate("FluidPanelsView" as any);
         }
@@ -439,7 +435,6 @@ export default function AddReminder(props: NavigationProps<"AddReminder">) {
                   paddingVertical: DefaultAppStyles.GAP_VERTICAL_SMALL,
                   marginRight: DefaultAppStyles.GAP_SMALL
                 }}
-                proTag={mode === "Repeat"}
                 height={35}
                 type={
                   reminderMode ===
@@ -452,7 +447,7 @@ export default function AddReminder(props: NavigationProps<"AddReminder">) {
                     recurringReminderFeature &&
                     !recurringReminderFeature?.isAllowed
                   ) {
-                    PaywallSheet.present(recurringReminderFeature);
+                    showFeatureUnavailable(recurringReminderFeature);
                     return;
                   }
 

@@ -124,7 +124,6 @@ export const ReminderPreviewDialog = DialogManager.register(
                 <Note
                   key={item.id}
                   item={item}
-                  date={item.dateCreated}
                   compact
                 />
               ))}

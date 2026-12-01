@@ -107,9 +107,8 @@ async function shouldShowAnnouncement(announcement) {
       case "loggedIn":
         return !!user;
       case "unverified":
-        return user && !user.isEmailConfirmed;
       case "verified":
-        return user && user.isEmailConfirmed;
+        return false;
       case "any":
       default:
         return true;

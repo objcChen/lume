@@ -76,7 +76,7 @@ async function readEncrypted<TOutputFormat extends DataFormat>(
     console.error(`File not found. Filename: ${filename}`);
     return null;
   }
-  return cipher.data;
+  return cipher;
 }
 
 async function uploadFile(filename: string, _requestOptions: RequestOptions) {

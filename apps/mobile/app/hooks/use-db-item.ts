@@ -183,27 +183,26 @@ export const useTotalNotes = (type: "notebook" | "tag" | "color") => {
   const [totalNotesById, setTotalNotesById] = useState<{
     [id: string]: number;
   }>({});
-  const totalNotesRef = useRef(0);
+  const getTotalNotes = React.useCallback(async (ids: string[]) => {
+    if (!ids.length) return;
+    if (type === "notebook") {
+      const counts = await db.notebooks.totalNotes(...ids);
+      setTotalNotesById(Object.fromEntries(ids.map((id, i) => [id, counts[i]])));
+      return;
+    }
 
-  const getTotalNotes = React.useCallback((ids: string[]) => {
-    if (!ids || !ids.length || !type) return;
-    db.relations
-      .from({ type: type, ids: ids as string[] }, ["note"])
-      .get()
-      .then((relations) => {
-        const totalNotesById: any = {};
-
-        for (const id of ids) {
-          totalNotesById[id] = relations.filter(
+    const relations = await db.relations.from({ type, ids }, ["note"]).get();
+    setTotalNotesById(
+      Object.fromEntries(
+        ids.map((id) => [
+          id,
+          relations.filter(
             (relation) => relation.fromId === id && relation.toType === "note"
-          )?.length;
-        }
-
-        if (totalNotesById === totalNotesRef.current) return;
-        totalNotesRef.current = totalNotesById;
-        setTotalNotesById(totalNotesById);
-      });
-  }, []);
+          ).length
+        ])
+      )
+    );
+  }, [type]);
 
   return {
     totalNotes: (id: string) => {

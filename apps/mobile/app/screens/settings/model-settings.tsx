@@ -13,6 +13,7 @@ import {
   ActivityIndicator,
   Alert,
   BackHandler,
+  Keyboard,
   ScrollView,
   StyleSheet,
   Text,
@@ -22,6 +23,7 @@ import {
 } from "react-native";
 import { useUserStore } from "../../stores/use-user-store";
 import {
+  isManagedProvider,
   listModels,
   loadModels,
   localDay,
@@ -186,7 +188,8 @@ function Field({
   change,
   placeholder,
   secret,
-  numeric
+  numeric,
+  disabled
 }: {
   title: string;
   value: string;
@@ -194,6 +197,7 @@ function Field({
   placeholder?: string;
   secret?: boolean;
   numeric?: boolean;
+  disabled?: boolean;
 }) {
   const { colors } = useThemeColors();
   return (
@@ -201,6 +205,8 @@ function Field({
       <Label secondary>{title}</Label>
       <TextInput
         accessibilityLabel={title}
+        editable={!disabled}
+        underlineColorAndroid="transparent"
         value={value}
         onChangeText={change}
         placeholder={placeholder}
@@ -447,33 +453,25 @@ function AccountSettings({ account }: { account: string }) {
     content = (
       <ProviderForm
         disabled={busy}
-        save={(name, base, protocol, key, manual, test) =>
+        run={run}
+        save={(name, base, protocol, key, models, modelId, test) =>
           run(async () => {
             const provider: Provider = {
               id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
               name: name.trim(),
-              base: endpoint(base, !!key),
+              base: endpoint(base),
               protocol,
               keyCount: key ? 1 : 0,
               budget: 0,
-              models: manual ? [{ id: manual }] : []
+              models: [...models].sort(
+                (a, b) => Number(b.id === modelId) - Number(a.id === modelId)
+              )
             };
             provider.name ||= new URL(provider.base).hostname;
             const keys = key ? [key] : [];
-            if (test) {
-              try {
-                provider.models = await listModels(provider, keys);
-              } catch (error) {
-                if (!manual) throw error;
-              }
-              if (manual && !provider.models.some((item) => item.id === manual))
-                provider.models.unshift({ id: manual });
-            }
             await saveProviderKeys(account, provider.id, keys);
             try {
-              const testId = manual || provider.models[0]?.id;
-              if (test && !testId) throw new Error("未发现模型，请手动填写模型 ID。");
-              if (test && testId) await testModel(account, provider, testId);
+              if (test) await testModel(account, provider, modelId);
               if (test) provider.tested = Date.now();
               update({
                 ...settings,
@@ -683,15 +681,18 @@ function AccountSettings({ account }: { account: string }) {
 
 function ProviderForm({
   disabled,
+  run,
   save
 }: {
   disabled: boolean;
+  run: (work: () => Promise<void>) => Promise<void>;
   save: (
     name: string,
     base: string,
     protocol: Protocol,
     key: string,
-    manual: string,
+    models: Model[],
+    modelId: string,
     test: boolean
   ) => void;
 }) {
@@ -700,8 +701,33 @@ function ProviderForm({
   const [protocol, setProtocol] = useState<Protocol>("chat");
   const [key, setKey] = useState("");
   const [model, setModel] = useState("");
+  const [models, setModels] = useState<Model[]>([]);
+  const [filter, setFilter] = useState("");
+  const [limit, setLimit] = useState(20);
+  const filtered = models.filter((item) =>
+    item.id.toLowerCase().includes(filter.trim().toLowerCase())
+  );
+  const clearModels = () => {
+    setModels([]);
+    setModel("");
+    setFilter("");
+    setLimit(20);
+  };
+  const fetchModels = () => {
+    Keyboard.dismiss();
+    void run(async () => {
+      clearModels();
+      const keys = key.trim() ? [key.trim()] : [];
+      const available = await listModels(
+        { base: endpoint(base), protocol },
+        keys
+      );
+      if (!available.length) throw new Error("服务商未返回可用模型。");
+      setModels(available);
+    });
+  };
   const submit = (test: boolean) =>
-    save(name, base, protocol, key.trim(), model.trim(), test);
+    save(name, base, protocol, key.trim(), models, model, test);
   return (
     <>
       <Heading>添加服务商</Heading>
@@ -718,6 +744,7 @@ function ProviderForm({
                 setProtocol(api);
                 setBase(url);
                 setKey("");
+                clearModels();
               }}
             />
           ))}
@@ -736,6 +763,7 @@ function ProviderForm({
               onPress={() => {
                 setProtocol(id as Protocol);
                 setKey("");
+                clearModels();
               }}
             />
           ))}
@@ -743,36 +771,83 @@ function ProviderForm({
         <Field
           title="接口地址"
           value={base}
-          change={setBase}
+          disabled={disabled}
+          change={(value) => {
+            setBase(value);
+            clearModels();
+          }}
           placeholder="https://example.com/v1"
         />
         <Field
           title="服务商名称"
           value={name}
+          disabled={disabled}
           change={setName}
           placeholder="默认使用接口的主机名"
         />
         <Field
           title="API 密钥"
           value={key}
-          change={setKey}
+          disabled={disabled}
+          change={(value) => {
+            setKey(value);
+            clearModels();
+          }}
           placeholder="无需认证的本地服务可留空"
           secret
         />
-        <Field
-          title="手动填写模型 ID"
-          value={model}
-          change={setModel}
-          placeholder="可选"
+        <Row
+          title={models.length ? "重新获取模型列表" : "获取模型列表"}
+          disabled={disabled || !base.trim()}
+          onPress={fetchModels}
         />
+        {models.length > 0 && (
+          <>
+            <Row
+              title="选择模型 ID"
+              detail={model || `${models.length} 个可用模型`}
+            />
+            {models.length > 10 && (
+              <Field
+                title="搜索模型 ID"
+                value={filter}
+                change={(value) => {
+                  setFilter(value);
+                  setLimit(20);
+                }}
+                disabled={disabled}
+              />
+            )}
+            {filtered.slice(0, limit).map((item) => (
+              <Row
+                key={item.id}
+                title={item.id}
+                selected={model === item.id}
+                disabled={disabled}
+                onPress={() => {
+                  setModel(item.id);
+                  Keyboard.dismiss();
+                }}
+              />
+            ))}
+            {!filtered.length && <Label secondary>没有匹配的模型。</Label>}
+            {filtered.length > limit && (
+              <Row
+                title="显示更多模型"
+                disabled={disabled}
+                onPress={() => setLimit((count) => count + 20)}
+              />
+            )}
+          </>
+        )}
         <Row
           title="测试并保存"
-          disabled={disabled || !base.trim()}
+          disabled={disabled || !model}
           onPress={() => submit(true)}
         />
         <Row
           title="直接保存"
-          disabled={disabled || !base.trim()}
+          disabled={disabled || !model}
           onPress={() => submit(false)}
         />
       </Card>
@@ -829,52 +904,61 @@ function ProviderDetail({
           disabled={busy}
         />
       </Card>
-      <Card>
-        <Row title="API 密钥池" detail="认证失败或限流时会尝试下一把密钥。" />
-        {Array.from({ length: provider.keyCount }, (_, index) => (
+      {isManagedProvider(provider) ? (
+        <Card>
           <Row
-            key={index}
-            title={`密钥 ${index + 1} · ••••••••`}
-            disabled={busy}
+            title="使用 Lume 账号连接"
+            detail="登录后即可使用，服务商密钥由服务器保管。"
+          />
+        </Card>
+      ) : (
+        <Card>
+          <Row title="API 密钥池" detail="认证失败或限流时会尝试下一把密钥。" />
+          {Array.from({ length: provider.keyCount }, (_, index) => (
+            <Row
+              key={index}
+              title={`密钥 ${index + 1} · ••••••••`}
+              disabled={busy}
+              onPress={() =>
+                Alert.alert(`移除密钥 ${index + 1}？`, undefined, [
+                  { text: "取消", style: "cancel" },
+                  {
+                    text: "移除",
+                    style: "destructive",
+                    onPress: () =>
+                      run(async () => {
+                        const keys = (
+                          await providerKeys(account, provider.id)
+                        ).filter((_, i) => i !== index);
+                        await saveProviderKeys(account, provider.id, keys);
+                        update({ ...provider, keyCount: keys.length });
+                      })
+                  }
+                ])
+              }
+            />
+          ))}
+          <Field title="添加 API 密钥" value={key} change={setKey} secret />
+          <Row
+            title="保存密钥"
+            disabled={busy || !key.trim()}
             onPress={() =>
-              Alert.alert(`移除密钥 ${index + 1}？`, undefined, [
-                { text: "取消", style: "cancel" },
-                {
-                  text: "移除",
-                  style: "destructive",
-                  onPress: () =>
-                    run(async () => {
-                      const keys = (
-                        await providerKeys(account, provider.id)
-                      ).filter((_, i) => i !== index);
-                      await saveProviderKeys(account, provider.id, keys);
-                      update({ ...provider, keyCount: keys.length });
-                    })
-                }
-              ])
+              run(async () => {
+                endpoint(provider.base);
+                const keys = [
+                  ...new Set([
+                    ...(await providerKeys(account, provider.id)),
+                    key.trim()
+                  ])
+                ];
+                await saveProviderKeys(account, provider.id, keys);
+                update({ ...provider, keyCount: keys.length });
+                setKey("");
+              })
             }
           />
-        ))}
-        <Field title="添加 API 密钥" value={key} change={setKey} secret />
-        <Row
-          title="保存密钥"
-          disabled={busy || !key.trim()}
-          onPress={() =>
-            run(async () => {
-              endpoint(provider.base, true);
-              const keys = [
-                ...new Set([
-                  ...(await providerKeys(account, provider.id)),
-                  key.trim()
-                ])
-              ];
-              await saveProviderKeys(account, provider.id, keys);
-              update({ ...provider, keyCount: keys.length });
-              setKey("");
-            })
-          }
-        />
-      </Card>
+        </Card>
+      )}
       <Card>
         <Field
           title="每日 Token 预算"

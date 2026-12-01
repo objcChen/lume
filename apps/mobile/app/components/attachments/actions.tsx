@@ -101,7 +101,7 @@ const Actions = ({
       onPress: async () => {
         if (!PremiumService.get()) {
           ToastManager.show({
-            heading: strings.upgradeToPro(),
+            message: strings.featureUnavailableForAccount(),
             type: "error",
             context: "local"
           });

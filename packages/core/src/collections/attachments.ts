@@ -270,6 +270,9 @@ export class Attachments implements ICollection {
   }
 
   async detach(attachment: Attachment) {
+    if (this.db.settings.getProfile()?.profilePictureHash === attachment.hash) {
+      await this.db.settings.setProfile({ profilePicture: undefined });
+    }
     for (const note of await this.db.relations
       .to(attachment, "note")
       .selector.fields(["notes.contentId"])
@@ -542,10 +545,12 @@ export class Attachments implements ICollection {
   }
 
   get orphaned() {
+    const picture = this.db.settings.getProfile()?.profilePictureHash;
     return this.collection.createFilter<Attachment>(
       (qb) =>
         qb
           .where(isFalse("deleted"))
+          .$if(!!picture, (q) => q.where("hash", "!=", picture!))
           .where("id", "not in", (eb) =>
             eb
               .selectFrom("relations")
@@ -558,17 +563,23 @@ export class Attachments implements ICollection {
   }
 
   get linked() {
+    const picture = this.db.settings.getProfile()?.profilePictureHash;
     return this.collection.createFilter<Attachment>(
       (qb) =>
-        qb
-          .where(isFalse("deleted"))
-          .where("id", "in", (eb) =>
+        qb.where(isFalse("deleted")).where((eb) => {
+          const attachedToItem = eb(
+            "id",
+            "in",
             eb
               .selectFrom("relations")
               .where("toType", "==", "attachment")
               .select("toId as id")
               .$narrowType<{ id: string }>()
-          ),
+          );
+          return picture
+            ? eb.or([attachedToItem, eb("hash", "==", picture)])
+            : attachedToItem;
+        }),
       this.db.options?.batchSize
     );
   }

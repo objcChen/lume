@@ -20,6 +20,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 export const EditorEvents = {
   selection: "editor-event:selection",
   content: "editor-event:content",
+  commitContent: "editor-event:commit-content",
   sharedEditing: "editor-event:shared-editing",
   sharedUpdate: "editor-event:shared-update",
   title: "editor-event:title",

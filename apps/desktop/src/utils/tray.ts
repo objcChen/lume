@@ -17,16 +17,23 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-import { app, Menu, Tray } from "electron";
+import { app, Menu, Tray, type MenuItemConstructorOptions } from "electron";
 import { AssetManager } from "./asset-manager";
 import { isFlatpak } from "./index";
 import { bringToFront } from "./bring-to-front";
 import { bridge } from "../api/bridge";
 import { strings } from "@notesnook/intl";
 
+import {
+  clipboardEnabled,
+  clipboardPreview,
+  transferClipboard
+} from "./clipboard-sync";
+
 let tray: Tray | undefined = undefined;
 export function destroyTray() {
-  if (tray) tray.destroy();
+  tray?.destroy();
+  tray = undefined;
 }
 
 export function setupTray() {
@@ -41,52 +48,101 @@ export function setupTray() {
     })
   );
 
-  const contextMenu = Menu.buildFromTemplate([
-    {
-      label: strings.showApp(),
-      type: "normal",
-      icon: isFlatpak()
-        ? undefined
-        : AssetManager.icon("tray-icon", { size: trayIconSize }),
-      click: bringToFront
-    },
-    { type: "separator" },
-    {
-      label: strings.newNote(),
-      type: "normal",
-      icon: isFlatpak()
-        ? undefined
-        : AssetManager.icon("note-add", { size: trayIconSize }),
-      click: () => {
-        bringToFront();
-        bridge.onCreateItem("note");
+  const currentTray = tray;
+  const menu = (preview?: string) =>
+    Menu.buildFromTemplate([
+      ...(preview === undefined
+        ? []
+        : ([
+            {
+              label:
+                process.platform === "win32"
+                  ? preview.replace(/&/g, "&&")
+                  : preview,
+              enabled: false
+            },
+            {
+              label: "推送本机剪贴板到云端",
+              click: () => void transferClipboard("push")
+            },
+            {
+              label: "选择文件上传",
+              click: () => void transferClipboard("upload")
+            },
+            {
+              label: "拉取云端剪贴板到本机",
+              click: () => void transferClipboard("pull")
+            },
+            {
+              label: "清空云端剪贴板",
+              click: () => void transferClipboard("clear")
+            },
+            { type: "separator" }
+          ] satisfies MenuItemConstructorOptions[])),
+      {
+        label: strings.showApp(),
+        type: "normal",
+        icon: isFlatpak()
+          ? undefined
+          : AssetManager.icon("tray-icon", { size: trayIconSize }),
+        click: bringToFront
+      },
+      { type: "separator" },
+      {
+        label: strings.newNote(),
+        type: "normal",
+        icon: isFlatpak()
+          ? undefined
+          : AssetManager.icon("note-add", { size: trayIconSize }),
+        click: () => {
+          bringToFront();
+          bridge.onCreateItem("note");
+        }
+      },
+      {
+        label: strings.newNotebook(),
+        type: "normal",
+        icon: isFlatpak()
+          ? undefined
+          : AssetManager.icon("notebook-add", { size: trayIconSize }),
+        click: () => {
+          bringToFront();
+          bridge.onCreateItem("notebook");
+        }
+      },
+      { type: "separator" },
+      {
+        label: strings.quit(),
+        icon: isFlatpak()
+          ? undefined
+          : AssetManager.icon("quit", { size: trayIconSize }),
+        type: "normal",
+        click: () => {
+          app.exit(0);
+        }
       }
-    },
-    {
-      label: strings.newNotebook(),
-      type: "normal",
-      icon: isFlatpak()
-        ? undefined
-        : AssetManager.icon("notebook-add", { size: trayIconSize }),
-      click: () => {
-        bringToFront();
-        bridge.onCreateItem("notebook");
-      }
-    },
-    { type: "separator" },
-    {
-      label: strings.quit(),
-      icon: isFlatpak()
-        ? undefined
-        : AssetManager.icon("quit", { size: trayIconSize }),
-      type: "normal",
-      click: () => {
-        app.exit(0);
-      }
-    }
-  ]);
+    ]);
   tray.on("double-click", bringToFront);
-  if (process.platform !== "darwin") tray.on("click", bringToFront);
-  tray.setToolTip("Notesnook");
-  tray.setContextMenu(contextMenu);
+  tray.setToolTip("Lume");
+  if (
+    clipboardEnabled() &&
+    (process.platform === "darwin" || process.platform === "win32")
+  ) {
+    let opening = false;
+    const openMenu = async () => {
+      if (opening) return;
+      opening = true;
+      try {
+        const preview = await clipboardPreview();
+        if (tray === currentTray) currentTray.popUpContextMenu(menu(preview));
+      } finally {
+        opening = false;
+      }
+    };
+    tray.on("click", openMenu);
+    tray.on("right-click", openMenu);
+  } else {
+    if (process.platform !== "darwin") tray.on("click", bringToFront);
+    tray.setContextMenu(menu(clipboardEnabled() ? "云端剪贴板" : undefined));
+  }
 }

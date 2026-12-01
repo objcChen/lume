@@ -34,9 +34,7 @@ export interface MessageStore {
 }
 
 export type MessageId =
-  | "rate-app"
   | "log-in"
-  | "recovery-key"
   | "confirm-email"
   | "app-update"
   | "none";
@@ -171,6 +169,14 @@ export const allowedPlatforms = ["all", "mobile", Platform.OS];
 
 async function shouldShowAnnouncement(announcement: Announcement) {
   if (!announcement) return false;
+  if (
+    announcement.callToActions?.some((action) => action.type === "promo") ||
+    announcement.body?.some((item) =>
+      item.actions?.some((action) => action.type === "promo")
+    )
+  ) {
+    return false;
+  }
   const removed = (await MMKV.getStringAsync(announcement.id)) === "removed";
   if (removed) return false;
   let show = announcement.platforms.some(

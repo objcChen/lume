@@ -42,6 +42,13 @@
 		65E0340B257B9FF100793428 /* File.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65E0340A257B9FF100793428 /* File.swift */; };
 		D5A503790A49186B183A716D /* libPods-Notesnook-NotesnookTests.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 724BD1232A0B1FBDC889F697 /* libPods-Notesnook-NotesnookTests.a */; };
 		E7F9D56665C2F19F4A97BF49 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 4B679E87FDFB1312CAD6CF45 /* PrivacyInfo.xcprivacy */; };
+		CE11C1B00000000000002000 /* ClipboardStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE11C1B00000000000001000 /* ClipboardStore.swift */; };
+		CE11C1B00000000000002001 /* ClipboardBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE11C1B00000000000001001 /* ClipboardBridge.swift */; };
+		CE11C1B00000000000002002 /* ClipboardBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = CE11C1B00000000000001002 /* ClipboardBridge.m */; };
+		CE11C1B00000000000002003 /* ClipboardWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE11C1B00000000000001003 /* ClipboardWidget.swift */; };
+		CE11C1B00000000000002004 /* ClipboardShortcuts in Resources */ = {isa = PBXBuildFile; fileRef = CE11C1B00000000000001004 /* ClipboardShortcuts */; };
+		CE11C1B00000000000002005 /* ClipboardStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE11C1B00000000000001000 /* ClipboardStore.swift */; };
+		CE11C1B00000000000003003 /* NotesWidgetExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 65AA857725E6DDEC00772A01 /* NotesWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -59,7 +66,20 @@
 			remoteGlobalIDString = 2D02E47A1E0B4A5D006451C7;
 			remoteInfo = "Notesnook-tvOS";
 		};
+		CE11C1B00000000000003000 /* PBXContainerItemProxy */ = {isa = PBXContainerItemProxy; containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */; proxyType = 1; remoteGlobalIDString = 65AA857625E6DDEC00772A01; remoteInfo = NotesWidgetExtension; };
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		CE11C1B00000000000003002 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (CE11C1B00000000000003003 /* NotesWidgetExtension.appex in Embed App Extensions */, );
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		AE29A5F21041A589CA01503C /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "NotesWidget/zh-Hans.lproj/Localizable.strings"; sourceTree = SOURCE_ROOT; };
@@ -122,6 +142,11 @@
 		ED2971642150620600B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = Platforms/AppleTVOS.platform/Developer/SDKs/AppleTVOS12.0.sdk/System/Library/Frameworks/JavaScriptCore.framework; sourceTree = DEVELOPER_DIR; };
 		EF88477758968C47002AB99A /* Pods-Notesnook-Add to Notes.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Notesnook-Add to Notes.debug.xcconfig"; path = "Target Support Files/Pods-Notesnook-Add to Notes/Pods-Notesnook-Add to Notes.debug.xcconfig"; sourceTree = "<group>"; };
 		F284B149424757AABC0A96C2 /* Pods-Notesnook-NotesnookTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Notesnook-NotesnookTests.release.xcconfig"; path = "Target Support Files/Pods-Notesnook-NotesnookTests/Pods-Notesnook-NotesnookTests.release.xcconfig"; sourceTree = "<group>"; };
+		CE11C1B00000000000001000 /* ClipboardStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ClipboardStore.swift; path = ClipboardStore.swift; sourceTree = "<group>"; };
+		CE11C1B00000000000001001 /* ClipboardBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ClipboardBridge.swift; path = Notesnook/ClipboardBridge.swift; sourceTree = "<group>"; };
+		CE11C1B00000000000001002 /* ClipboardBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ClipboardBridge.m; path = Notesnook/ClipboardBridge.m; sourceTree = "<group>"; };
+		CE11C1B00000000000001003 /* ClipboardWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ClipboardWidget.swift; path = ClipboardWidget.swift; sourceTree = "<group>"; };
+		CE11C1B00000000000001004 /* ClipboardShortcuts */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ClipboardShortcuts; path = ClipboardShortcuts; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -195,6 +220,10 @@
 		13B07FAE1A68108700A75B9A /* Notesnook */ = {
 			isa = PBXGroup;
 			children = (
+				CE11C1B00000000000001000 /* ClipboardStore.swift */,
+				CE11C1B00000000000001001 /* ClipboardBridge.swift */,
+				CE11C1B00000000000001002 /* ClipboardBridge.m */,
+				CE11C1B00000000000001004 /* ClipboardShortcuts */,
 				6593E4A2281C345400492C50 /* AppDelegate.mm */,
 				6529A13D279BC4C70048D4A8 /* BootSplash.storyboard */,
 				659BE46625E11A5100E05671 /* notesnook-text.png */,
@@ -230,6 +259,7 @@
 		65AA857C25E6DDEC00772A01 /* NotesWidget */ = {
 			isa = PBXGroup;
 			children = (
+				CE11C1B00000000000001003 /* ClipboardWidget.swift */,
 				65AA857D25E6DDEC00772A01 /* NotesWidget.swift */,
 				65AA857F25E6DDEE00772A01 /* Assets.xcassets */,
 				65AA858125E6DDEE00772A01 /* Info.plist */,
@@ -348,10 +378,12 @@
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				240525450DF9ABA0F332B52E /* [CP] Copy Pods Resources */,
 				48C834D962D612F18A0388B3 /* [CP] Embed Pods Frameworks */,
+				CE11C1B00000000000003002 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				CE11C1B00000000000003001 /* PBXTargetDependency */,
 			);
 			name = Notesnook;
 			productName = Notesnook;
@@ -506,6 +538,7 @@
 				659201DA2EA78265006B16DB /* Inter-Regular.ttf in Resources */,
 				659201DB2EA78265006B16DB /* Inter-SemiBold.ttf in Resources */,
 				65C400DE2A80B68D00AA3DF5 /* MaterialCommunityIcons.ttf in Resources */,
+				CE11C1B00000000000002004 /* ClipboardShortcuts in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				6529A13E279BC4C70048D4A8 /* BootSplash.storyboard in Resources */,
 				6510E6D72877215700DACAA9 /* build.bundle in Resources */,
@@ -771,6 +804,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				65E0340B257B9FF100793428 /* File.swift in Sources */,
+				CE11C1B00000000000002000 /* ClipboardStore.swift in Sources */,
+				CE11C1B00000000000002001 /* ClipboardBridge.swift in Sources */,
+				CE11C1B00000000000002002 /* ClipboardBridge.m in Sources */,
 				6593E4A3281C345400492C50 /* AppDelegate.mm in Sources */,
 				13B07FC11A68108700A75B9A /* main.m in Sources */,
 			);
@@ -796,6 +832,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CE11C1B00000000000002003 /* ClipboardWidget.swift in Sources */,
+				CE11C1B00000000000002005 /* ClipboardStore.swift in Sources */,
 				65AA857E25E6DDEC00772A01 /* NotesWidget.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -822,6 +860,7 @@
 			target = 2D02E47A1E0B4A5D006451C7 /* Notesnook-tvOS */;
 			targetProxy = 2D02E4911E0B4A5D006451C7 /* PBXContainerItemProxy */;
 		};
+		CE11C1B00000000000003001 /* PBXTargetDependency */ = {isa = PBXTargetDependency; target = 65AA857625E6DDEC00772A01 /* NotesWidgetExtension */; targetProxy = CE11C1B00000000000003000 /* PBXContainerItemProxy */; };
 /* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
@@ -1259,7 +1298,6 @@
 				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
 				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
-				CODE_SIGN_ENTITLEMENTS = NotesWidgetExtensionDebug.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
@@ -1268,6 +1306,7 @@
 				DEVELOPMENT_TEAM = 53CWBG3QUC;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				INFOPLIST_FILE = NotesWidget/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = NotesWidgetExtensionDebug.entitlements;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.6;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1311,6 +1350,7 @@
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = 53CWBG3QUC;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				INFOPLIST_FILE = NotesWidget/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = NotesWidgetExtensionDebug.entitlements;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.6;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

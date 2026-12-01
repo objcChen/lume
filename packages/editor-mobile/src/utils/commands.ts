@@ -17,12 +17,33 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-import { Attachment, ImageAttributes, LinkAttributes } from "@notesnook/editor";
+import {
+  type Attachment,
+  createTiptapSchema,
+  type ImageAttributes,
+  type LinkAttributes
+} from "@notesnook/editor";
 import { Settings } from ".";
 import { useSafeAreaStore } from "../hooks/useSafeArea";
 import { useSettingsStore } from "../hooks/useSettings";
 
+import {
+  projectSharedNote,
+  type SharedDocumentState,
+  type SharedNoteChange
+} from "./shared-document";
+
+let sharedSchema: ReturnType<typeof createTiptapSchema> | undefined;
+
 globalThis.commands = {
+  projectSharedNote: (
+    state: SharedDocumentState,
+    change?: SharedNoteChange
+  ) => {
+    sharedSchema ??= createTiptapSchema({ isMobile: true, placeholder: " " });
+    return projectSharedNote(sharedSchema, state, change);
+  },
+
   clearContent: (tabId: string) => {
     try {
       const editor = editors[tabId];
@@ -30,6 +51,8 @@ globalThis.commands = {
       const editorTitle = editorTitles[tabId];
       const statusBar = statusBars[tabId];
 
+      // Clearing a reused editor must not delete the previous shared note.
+      editorController?.detachSharedDocument();
       if (editor) {
         editor?.commands.blur();
         editor?.commands.clearContent(false);

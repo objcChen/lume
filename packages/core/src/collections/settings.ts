@@ -17,7 +17,12 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-import { makeId } from "../utils/id.js";
+import {
+  groupAssistantMessages,
+  type AssistantMessage
+} from "../assistant-history.js";
+import { getId, makeId } from "../utils/id.js";
+import { parse } from "@readme/data-urls";
 import Database from "../api/index.js";
 import {
   GroupOptions,
@@ -103,7 +108,7 @@ const KEY_IDS = Object.fromEntries(
 export class Settings implements ICollection {
   name = "settings";
   readonly collection: SQLCachedCollection<"settings", SettingItem>;
-  constructor(db: Database) {
+  constructor(private readonly db: Database) {
     this.collection = new SQLCachedCollection(
       db.sql,
       "settings",
@@ -145,6 +150,41 @@ export class Settings implements ICollection {
       | undefined;
     if (!item || item.key !== key) return defaultSettings[key];
     return item.value;
+  }
+
+  getAssistantHistory() {
+    return groupAssistantMessages(
+      this.collection
+        .items()
+        .flatMap((item) =>
+          item.key.startsWith("lume:assistant:") &&
+          typeof item.value === "string"
+            ? [{ id: item.id, value: item.value }]
+            : []
+        )
+    );
+  }
+
+  async addAssistantMessage(session: string, message: AssistantMessage) {
+    const id = getId();
+    const now = Date.now();
+    const latest = this.getAssistantHistory().find(
+      (item) => item.id === session
+    );
+    const at = Math.max(now, (latest?.updatedAt ?? 0) + 1);
+    await this.collection.upsert({
+      id,
+      key: `lume:assistant:${id}`,
+      value: JSON.stringify({
+        session,
+        role: message.role,
+        text: message.text,
+        at
+      }),
+      type: "settingitem",
+      dateCreated: now,
+      dateModified: now
+    });
   }
 
   getGroupOptions(key: GroupingKey) {
@@ -278,8 +318,46 @@ export class Settings implements ICollection {
   }
 
   setProfile(partial: Partial<Profile> | undefined) {
-    const profile = !partial ? undefined : { ...this.getProfile(), ...partial };
-    return this.set("profile", profile);
+    return this.db.transaction(async (tx) => {
+      if (!partial) return tx.settings.set("profile", undefined);
+      const profile = { ...tx.settings.getProfile(), ...partial };
+      if ("profilePicture" in partial) {
+        delete profile.profilePicture;
+        delete profile.profilePictureHash;
+        if (partial.profilePicture) {
+          const picture = parse(partial.profilePicture);
+          if (
+            !picture ||
+            !picture.base64 ||
+            !picture.data ||
+            !picture.contentType?.startsWith("image/")
+          ) {
+            throw new Error("Invalid profile picture.");
+          }
+          const hash = await tx.attachments.save(
+            picture.data,
+            picture.contentType
+          );
+          if (!hash || !(await tx.attachments.exists(hash))) {
+            throw new Error("Failed to save profile picture.");
+          }
+          profile.profilePictureHash = hash;
+        }
+      }
+      return tx.settings.set("profile", profile);
+    });
+  }
+
+  async readProfilePicture(hash: string) {
+    const attachment = await this.db.attachments.attachment(hash);
+    if (!attachment?.mimeType.startsWith("image/")) return;
+    if (
+      await this.db
+        .fs()
+        .downloadFile("profile-picture", hash, attachment.chunkSize)
+    ) {
+      return this.db.attachments.read(hash, "base64");
+    }
   }
 
   getVaultLockAfter() {

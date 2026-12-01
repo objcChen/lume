@@ -34,13 +34,12 @@ import {
 } from "../icons";
 import { useStore as useUserStore } from "../../stores/user-store";
 import { useStore as useAppStore } from "../../stores/app-store";
-import { hardNavigate, hashNavigate } from "../../navigation";
+import { hardNavigate } from "../../navigation";
 import { useAutoUpdater, UpdateStatus } from "../../hooks/use-auto-updater";
 import useStatus, { statusToString } from "../../hooks/use-status";
 import { ScopedThemeProvider } from "../theme-provider";
 import { checkForUpdate, installUpdate } from "../../utils/updater";
 import { getTimeAgo } from "@notesnook/common";
-import { User } from "@notesnook/core";
 import { showUpdateAvailableNotice } from "../../dialogs/confirm";
 import { strings } from "@notesnook/intl";
 import { useVault } from "../../hooks/use-vault";
@@ -49,7 +48,6 @@ import { STATUS_BAR_HEIGHT } from "../../common/constants";
 import { CommandPaletteDialog } from "../../dialogs/command-palette";
 
 function StatusBar() {
-  const user = useUserStore((state) => state.user);
   const isLoggedIn = useUserStore((state) => state.isLoggedIn);
   const statuses = useStatus();
   const updateStatus = useAutoUpdater();
@@ -91,35 +89,12 @@ function StatusBar() {
           </Button>
           {isLoggedIn ? (
             <>
-              {user?.isEmailConfirmed ? (
-                <Circle
-                  size={7}
-                  color={"var(--icon-success)"}
-                  sx={{ p: "small" }}
-                  data-test-id="logged-in"
-                />
-              ) : (
-                <Button
-                  onClick={() => hashNavigate("/email/verify")}
-                  variant="statusitem"
-                  sx={{
-                    alignItems: "center",
-                    justifyContent: "center",
-                    display: "flex",
-                    height: "100%"
-                  }}
-                >
-                  <Circle
-                    size={7}
-                    color={"var(--icon-error)"}
-                    data-test-id="logged-in"
-                  />
-                  <Text variant="subBody" ml={1} sx={{ color: "paragraph" }}>
-                    {strings.emailNotConfirmed()}
-                  </Text>
-                </Button>
-              )}
-
+              <Circle
+                size={7}
+                color="var(--icon-success)"
+                sx={{ p: "small" }}
+                data-test-id="logged-in"
+              />
               <SyncStatus />
             </>
           ) : null}
@@ -237,11 +212,8 @@ function SyncStatus() {
   const lastSynced = useAppStore((state) => state.lastSynced);
   const isSyncEnabled = useAppStore((state) => state.isSyncEnabled);
   const sync = useAppStore((state) => state.sync);
-  const user = useUserStore((state) => state.user);
 
-  const status = syncStatusFilters.find((f) =>
-    f.isActive(syncStatus.key, user, lastSynced)
-  );
+  const status = syncStatusFilters.find((f) => f.isActive(syncStatus.key));
 
   if (!status) return null;
   return (
@@ -282,13 +254,9 @@ type SyncStatus =
   | "offline"
   | "disabled";
 type SyncStatusFilter = {
-  key: SyncStatus | "emailNotConfirmed";
+  key: SyncStatus;
   icon: Icon;
-  isActive: (
-    syncStatus: SyncStatus,
-    user: User | undefined,
-    lastSynced: number
-  ) => boolean;
+  isActive: (syncStatus: SyncStatus) => boolean;
   text?: (props: {
     type?: "download" | "upload" | "sync";
     lastSynced: number;
@@ -325,14 +293,6 @@ const syncStatusFilters: SyncStatusFilter[] = [
     iconColor: "var(--icon-error)",
     text: () => strings.mergeConflicts(),
     tooltip: () => strings.resolveConflictsAndResync()
-  },
-  {
-    key: "emailNotConfirmed",
-    isActive: (_syncStatus, user) => !user?.isEmailConfirmed,
-    icon: Alert,
-    iconColor: "var(--icon-error)",
-    text: () => strings.syncIsDisabled(),
-    tooltip: () => strings.confirmEmailToSync()
   },
   {
     key: "failed",

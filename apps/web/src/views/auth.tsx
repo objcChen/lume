@@ -18,7 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, Flex, Link, Text } from "@theme-ui/components";
+import { Button, Flex, Text } from "@theme-ui/components";
 import {
   CheckCircle,
   Loading,
@@ -39,7 +39,13 @@ import { showToast } from "../utils/toast";
 import AuthContainer from "../components/auth-container";
 import { useTimer } from "../hooks/use-timer";
 import { ErrorText } from "../components/error-text";
-import { AuthenticatorType, User } from "@notesnook/core";
+import {
+  AuthenticatorType,
+  User,
+  hosts,
+  usesLumeAccounts,
+  validLumeUsername
+} from "@notesnook/core";
 import { ConfirmDialog, showLogoutConfirmation } from "../dialogs/confirm";
 import { TaskManager } from "../common/task-manager";
 import { strings } from "@notesnook/intl";
@@ -66,6 +72,7 @@ type MFALoginFormData = {
 type SignupFormData = EmailFormData &
   PasswordFormData & {
     "confirm-password": string;
+    inviteCode?: string;
   };
 
 type AccountRecoveryFormData = {
@@ -213,6 +220,8 @@ export function HeadlessAuth(props: AuthProps) {
 function LoginEmail(props: BaseAuthComponentProps<"login:email">) {
   const { navigate, canSkip = true, openURL } = props;
 
+  const useUsername = IS_DESKTOP_APP || usesLumeAccounts(hosts.API_HOST);
+
   return (
     <AuthForm
       type="login:email"
@@ -226,15 +235,24 @@ function LoginEmail(props: BaseAuthComponentProps<"login:email">) {
         />
       }
       loading={{
-        title: strings.verifyingEmail(),
+        title: strings.loggingIn(),
         subtitle: strings.authWait()
       }}
       onSubmit={async (form) => {
+        const account = form.email.trim().toLowerCase();
+        const email =
+          useUsername && account && !account.includes("@")
+            ? `${account}@accounts.lume.objchen.cn`
+            : account;
+        if (useUsername && email.endsWith("@accounts.lume.objchen.cn")) {
+          navigate("login:password", { email, password: "" });
+          return;
+        }
         const { primaryMethod, phoneNumber, secondaryMethod } =
-          (await userstore.login(form)) as MFAErrorData;
+          (await userstore.login({ email })) as MFAErrorData;
 
         navigate("mfa:code", {
-          email: form.email,
+          email,
           selectedMethod: primaryMethod,
           primaryMethod,
           phoneNumber,
@@ -258,9 +276,9 @@ function LoginEmail(props: BaseAuthComponentProps<"login:email">) {
           ) : null}
           <AuthField
             id="email"
-            type="email"
-            autoComplete="email"
-            label={strings.enterEmailAddress()}
+            type={useUsername ? "text" : "email"}
+            autoComplete={useUsername ? "username" : "email"}
+            label={useUsername ? "用户名" : strings.enterEmailAddress()}
             autoFocus
             defaultValue={form?.email}
           />
@@ -300,7 +318,7 @@ function LoginPassword(props: BaseAuthComponentProps<"login:password">) {
           Config.get("sessionExpired", false)
         );
         Config.set("sessionExpired", false);
-        openURL("/plans", { authenticated: true });
+        openURL(IS_DESKTOP_APP || usesLumeAccounts(hosts.API_HOST) ? "/notes" : "/plans", { authenticated: true });
       }}
     >
       {(form?: PasswordFormData) => (
@@ -333,6 +351,8 @@ function LoginPassword(props: BaseAuthComponentProps<"login:password">) {
 function Signup(props: BaseAuthComponentProps<"signup">) {
   const { navigate, canSkip = true, openURL } = props;
 
+  const lume = usesLumeAccounts(hosts.API_HOST);
+
   return (
     <AuthForm
       type="signup"
@@ -357,17 +377,27 @@ function Signup(props: BaseAuthComponentProps<"signup">) {
           throw new Error(strings.passwordNotMatched());
         }
 
-        await userstore.signup(form);
-        openURL("/plans", { authenticated: true });
+        if (lume && !validLumeUsername(form.email.trim())) {
+          throw new Error("请输入 3–32 位字母、数字、下划线或连字符。");
+        }
+        const inviteCode = form.inviteCode?.trim();
+        if (lume && !inviteCode) throw new Error("请输入邀请码。");
+
+        await userstore.signup({
+          ...form,
+          email: form.email.trim(),
+          inviteCode
+        });
+        openURL(lume ? "/notes" : "/plans", { authenticated: true });
       }}
     >
       {(form?: SignupFormData) => (
         <>
           <AuthField
             id="email"
-            type="email"
-            autoComplete="email"
-            label={strings.enterEmailAddress()}
+            type={lume ? "text" : "email"}
+            autoComplete={lume ? "username" : "email"}
+            label={lume ? "用户名" : strings.enterEmailAddress()}
             autoFocus
             defaultValue={form?.email}
           />
@@ -385,31 +415,15 @@ function Signup(props: BaseAuthComponentProps<"signup">) {
             label={strings.confirmPassword()}
             defaultValue={form?.["confirm-password"]}
           />
+          {lume && (
+            <AuthField
+              id="inviteCode"
+              type="password"
+              autoComplete="off"
+              label="邀请码"
+            />
+          )}
           <SubmitButton text={strings.createAccount()} />
-          <Text
-            mt={4}
-            variant="subBody"
-            sx={{ fontSize: "subBody", textAlign: "center" }}
-          >
-            {strings.signupAgreement[0]()}{" "}
-            <Link
-              target="_blank"
-              rel="noreferrer"
-              href="https://notesnook.com/tos"
-              sx={{ color: "accent" }}
-            >
-              {strings.signupAgreement[1]()}
-            </Link>{" "}
-            {strings.signupAgreement[2]()}{" "}
-            <Link
-              rel="noreferrer"
-              href="https://notesnook.com/privacy"
-              sx={{ color: "accent" }}
-            >
-              {strings.signupAgreement[3]()}
-            </Link>
-            . {strings.signupAgreement[4]()}
-          </Text>
         </>
       )}
     </AuthForm>
@@ -558,7 +572,9 @@ function AccountRecovery(props: BaseAuthComponentProps<"recover">) {
               {success}
             </Text>
           </Flex>
-          <SubmitButton text={strings.confirmEmail()} />
+          <Button type="button" mt={3} onClick={() => navigate("login:email")}>
+            {strings.login()}
+          </Button>
         </>
       ) : (
         <>

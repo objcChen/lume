@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { showFeatureUnavailable } from "../../services/feature-restriction";
 import { useThemeColors } from "@notesnook/theme";
 import React, { useEffect, useRef, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
@@ -31,9 +32,6 @@ import { AppFontSize } from "../../utils/size";
 import { useSideBarDraggingStore } from "../side-menu/dragging-store";
 import { IconButton } from "../ui/icon-button";
 import { useIsFeatureAvailable } from "@notesnook/common";
-import PaywallSheet from "../sheets/paywall";
-import { strings } from "@notesnook/intl";
-import { ToastManager } from "../../services/event-manager";
 
 interface ReorderableListProps<T extends { id: string }>
   extends Omit<DraxListProps<T>, "renderItem" | "data" | "renderItemContent"> {
@@ -171,12 +169,7 @@ function ReorderableList<T extends { id: string }>({
             customizableSidebarFeature &&
             !customizableSidebarFeature?.isAllowed
           ) {
-            ToastManager.show({
-              message: customizableSidebarFeature?.error,
-              type: "info",
-              actionText: strings.upgrade(),
-              func: () => PaywallSheet.present(customizableSidebarFeature)
-            });
+            showFeatureUnavailable(customizableSidebarFeature);
             return;
           }
 
@@ -191,12 +184,7 @@ function ReorderableList<T extends { id: string }>({
             customizableSidebarFeature &&
             !customizableSidebarFeature?.isAllowed
           ) {
-            ToastManager.show({
-              message: customizableSidebarFeature.error,
-              type: "info",
-              actionText: strings.upgrade(),
-              func: () => PaywallSheet.present(customizableSidebarFeature)
-            });
+            showFeatureUnavailable(customizableSidebarFeature);
             return;
           }
           const newOrder = getOrderedItems().map((item) => item.id);

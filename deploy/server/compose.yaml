@@ -16,6 +16,21 @@ x-discovery: &discovery
   ATTACHMENTS_SERVER_PUBLIC_URL: ${LUME_ORIGIN:?public HTTPS origin required}
   MONOGRAPH_PUBLIC_URL: ${LUME_ORIGIN:?public HTTPS origin required}/_publish
 
+x-nas-env: &nas-env
+  AWS_SHARED_CREDENTIALS_FILE: /run/secrets/nas-s3-credentials
+  AWS_PROFILE: ${LUME_S3_PROFILE:-nas-files}
+  AWS_EC2_METADATA_DISABLED: "true"
+  S3_ENDPOINT_URL: https://file.objchen.cn
+  S3_REGION: garage
+  S3_BUCKET: files
+
+x-nas-credentials: &nas-credentials
+  type: bind
+  source: ${LUME_S3_CREDENTIALS_FILE:-/etc/lume/nas-s3-credentials}
+  target: /run/secrets/nas-s3-credentials
+  read_only: true
+  bind: {create_host_path: false}
+
 services:
   notesnook-db:
     image: ghcr.io/documentdb/documentdb/documentdb-local:pg17-1.0.0@sha256:5c3df9c6aeb50b649fe7b296e83f59751131e4283f2e655980064d2ac7ebfdac
@@ -48,12 +63,12 @@ services:
     volumes: ["${LUME_DATA_DIR}/mail:/data"]
 
   notesnook-s3:
+    profiles: ["migration"]
     image: ${NN_S3_IMAGE:-pgsty/silo:RELEASE.2026-09-16T00-00-00Z@sha256:635197cb9f36d01bee221d34d1c7d7960f6a95c48b0b6c01d99cd13bdae51a46}
-    restart: unless-stopped
     command: ["server", "/data/s3", "--console-address", ":9090"]
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?private env required}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?private env required}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
       MINIO_BROWSER: "off"
     volumes: ["${LUME_DATA_DIR}/s3:/data/s3"]
     healthcheck:
@@ -62,18 +77,34 @@ services:
       timeout: 5s
       retries: 20
 
-  setup-s3:
-    image: ${NN_MC_IMAGE:-pgsty/mc:RELEASE.2026-09-13T00-00-00Z@sha256:aa5cc1401b3e1ab482d215d5717e9e69b4f14970a3656f330ed20a549fe19020}
+  migrate-attachments:
+    profiles: ["migration"]
+    build: ../family-api
+    user: "0"
+    entrypoint: ["python", "/opt/migrate_attachments.py"]
+    environment:
+      <<: *nas-env
+      LEGACY_S3_USER: ${MINIO_ROOT_USER:-}
+      LEGACY_S3_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
+    volumes:
+      - *nas-credentials
+      - ./attachment-storage/migrate_attachments.py:/opt/migrate_attachments.py:ro
+      - ${LUME_DATA_DIR}/migrations:/state
+    depends_on:
+      notesnook-s3: {condition: service_healthy}
+
+  attachment-storage-ready:
+    image: nginx:1.28-alpine
     entrypoint: ["/bin/sh","-ec"]
     command:
       - |
-        mc alias set silo http://notesnook-s3:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}" >/dev/null
-        mc mb --ignore-existing silo/attachments
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?private env required}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?private env required}
-    depends_on:
-      notesnook-s3: {condition: service_healthy}
+        if [ -d /legacy/attachments ] && ! grep -qx 'files/lume/attachments/' /state/nas-attachments-v1 2>/dev/null; then
+          echo "Migrate the existing attachments bucket before starting Lume. See deploy/README.md." >&2
+          exit 1
+        fi
+    volumes:
+      - ${LUME_DATA_DIR}/s3:/legacy:ro
+      - ${LUME_DATA_DIR}/migrations:/state:ro
 
   setup-identity-keys:
     image: ${NN_IDENTITY_IMAGE:-streetwriters/identity:latest@sha256:5e6eed47697455e1a549e947edb43d81a8455c8fc1732029494759d95912f545}
@@ -116,7 +147,11 @@ services:
       setup-identity-keys: {condition: service_completed_successfully}
 
   notesnook-server:
-    image: ${NN_SYNC_IMAGE:-streetwriters/notesnook-sync:latest@sha256:7d34249355eac88e3b0d07c526486710df58da84121aca0fc928c03899126909}
+    build:
+      context: ./attachment-storage
+      additional_contexts:
+        notesnook: https://github.com/streetwriters/notesnook-sync-server.git#84d3083baa1d4561044b92341916b11f777d4f4a
+    group_add: ["${LUME_S3_SECRET_GID:-17777}"]
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:5264/ready"]
@@ -125,22 +160,22 @@ services:
       retries: 5
       start_period: 30s
     volumes:
+      - *nas-credentials
       - ${LUME_DATA_DIR}/tls/ca-bundle.pem:/lume-ca-bundle.pem:ro
     environment:
       <<: *discovery
       SSL_CERT_FILE: /lume-ca-bundle.pem
       MONGODB_CONNECTION_STRING: mongodb://lume:${DOCDB_PASSWORD}@notesnook-db:10260/?authSource=admin&authMechanism=SCRAM-SHA-256&tls=true&directConnection=true
       MONGODB_DATABASE_NAME: notesnook
-      S3_INTERNAL_SERVICE_URL: http://notesnook-s3:9000
-      S3_INTERNAL_BUCKET_NAME: attachments
-      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?private env required}
-      S3_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?private env required}
-      S3_SERVICE_URL: ${LUME_ORIGIN:?public HTTPS origin required}
-      S3_REGION: us-east-1
-      S3_BUCKET_NAME: attachments
+      AWS_SHARED_CREDENTIALS_FILE: /run/secrets/nas-s3-credentials
+      AWS_PROFILE: ${LUME_S3_PROFILE:-nas-files}
+      S3_SERVICE_URL: https://file.objchen.cn
+      S3_REGION: garage
+      S3_BUCKET_NAME: files
+      S3_PUBLIC_ORIGIN: ${LUME_ORIGIN:?public HTTPS origin required}
     depends_on:
       identity-server: {condition: service_started}
-      setup-s3: {condition: service_completed_successfully}
+      attachment-storage-ready: {condition: service_completed_successfully}
 
   sse-server:
     image: ${NN_SSE_IMAGE:-streetwriters/sse:latest@sha256:52cad0b1424efe97b556b651aaf32b0ba284289934e8b5b69937600c50f064f4}
@@ -187,9 +222,16 @@ services:
       retries: 20
 
   family-api:
+    env_file:
+      - path: /etc/lume-ai/providers.env
+        required: false
     build: ../family-api
     restart: unless-stopped
+    group_add: ["${LUME_S3_SECRET_GID:-17777}"]
+    volumes:
+      - *nas-credentials
     environment:
+      <<: *nas-env
       SHARED_HOST: 0.0.0.0
       SHARED_DATABASE_URL: postgresql://lume:${FAMILY_DB_PASSWORD}@family-db/lume
       SHARED_ISSUER: http://identity-server:8264

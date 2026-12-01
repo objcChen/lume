@@ -17,35 +17,47 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 import { app } from "electron";
+import { clipboardEnabled } from "./clipboard-sync";
 import { DesktopIntegration, config } from "./config";
 import { setupTray, destroyTray } from "./tray";
 import { AutoLaunch } from "./autolaunch";
 
-export function setupDesktopIntegration(
-  desktopIntegration: DesktopIntegration
-) {
+export function syncDesktopTray() {
+  const desktopIntegration = config.desktopSettings;
   if (
     desktopIntegration.closeToSystemTray ||
-    desktopIntegration.minimizeToSystemTray
+    desktopIntegration.minimizeToSystemTray ||
+    clipboardEnabled()
   ) {
     setupTray();
   } else {
     destroyTray();
   }
+}
 
+export function setupDesktopIntegration(
+  desktopIntegration: DesktopIntegration
+) {
+  syncDesktopTray();
   // when close to system tray is enabled, it becomes nigh impossible
   // to "quit" the app. This is necessary in order to fix that.
   app.on("before-quit", () =>
-    desktopIntegration.closeToSystemTray ? app.exit(0) : null
+    config.desktopSettings.closeToSystemTray || clipboardEnabled()
+      ? app.exit(0)
+      : null
   );
 
   globalThis.window?.on("close", (e) => {
-    if (config.desktopSettings.closeToSystemTray) {
+    if (config.desktopSettings.closeToSystemTray || clipboardEnabled()) {
       e.preventDefault();
       if (process.platform == "darwin") {
         // on macOS window cannot be minimized/hidden if it is already fullscreen
         // so we just close it.
-        if (globalThis.window?.isFullScreen()) app.exit(0);
+        if (globalThis.window?.isFullScreen() && clipboardEnabled()) {
+          const window = globalThis.window;
+          window.once("leave-full-screen", () => app.hide());
+          window.setFullScreen(false);
+        } else if (globalThis.window?.isFullScreen()) app.exit(0);
         else app.hide();
       } else {
         try {

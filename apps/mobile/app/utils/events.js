@@ -91,10 +91,6 @@ export const eStartSyncer = "538";
 
 export const eSetModalNavigator = "539";
 
-export const eOpenPremiumDialog = "540";
-
-export const eClosePremiumDialog = "541";
-
 export const eResetApp = "542";
 
 export const eOpenExportDialog = "543";
@@ -108,10 +104,6 @@ export const eCloseRecoveryKeyDialog = "546";
 export const eOpenPendingDialog = "547";
 
 export const eClosePendingDialog = "548";
-
-export const eOpenPremiumStatusDialog = "549";
-
-export const eClosePremiumStatusDialog = "550";
 
 export const eOpenSheet = "551";
 
@@ -134,10 +126,6 @@ export const eCloseSortDialog = "560";
 export const eOpenJumpToDialog = "561";
 export const eCloseJumpToDialog = "562";
 
-export const eShowGetPremium = "563";
-export const eOpenRateDialog = "564";
-export const eCloseRateDialog = "565";
-
 export const eClosePublishNoteDialog = "567";
 
 export const eOpenTagsDialog = "568";
@@ -145,8 +133,6 @@ export const eCloseTagsDialog = "569";
 
 export const eOpenAttachmentsDialog = "600";
 export const eCloseAttachmentDialog = "601";
-
-export const eOpenTrialEndingDialog = "602";
 
 export const eOpenAnnouncementDialog = "603";
 export const eCloseAnnouncementDialog = "604";

@@ -114,6 +114,8 @@ async function syncShortcuts(result: ShortcutInfo[]) {
 export function initAfterSync(type: "full" | "send" = "send") {
   if (type === "full") {
     Navigation.queueRoutesForUpdate();
+    // The drawer uses its own notebook list on every route.
+    void useNotebookStore.getState().refresh();
     // Whenever sync completes, try to reschedule
     // any new/updated reminders.
     useRelationStore.getState().update();

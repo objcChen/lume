@@ -54,6 +54,44 @@ public class RCTNNativeModule extends ReactContextBaseJavaModule {
     }
 
     @ReactMethod
+    public void setClipboardCredentials(String baseUrl, String token, String owner, Promise promise) {
+        try {
+            CloudClipboard.setCredentials(mContext, baseUrl, token, owner);
+            promise.resolve(null);
+        } catch (Exception e) {
+            promise.reject("CLIPBOARD_STORAGE", "剪贴板凭证保存失败");
+        }
+    }
+
+    @ReactMethod
+    public void getClipboardCredentials(Promise promise) {
+        try {
+            CloudClipboard.Credentials credentials = CloudClipboard.credentials(mContext);
+            if (credentials == null) {
+                promise.resolve(null);
+                return;
+            }
+            WritableMap result = Arguments.createMap();
+            result.putString("baseUrl", credentials.baseUrl);
+            result.putString("token", credentials.token);
+            result.putString("owner", credentials.owner);
+            promise.resolve(result);
+        } catch (Exception e) {
+            promise.reject("CLIPBOARD_STORAGE", "剪贴板凭证读取失败");
+        }
+    }
+
+    @ReactMethod
+    public void clearClipboardCredentials(Promise promise) {
+        try {
+            CloudClipboard.clearCredentials(mContext);
+            promise.resolve(null);
+        } catch (Exception e) {
+            promise.reject("CLIPBOARD_STORAGE", "剪贴板凭证清除失败");
+        }
+    }
+
+    @ReactMethod
     public void canRequestPackageInstalls(Promise promise) {
         try {
             promise.resolve(Build.VERSION.SDK_INT < Build.VERSION_CODES.O

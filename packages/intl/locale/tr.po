@@ -1604,10 +1604,6 @@ msgstr "Yazan"
 msgid "By joining you agree to our"
 msgstr "Katılarak şunları kabul etmiş olursunuz:"
 
-#: src/strings.ts:87
-msgid "By signing up, you agree to our "
-msgstr "Kaydolarak şunları kabul etmiş olursunuz: "
-
 #: src/strings.ts:2130
 msgid "Callout"
 msgstr "Bilgi kutusu"
@@ -4166,10 +4162,6 @@ msgstr ""
 "Bizden bir e-posta almadıysanız veya onay bağlantısı\n"
 "            çalışmıyorsa,"
 
-#: src/strings.ts:206
-msgid "If you want to ask something in general or need some assistance, we would suggest that you"
-msgstr "Genel bir şey sormak istiyorsanız veya yardıma ihtiyacınız varsa şunu öneririz:"
-
 #: src/strings.ts:2999
 msgid "Ignore"
 msgstr "Yoksay"
@@ -4459,18 +4451,6 @@ msgstr "öğeler"
 #: src/strings.ts:1962
 msgid "Join community"
 msgstr "Topluluğa katıl"
-
-#: src/strings.ts:207
-msgid "join our community on Discord."
-msgstr "Discord'daki topluluğumuza katılın."
-
-#: src/strings.ts:1181
-msgid "Join our Discord server"
-msgstr "Discord sunucumuza katılın"
-
-#: src/strings.ts:1183
-msgid "Join our Discord server to chat with other users and the team"
-msgstr "Diğer kullanıcılar ve ekiple sohbet etmek için Discord sunucumuza katılın"
 
 #: src/strings.ts:1173
 msgid "Join our Telegram group"
@@ -8128,6 +8108,10 @@ msgstr "Bu hata genellikle arama dizininin bozuk olduğu anlamına gelir."
 msgid "This feature is not available on this plan."
 msgstr "Bu özellik bu planda kullanılamaz."
 
+#: src/strings.ts:915
+msgid "This feature is unavailable for this account."
+msgstr "Bu özellik bu hesap için kullanılamıyor."
+
 #: src/strings.ts:1768
 msgid "This image cannot be previewed"
 msgstr "Bu görsel önizlenemiyor"
@@ -8935,10 +8919,6 @@ msgstr "Düzenli kalmanız için birçok yol sunuyoruz. Tek sınır hayal gücü
 msgid "We require credit card details to fight abuse and to make it seamless for you to upgrade. Your credit card is NOT charged until your free trial ends and your subscription starts. You will be notified via email of the upcoming charge before your trial ends."
 msgstr "Kötüye kullanımı önlemek ve yükseltmeyi sizin için sorunsuz hâle getirmek amacıyla kredi kartı bilgilerini istiyoruz. Ücretsiz deneme süreniz bitip aboneliğiniz başlayana kadar kartınızdan ÇEKİM YAPILMAZ. Deneme süreniz bitmeden yaklaşan ödeme hakkında e-postayla bilgilendirilirsiniz."
 
-#: src/strings.ts:2644
-msgid "We value your feedback so join us on Discord and share your experiences and ideas."
-msgstr "Geri bildirimlerinize değer veriyoruz, Discord sunucumuza katılarak deneyimlerinizi ve fikirlerinizi paylaşın."
-
 #: src/strings.ts:1068
 msgid "We will send you occasional promotional offers & product updates on your email (sent once every month)."
 msgstr "Zaman zaman e-postanıza promosyon teklifleri ve ürün güncellemeleri göndereceğiz (ayda bir kez)."
@@ -9105,10 +9085,6 @@ msgstr "Dün, {time}"
 msgid "You already have a Notesnook subscription. You can change your plan from Settings > Subscription details."
 msgstr "Zaten bir Notesnook aboneliğiniz var. Planınızı Ayarlar > Abonelik ayrıntıları bölümünden değiştirebilirsiniz."
 
-#: src/strings.ts:92
-msgid "You also agree to receive marketing emails from us which you can opt-out of from app settings."
-msgstr "Ayrıca uygulama ayarlarından vazgeçebileceğiniz pazarlama e-postalarımızı almayı da kabul etmiş olursunuz."
-
 #: src/strings.ts:2371
 msgid "You are already subscribed to this plan."
 msgstr "Bu plana zaten abonesiniz."
@@ -9191,22 +9167,8 @@ msgid "You can swipe left anywhere in the app to start a new note."
 msgstr "Yeni bir nota başlamak için uygulamanın herhangi bir yerinde sola kaydırabilirsiniz."
 
 #: src/strings.ts:1872
-msgid ""
-"You can track your bug report at [{url}]({url}).\n"
-"\n"
-"Please note that we will respond to your bug report on the link above. **We recommend that you save the above link for later reference.**\n"
-"\n"
-"If your issue is critical (e.g. notes not syncing, crashes etc.), please [join our Discord community](https://go.notesnook.com/discord) for one-to-one support."
-msgstr ""
-"You can track your bug report at [{url}]({url}).\n"
-"\n"
-"Please note that we will respond to your bug report on the link above. **We recommend that you save the above link for later reference.**\n"
-"\n"
-"If your issue is critical (e.g. notes not syncing, crashes etc.), please [join our Discord community](https://go.notesnook.com/discord) for one-to-one support.Hata raporunuzu [{url}]({url}) adresinden takip edebilirsiniz.\n"
-"\n"
-"Hata raporunuza yukarıdaki bağlantı üzerinden yanıt vereceğimizi lütfen unutmayın. **Bu bağlantıyı ileride başvurmak üzere kaydetmenizi öneririz.**\n"
-"\n"
-"Sorununuz kritikse (ör. notların eşitlenmemesi, çökmeler vb.), birebir destek için [Discord topluluğumuza katılın](https://go.notesnook.com/discord)."
+msgid "You can track your bug report at [{url}]({url}).\n\nPlease note that we will respond to your bug report on the link above. **We recommend that you save the above link for later reference.**"
+msgstr "Hata raporunuzu [{url}]({url}) adresinden takip edebilirsiniz.\n\nHata raporunuza yukarıdaki bağlantı üzerinden yanıt vereceğimizi lütfen unutmayın. **Bu bağlantıyı ileride başvurmak üzere kaydetmenizi öneririz.**"
 
 #: src/strings.ts:1881
 msgid ""

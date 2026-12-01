@@ -37,6 +37,7 @@ import {
   rootNavigatorRef
 } from "../utils/global-refs";
 import { eSendEvent } from "./event-manager";
+import { useSharedNotesStore } from "../stores/use-shared-notes-store";
 import { useArchivedStore } from "../stores/use-archived-store";
 
 /**
@@ -51,6 +52,7 @@ const routeNames = {
   NotesPage: "NotesPage",
   Tags: "Tags",
   Favorites: "Favorites",
+  SharedNotes: "SharedNotes",
   Trash: "Trash",
   Search: "Search",
   Settings: "Settings",
@@ -70,9 +72,7 @@ const routeNames = {
   Archive: "Archive",
   ManageTags: "ManageTags",
   AddReminder: "AddReminder",
-  RelationsList: "RelationsList",
-  PayWall: "PayWall",
-  Wrapped: "Wrapped"
+  RelationsList: "RelationsList"
 };
 
 export type NavigationProps<T extends RouteName> = NativeStackScreenProps<
@@ -90,6 +90,7 @@ const routeUpdateFunctions: {
   Notebooks: () => useNotebookStore.getState().refresh(),
   Tags: () => useTagStore.getState().refresh(),
   Favorites: () => useFavoriteStore.getState().refresh(),
+  SharedNotes: () => useSharedNotesStore.getState().refresh(),
   Trash: () => useTrashStore.getState().refresh(),
   Notebook: (params) => eSendEvent(eUpdateNotebookRoute, params),
   NotesPage: (params) => eSendEvent("NotesPage", params),
@@ -167,6 +168,14 @@ function closeDrawer() {
   fluidTabsRef.current?.closeDrawer();
 }
 
+function openClipboard() {
+  closeDrawer();
+  navigate("Settings", {
+    screen: "SettingsGroup",
+    params: { id: "clipboard-settings", name: "跨端剪贴板", component: "clipboard-settings" }
+  });
+}
+
 function resetRootState(
   _state?: ReturnType<NavigationHelpers<any, any>["getState"]>
 ) {
@@ -201,6 +210,7 @@ const Navigation = {
   push,
   openDrawer,
   closeDrawer,
+  openClipboard,
   replace,
   popToTop,
   queueRoutesForUpdate,

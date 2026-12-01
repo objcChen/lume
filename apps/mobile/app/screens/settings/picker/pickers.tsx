@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { showFeatureUnavailable } from "../../../services/feature-restriction";
 import {
   DATE_FORMATS,
   DayFormat,
@@ -35,7 +36,6 @@ import { Settings, useSettingStore } from "../../../stores/use-setting-store";
 import { useUserStore } from "../../../stores/use-user-store";
 import { MenuItemsList } from "../../../utils/menu-items";
 import { verifyUserWithApplock } from "../functions";
-import PaywallSheet from "../../../components/sheets/paywall";
 import {
   AVAILABLE_LANGUAGES,
   strings
@@ -170,14 +170,7 @@ export const SidebarTabPicker = createSettingsPicker({
   isFeatureAvailable: async () => {
     const result = await isFeatureAvailable("defaultSidebarTab");
     if (!result.isAllowed) {
-      ToastManager.show({
-        message: result.error,
-        type: "info",
-        actionText: strings.upgrade(),
-        func: () => {
-          PaywallSheet.present(result);
-        }
-      });
+      showFeatureUnavailable(result);
     }
     return result.isAllowed;
   },
@@ -203,14 +196,7 @@ export const TrashIntervalPicker = createSettingsPicker({
   isOptionAvailable: async () => {
     const disableTrashFeature = await isFeatureAvailable("disableTrashCleanup");
     if (!disableTrashFeature.isAllowed) {
-      ToastManager.show({
-        message: disableTrashFeature.error,
-        type: "info",
-        actionText: strings.upgrade(),
-        func: () => {
-          PaywallSheet.present(disableTrashFeature);
-        }
-      });
+      showFeatureUnavailable(disableTrashFeature);
     }
     return disableTrashFeature.isAllowed;
   }
@@ -421,14 +407,7 @@ export const ImageCompressionPicker = createSettingsPicker({
     const feature = await isFeatureAvailable("fullQualityImages");
 
     if (!feature.isAllowed && item === "enabled") {
-      ToastManager.show({
-        message: feature.error,
-        type: "info",
-        actionText: strings.upgrade(),
-        func: () => {
-          PaywallSheet.present(feature);
-        }
-      });
+      showFeatureUnavailable(feature);
       return false;
     }
 

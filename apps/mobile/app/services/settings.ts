@@ -205,7 +205,6 @@ function onFirstLaunch() {
   if (!introCompleted) {
     MMKV.setInt("editor:tools_version", 1);
     set({
-      rateApp: Date.now() + 86400000 * 2,
       nextBackupRequestTime: Date.now() + 86400000 * 3
     });
   }

@@ -30,6 +30,7 @@ import List from "../../components/list";
 import SelectionHeader from "../../components/selection-header";
 import { useNavigationFocus } from "../../hooks/use-navigation-focus";
 import { ToastManager, eSubscribeEvent } from "../../services/event-manager";
+import { getLumeSharedNotes } from "../../services/lume-sharing";
 import { NavigationProps } from "../../services/navigation";
 import useNavigationStore from "../../stores/use-navigation-store";
 import { eGroupOptionsUpdated, eOnRefreshSearch } from "../../utils/events";
@@ -67,7 +68,9 @@ export const Search = ({ route, navigation }: NavigationProps<"Search">) => {
           case "note":
             results = await db.lookup.notesWithHighlighting(
               query,
-              route.params.items as FilteredSelector<Note>,
+              route.params.route === "SharedNotes"
+                ? getLumeSharedNotes()
+                : (route.params.items as FilteredSelector<Note>),
               groupOptions
             );
 
@@ -115,7 +118,7 @@ export const Search = ({ route, navigation }: NavigationProps<"Search">) => {
         DatabaseLogger.error(e);
       }
     },
-    [route.params?.items, route.params.type]
+    [route.params?.items, route.params.route, route.params.type]
   );
 
   useEffect(() => {

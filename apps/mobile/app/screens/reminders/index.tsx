@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { showFeatureUnavailable } from "../../services/feature-restriction";
 import { strings } from "@notesnook/intl";
 import React from "react";
 import { FloatingButton } from "../../components/container/floating-button";
@@ -31,8 +32,6 @@ import useNavigationStore from "../../stores/use-navigation-store";
 import { useReminders } from "../../stores/use-reminder-store";
 import AddReminder from "../add-reminder";
 import { isFeatureAvailable } from "@notesnook/common";
-import { ToastManager } from "../../services/event-manager";
-import PaywallSheet from "../../components/sheets/paywall";
 
 export const Reminders = ({
   navigation,
@@ -72,14 +71,7 @@ export const Reminders = ({
         onPressDefaultRightButton={async () => {
           const reminderFeature = await isFeatureAvailable("activeReminders");
           if (!reminderFeature.isAllowed) {
-            ToastManager.show({
-              type: "info",
-              message: reminderFeature.error,
-              actionText: strings.upgrade(),
-              func: () => {
-                PaywallSheet.present(reminderFeature);
-              }
-            });
+            showFeatureUnavailable(reminderFeature);
             return;
           }
           AddReminder.present();
@@ -102,14 +94,7 @@ export const Reminders = ({
               const reminderFeature =
                 await isFeatureAvailable("activeReminders");
               if (!reminderFeature.isAllowed) {
-                ToastManager.show({
-                  type: "info",
-                  message: reminderFeature.error,
-                  actionText: strings.upgrade(),
-                  func: () => {
-                    PaywallSheet.present(reminderFeature);
-                  }
-                });
+                showFeatureUnavailable(reminderFeature);
                 return;
               }
               AddReminder.present();
@@ -122,14 +107,7 @@ export const Reminders = ({
           onPress={async () => {
             const reminderFeature = await isFeatureAvailable("activeReminders");
             if (!reminderFeature.isAllowed) {
-              ToastManager.show({
-                type: "info",
-                message: reminderFeature.error,
-                actionText: strings.upgrade(),
-                func: () => {
-                  PaywallSheet.present(reminderFeature);
-                }
-              });
+              showFeatureUnavailable(reminderFeature);
               return;
             }
             AddReminder.present();

@@ -24,7 +24,7 @@ class MainApplication : Application(), ReactApplication {
  
   override fun onCreate() {
     super.onCreate()
-    if (packageName == "cn.objchen.family.notesnook.android") {
+    if (packageName == "cn.objchen.lume.android") {
       OkHttpClientProvider.setOkHttpClientFactory {
         OkHttpClientProvider.createClientBuilder(applicationContext)
           .dns(FamilyLanDns(Dns.SYSTEM))

@@ -70,6 +70,9 @@ import { TextSlice } from "@notesnook/core";
 import { strings } from "@notesnook/intl";
 import { useSpellChecker } from "../../hooks/use-spell-checker";
 
+import { canShare, promptShare, SharePeople } from "../shared-notes/actions";
+import { useSharedNotes } from "../shared-notes/service";
+
 const tools = [
   { key: "pin", property: "pinned", icon: Pin, label: strings.pin() },
   {
@@ -148,6 +151,7 @@ function EditorProperties(props: EditorPropertiesProps) {
       "diff"
     ])
   );
+  const shared = useSharedNotes((state) => !!session && !!state.notes[session.note.id]);
   if (!session) return null;
 
   return (
@@ -195,8 +199,18 @@ function EditorProperties(props: EditorPropertiesProps) {
                 {session.type === "deleted" ||
                 session.type === "diff" ? null : (
                   <>
+                    {canShare(session.note) && !session.locked && (
+                      <Button
+                        variant="secondary"
+                        sx={{ display: "flex", alignItems: "center", gap: 1, width: "fit-content" }}
+                        onClick={() => void promptShare(session.note)}
+                      >
+                        <SharePeople size={16} /> 共享
+                      </Button>
+                    )}
                     {tools.map((tool) =>
-                      "isHidden" in tool && tool.isHidden() ? null : (
+                      (shared && (tool.key === "lock" || tool.key === "local-only")) ||
+                      ("isHidden" in tool && tool.isHidden()) ? null : (
                         <Toggle
                           {...tool}
                           key={tool.key}

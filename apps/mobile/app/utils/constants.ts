@@ -17,8 +17,6 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-import { SubscriptionPlan } from "@notesnook/core";
-import { strings } from "@notesnook/intl";
 import { Platform } from "react-native";
 import { getBundleId, getVersion } from "react-native-device-info";
 
@@ -55,78 +53,6 @@ export const SORT = {
   dueDate: "Due date",
   relevance: "Relevance",
   dateDeleted: "Date deleted"
-};
-
-export const itemSkus = [
-  "notesnook.essential.monthly",
-  "notesnook.essential.yearly",
-  "notesnook.pro.monthly",
-  "notesnook.pro.yearly",
-  "notesnook.pro.monthly.tier2",
-  "notesnook.pro.yearly.tier2",
-  "notesnook.pro.monthly.tier3",
-  "notesnook.pro.yearly.tier3",
-  "notesnook.believer.monthly",
-  "notesnook.believer.yearly",
-  "notesnook.believer.5year"
-];
-
-export function planToDisplayName(plan: SubscriptionPlan): string {
-  switch (plan) {
-    case SubscriptionPlan.FREE:
-      return strings.freePlan();
-    case SubscriptionPlan.ESSENTIAL:
-      return strings.essentialPlan();
-    case SubscriptionPlan.LEGACY_PRO:
-    case SubscriptionPlan.PRO:
-      return strings.proPlan();
-    case SubscriptionPlan.BELIEVER:
-      return strings.believerPlan();
-    case SubscriptionPlan.EDUCATION:
-      return strings.educationPlan();
-    default:
-      return strings.freePlan();
-  }
-}
-
-export const SUBSCRIPTION_STATUS = {
-  BASIC: 0,
-  TRIAL: 1,
-  BETA: 2,
-  PREMIUM: 5,
-  PREMIUM_EXPIRED: 6,
-  PREMIUM_CANCELLED: 7
-};
-
-export const SUBSCRIPTION_STATUS_STRINGS = {
-  0: "Basic",
-  1: "Trial",
-  2: Platform.OS === "ios" ? "Pro" : "Beta",
-  5: "Pro",
-  6: "Expired",
-  7: "Pro (cancelled)"
-};
-
-export const SUBSCRIPTION_PROVIDER = {
-  0: null,
-  1: {
-    type: "iOS",
-    title: "Subscribed on iOS",
-    desc: "You subscribed to Notesnook Pro on iOS using Apple In App Purchase. You can cancel anytime with your iTunes Account settings.",
-    icon: "ios"
-  },
-  2: {
-    type: "Android",
-    title: "Subscribed on Android",
-    desc: "You subscribed to Notesnook Pro on Android Phone/Tablet using Google In App Purchase.",
-    icon: "android"
-  },
-  3: {
-    type: "Web",
-    title: "Subscribed on Web",
-    desc: "You subscribed to Notesnook Pro on the Web/Desktop App.",
-    icon: "web"
-  }
 };
 
 export const EDITOR_LINE_HEIGHT = {

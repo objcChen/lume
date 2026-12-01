@@ -33,7 +33,7 @@ import { getBackgroundColor, getTheme, setTheme } from "./utils/theme";
 import { setupMenu } from "./utils/menu";
 import { WindowState } from "./utils/window-state";
 import { setupJumplist } from "./utils/jumplist";
-import { setupTray } from "./utils/tray";
+import { initializeClipboard } from "./utils/clipboard-sync";
 import { CLIOptions, parseArguments } from "./cli";
 import { AssetManager } from "./utils/asset-manager";
 import { createIPCHandler } from "electron-trpc/main";
@@ -42,7 +42,7 @@ import { config } from "./utils/config";
 import path from "path";
 import { bringToFront } from "./utils/bring-to-front";
 import { bridge } from "./api/bridge";
-import { setupDesktopIntegration } from "./utils/desktop-integration";
+import { setupDesktopIntegration, syncDesktopTray } from "./utils/desktop-integration";
 import { disableCustomDns, enableCustomDns } from "./utils/custom-dns";
 import { PATHS } from "./constants";
 import { normalizePathString } from "./utils/resolve-path";
@@ -51,7 +51,7 @@ import { strings } from "@notesnook/intl";
 
 const appHostnames = isDevelopment()
   ? ["localhost", "127.0.0.1"]
-  : ["app.notesnook.com"];
+  : [new URL(PROTOCOL_URL).hostname];
 // Pending nn:// link to open once the window is ready (used on Windows/Linux
 // when the app is launched via the nn:// protocol for the first time).
 let pendingNNLink: string | undefined = findNNLink(process.argv);
@@ -215,7 +215,7 @@ async function createWindow() {
   });
 
   nativeTheme.on("updated", () => {
-    setupTray();
+    syncDesktopTray();
     setupJumplist();
   });
 
@@ -245,6 +245,7 @@ app.once("ready", async () => {
 
   if (!MAC_APP_STORE) app.setAsDefaultProtocolClient("nn");
 
+  initializeClipboard(syncDesktopTray);
   if (!isDevelopment()) registerProtocol();
   await createWindow();
   await migrateBackupDirectory();

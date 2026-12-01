@@ -1,0 +1,11 @@
+<resources>
+    <string name="cloud_clipboard">跨端剪贴板</string>
+    <string name="cloud_clipboard_push">推送</string>
+    <string name="cloud_clipboard_copy">复制</string>
+    <string name="cloud_clipboard_file">查看文件</string>
+    <string name="cloud_clipboard_refresh">刷新</string>
+    <string name="cloud_clipboard_empty">云端剪贴板为空或已过期</string>
+    <string name="cloud_clipboard_setup">请在 Lume 设置中配置剪贴板凭证</string>
+    <string name="cloud_clipboard_ready">点刷新查看云端内容</string>
+    <string name="cloud_clipboard_updated">更新于 %1$s</string>
+</resources>

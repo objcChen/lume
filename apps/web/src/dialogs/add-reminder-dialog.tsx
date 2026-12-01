@@ -567,7 +567,6 @@ export const AddReminderDialog = DialogManager.register(
                   <NoteItem
                     key={item.id}
                     item={item}
-                    date={item.dateCreated}
                     compact
                   />
                 ))}

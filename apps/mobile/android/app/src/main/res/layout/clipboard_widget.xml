@@ -1,0 +1,71 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:background="@drawable/clipboard_widget_background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:paddingHorizontal="8dp"
+    android:paddingVertical="6dp">
+
+    <LinearLayout
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="4dp">
+
+        <TextView
+            android:id="@+id/clipboard_preview"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:paddingStart="2dp"
+            android:paddingEnd="4dp"
+            android:textColor="@color/clipboard_widget_preview"
+            android:textSize="10.5sp"
+            android:text="@string/cloud_clipboard" />
+
+        <ImageView
+            android:id="@+id/clipboard_refresh"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:padding="3dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_clipboard_refresh"
+            android:contentDescription="@string/cloud_clipboard_refresh" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/clipboard_updated"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textSize="9sp"
+        android:textColor="@color/clipboard_widget_refresh_tint" />
+
+    <LinearLayout
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <ImageView
+            android:id="@+id/clipboard_push"
+            style="@style/ClipboardWidgetActionSecondary"
+            android:layout_marginEnd="6dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_clipboard_push"
+            android:contentDescription="@string/cloud_clipboard_push" />
+
+        <ImageView
+            android:id="@+id/clipboard_copy"
+            style="@style/ClipboardWidgetActionPrimary"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_clipboard_copy"
+            android:contentDescription="@string/cloud_clipboard_copy" />
+    </LinearLayout>
+</LinearLayout>

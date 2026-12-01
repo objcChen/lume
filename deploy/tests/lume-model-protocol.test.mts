@@ -5,17 +5,19 @@ import {
   generation,
   parseGeneration,
   withKeys
-} from "../../apps/mobile/app/services/models/protocol.ts";
+} from "../../packages/core/src/assistant/model-protocol.ts";
 
-test("explicitly validate endpoint and forbid sending keys over cleartext", () => {
+test("accept HTTP and HTTPS model endpoints and reject invalid URLs", () => {
   assert.equal(endpoint("https://ai.example/v1/"), "https://ai.example/v1");
   assert.equal(
     endpoint("http://192.168.1.3:11434/v1"),
     "http://192.168.1.3:11434/v1"
   );
   assert.throws(() => endpoint("https://user:pw@ai.example/v1"));
-  assert.throws(() => endpoint("http://localhost:11434/v1", true));
-  assert.throws(() => endpoint("http://ai.example/v1"));
+  assert.equal(endpoint("http://ai.example:23002/v1/"), "http://ai.example:23002/v1");
+  assert.throws(() => endpoint("ftp://ai.example/v1"));
+  assert.throws(() => endpoint("http://ai.example/v1?key=secret"));
+  assert.throws(() => endpoint("http://ai.example/v1#fragment"));
 });
 
 test("format requests for all four protocols and read provider token counts", () => {

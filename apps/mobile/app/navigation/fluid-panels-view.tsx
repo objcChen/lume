@@ -67,6 +67,8 @@ import { AppNavigationStack } from "./navigation-stack";
 import type { PaneWidths } from "../screens/editor/wrapper";
 import { NavigationProps } from "../services/navigation";
 
+import { GlobalAssistant, NotebookAssistant } from "../screens/assistant";
+
 const MOBILE_SIDEBAR_SIZE = 0.85;
 
 let SideMenu: any = null;
@@ -219,8 +221,8 @@ export const FluidPanelsView = React.memo(
         const nextDeviceMode = DDS.isLargeTablet()
           ? "tablet"
           : DDS.isSmallTab
-            ? "smallTablet"
-            : "mobile";
+          ? "smallTablet"
+          : "mobile";
         setDeviceMode(nextDeviceMode, size);
       },
       [orientation, setDeviceMode]
@@ -342,6 +344,7 @@ export const FluidPanelsView = React.memo(
         style={{
           height: "100%",
           width: "100%",
+          overflow: "hidden",
           backgroundColor: colors.primary.background,
           paddingLeft:
             orientation === "LANDSCAPE-LEFT" || Platform.OS === "android"
@@ -358,9 +361,13 @@ export const FluidPanelsView = React.memo(
             ref={fluidTabsRef}
             dimensions={dimensions}
             widths={PANE_WIDTHS[deviceMode as keyof typeof PANE_WIDTHS]}
-            enabled={deviceMode !== "tablet" && !fullscreen}
+            enabled={!fullscreen}
             initialPage={route.params?.initialPage}
             onScroll={onScroll}
+            assistantWidth={availableWidth}
+            assistant={(active, close) => (
+              <NotebookAssistant active={active} close={close} />
+            )}
             onChangeTab={onChangeTab}
             onDrawerStateChange={(state) => {
               if (!state) {
@@ -445,6 +452,7 @@ export const FluidPanelsView = React.memo(
             </ScopedThemeProvider>
           </FluidPanels>
         ) : null}
+        <GlobalAssistant />
       </View>
     );
   },

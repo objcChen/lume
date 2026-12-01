@@ -27,6 +27,9 @@ import { safeStorageRouter } from "./safe-storage";
 import { windowRouter } from "./window";
 import { sqliteRouter } from "./sqlite-kysely";
 import { backupsRouter } from "./backups";
+import { modelsRouter } from "./models";
+import { clipboardRouter } from "./clipboard";
+import { sharingRouter } from "./sharing";
 
 const t = initTRPC.create();
 
@@ -39,6 +42,9 @@ export const router = t.router({
   safeStorage: safeStorageRouter,
   window: windowRouter,
   sqlite: sqliteRouter,
+  models: modelsRouter,
+  sharing: sharingRouter,
+  cloudClipboard: clipboardRouter,
   backups: backupsRouter
 });
 

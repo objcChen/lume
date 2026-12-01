@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { showFeatureUnavailable } from "../../../services/feature-restriction";
 import { useAreFeaturesAvailable } from "@notesnook/common";
 import { strings } from "@notesnook/intl";
 import { useThemeColors } from "@notesnook/theme";
@@ -36,21 +37,16 @@ import {
 import { SideMenuItem } from "../../../utils/menu-items";
 import { AppFontSize } from "../../../utils/size";
 import { DefaultAppStyles } from "../../../utils/styles";
-import { useSideBarDraggingStore } from "../../side-menu/dragging-store";
 import AppIcon from "../../ui/AppIcon";
 import { Pressable } from "../../ui/pressable";
 import Paragraph from "../../ui/typography/paragraph";
-import PaywallSheet from "../paywall";
 import { presentDialog } from "../../dialog/functions";
 import { db } from "../../../common/database";
 import { useTrashStore } from "../../../stores/use-trash-store";
 import { useSettingStore } from "../../../stores/use-setting-store";
 export const MenuItemProperties = ({ item }: { item: SideMenuItem }) => {
   const { colors } = useThemeColors();
-  const featuresAvailable = useAreFeaturesAvailable([
-    "customHomepage",
-    "customizableSidebar"
-  ]);
+  const featuresAvailable = useAreFeaturesAvailable(["customHomepage"]);
   const isAppLoading = useSettingStore((state) => state.isAppLoading);
   const trash = useTrashStore((state) => state.items);
 
@@ -73,15 +69,7 @@ export const MenuItemProperties = ({ item }: { item: SideMenuItem }) => {
           title: strings.setAsHomepage(),
           onPress: async () => {
             if (!featuresAvailable?.customHomepage.isAllowed) {
-              ToastManager.show({
-                message: featuresAvailable?.customHomepage.error,
-                type: "info",
-                context: "local",
-                actionText: strings.upgrade(),
-                func: () => {
-                  PaywallSheet.present(featuresAvailable?.customHomepage);
-                }
-              });
+              showFeatureUnavailable(featuresAvailable?.customHomepage, "local");
               return;
             }
             SettingsService.setProperty("homepageV2", {
@@ -94,29 +82,6 @@ export const MenuItemProperties = ({ item }: { item: SideMenuItem }) => {
           type: "switch",
           state: SettingsService.getProperty("homepageV2")?.id === item.id,
           locked: !featuresAvailable?.customHomepage.isAllowed
-        },
-        {
-          title: strings.reorder(),
-          onPress: async () => {
-            if (!featuresAvailable?.customizableSidebar.isAllowed) {
-              ToastManager.show({
-                message: featuresAvailable?.customizableSidebar.error,
-                type: "info",
-                context: "local",
-                actionText: strings.upgrade(),
-                func: () => {
-                  PaywallSheet.present(featuresAvailable?.customizableSidebar);
-                }
-              });
-              return;
-            }
-            useSideBarDraggingStore.setState({
-              dragging: true
-            });
-            eSendEvent(eCloseSheet);
-          },
-          icon: "sort-ascending",
-          locked: !featuresAvailable?.customizableSidebar.isAllowed
         },
         ...(item.id === "Trash"
           ? [

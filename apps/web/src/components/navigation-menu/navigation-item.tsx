@@ -29,6 +29,7 @@ import { AppEventManager, AppEvents } from "../../common/app-events";
 
 type NavigationItemProps = {
   icon?: Icon;
+  type?: "button";
   color?: SchemeColors;
   title?: string;
   isCollapsed?: boolean;

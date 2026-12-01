@@ -24,7 +24,6 @@ import { eSendEvent } from "../../services/event-manager";
 import { eCloseAnnouncementDialog } from "../../utils/events";
 import { AppFontSize } from "../../utils/size";
 import { sleep } from "../../utils/time";
-import SheetProvider from "../sheet-provider";
 import { Button } from "../ui/button";
 import { allowedOnPlatform, BodyItemProps, getStyle } from "./functions";
 import { DefaultAppStyles } from "../../utils/styles";
@@ -33,8 +32,9 @@ import { Action } from "../../stores/use-message-store";
 export const Cta = (props: BodyItemProps) => {
   const { colors } = useThemeColors();
   const buttons =
-    props.item.actions.filter((item) => allowedOnPlatform(item.platforms)) ||
-    [];
+    props.item.actions?.filter(
+      (item) => item.type === "link" && allowedOnPlatform(item.platforms)
+    ) || [];
 
   const onPress = async (item: Action) => {
     if (!props.inline) {
@@ -56,8 +56,6 @@ export const Cta = (props: BodyItemProps) => {
         gap: DefaultAppStyles.GAP_SMALL
       }}
     >
-      <SheetProvider context="premium_cta" />
-
       {props.inline ? (
         <>
           {buttons.length > 0 &&

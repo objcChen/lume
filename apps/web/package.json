@@ -1,7 +1,7 @@
 {
   "name": "@notesnook/web",
   "description": "Your private note taking space",
-  "version": "3.4.14",
+  "version": "3.4.16",
   "private": true,
   "main": "./src/app.js",
   "homepage": "https://notesnook.com/",
@@ -80,6 +80,8 @@
     "timeago.js": "4.0.2",
     "w3c-keyname": "^2.2.6",
     "wouter": "2.12.1",
+    "y-prosemirror": "1.2.11",
+    "yjs": "13.6.33",
     "zustand": "4.5.5",
     "zustand-mutative": "^1.2.0"
   },

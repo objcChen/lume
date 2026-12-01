@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { useProfilePicture } from "@notesnook/common";
 import Dialog from "../components/dialog";
 import { Profile } from "@notesnook/core";
 import AvatarEditor from "react-avatar-editor";
@@ -37,13 +38,19 @@ export type EditProfilePictureDialogProps = BaseDialogProps<boolean> & {
 export const EditProfilePictureDialog = DialogManager.register(
   function EditProfilePictureDialog(props: EditProfilePictureDialogProps) {
     const { profile } = props;
-    const [profilePicture, setProfilePicture] = useState<
-      File | string | undefined
-    >(profile?.profilePicture);
+    const savedPicture = useProfilePicture(profile);
+    const [selectedFile, setSelectedFile] = useState<File>();
+    const [edited, setEdited] = useState(false);
     const profileRef = useRef<AvatarEditor>(null);
     const [scale, setScale] = useState(1);
     const [isLoading, setIsLoading] = useState(false);
     const [clearProfilePicture, setClearProfilePicture] = useState(false);
+
+    const hasSavedPicture = !!(
+      profile?.profilePictureHash || profile?.profilePicture
+    );
+    const profilePicture =
+      selectedFile || (!clearProfilePicture && savedPicture);
 
     return (
       <Dialog
@@ -58,16 +65,15 @@ export const EditProfilePictureDialog = DialogManager.register(
           onClick: async () => {
             setIsLoading(true);
             try {
-              const pic = profileRef.current
-                ? profileRef.current
+              if ((selectedFile || edited) && profileRef.current) {
+                await db.settings.setProfile({
+                  profilePicture: profileRef.current
                     .getImageScaledToCanvas()
                     .toDataURL("image/jpeg", 0.8)
-                : clearProfilePicture
-                ? undefined
-                : profile?.profilePicture;
-              await db.settings.setProfile({
-                profilePicture: pic
-              });
+                });
+              } else if (clearProfilePicture) {
+                await db.settings.setProfile({ profilePicture: undefined });
+              }
               await useSettingStore.getState().refresh();
               showToast("success", strings.profileUpdated());
               props.onClose(true);
@@ -99,6 +105,7 @@ export const EditProfilePictureDialog = DialogManager.register(
               color={[255, 255, 255]}
               borderRadius={256}
               scale={scale}
+              onPositionChange={() => setEdited(true)}
               style={{
                 width: 150,
                 height: 150,
@@ -128,29 +135,27 @@ export const EditProfilePictureDialog = DialogManager.register(
                   acceptedFileTypes: "image/*"
                 });
                 if (!file) return;
-                setProfilePicture(file);
+                setSelectedFile(file);
+                setClearProfilePicture(false);
                 setScale(1);
               }}
             >
-              {profilePicture
+              {selectedFile || (hasSavedPicture && !clearProfilePicture)
                 ? strings.changeProfilePicture()
                 : strings.selectProfilePicture()}
             </Button>
-            {profilePicture ? (
+            {selectedFile || (hasSavedPicture && !clearProfilePicture) ? (
               <Button
                 sx={{ flex: 1 }}
                 variant="secondary"
                 onClick={async () => {
-                  if (typeof profilePicture === "string") {
-                    setClearProfilePicture(true);
-                    setProfilePicture(undefined);
-                  } else setProfilePicture(profile?.profilePicture);
+                  if (selectedFile) setSelectedFile(undefined);
+                  else setClearProfilePicture(true);
+                  setEdited(false);
                   setScale(1);
                 }}
               >
-                {typeof profilePicture === "string"
-                  ? strings.clear()
-                  : strings.reset()}
+                {selectedFile ? strings.reset() : strings.clear()}
               </Button>
             ) : null}
           </Flex>
@@ -161,7 +166,10 @@ export const EditProfilePictureDialog = DialogManager.register(
               step={0.1}
               value={scale}
               sx={{ color: "accent" }}
-              onChange={(e) => setScale(e.target.valueAsNumber)}
+              onChange={(e) => {
+                setScale(e.target.valueAsNumber);
+                setEdited(true);
+              }}
             />
           ) : null}
         </Flex>

@@ -21,6 +21,7 @@ import { useEffect } from "react";
 import { useTabContext } from "../hooks/useTabStore";
 import { EmotionEditorToolbarTheme } from "../theme-factory";
 import { postAsyncWithTimeout, Settings } from "../utils";
+import { NoteAssistant, NoteAssistantButton } from "./note-assistant";
 import { EditorEvents } from "../utils/editor-events";
 export default function TiptapEditorWrapper(props: {
   options: Partial<TiptapOptions>;
@@ -67,6 +68,7 @@ export default function TiptapEditorWrapper(props: {
                 { action: "generate", scope, kind, input, expected }, tab.id, tab.session?.noteId, undefined, 42000)
                 || { error: "模型请求未完成。" }
             }}
+            leadingTool={!tab.session?.readonly && !tab.session?.noteLocked ? <NoteAssistantButton tabId={tab.id} /> : undefined}
             editor={editor}
             location="bottom"
             tools={
@@ -79,6 +81,7 @@ export default function TiptapEditorWrapper(props: {
           />
         </EmotionEditorToolbarTheme>
       )}
+      <NoteAssistant editor={editor} tabId={tab.id} noteId={tab.session?.noteId} />
     </>
   );
 }

@@ -32,8 +32,19 @@ type Progress = { percent: number };
 const t = initTRPC.create();
 let cancellationToken: CancellationToken | undefined = undefined;
 let downloadTimeout: NodeJS.Timeout | undefined = undefined;
-const updatesSupported = !isFlatpak() && !isSnap() && !isPortable();
+const updatesSupported =
+  process.platform !== "darwin" && !isFlatpak() && !isSnap() && !isPortable();
 export const updaterRouter = t.router({
+  checkMacRelease: t.procedure.query(async () => {
+    if (process.platform !== "darwin") return;
+    const response = await fetch("https://lume.objchen.cn/downloads/latest.json", {
+      redirect: "error",
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!response.ok) throw new Error("Cannot load the Lume release manifest.");
+    const release = await response.json() as { macos?: { version?: unknown } };
+    return typeof release.macos?.version === "string" ? release.macos.version : undefined;
+  }),
   autoUpdates: t.procedure.query(
     () => updatesSupported && config.automaticUpdates
   ),

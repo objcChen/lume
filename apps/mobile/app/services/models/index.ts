@@ -1,3 +1,6 @@
+import { Platform } from "react-native";
+import { db } from "../../common/database";
+import { useSettingStore } from "../../stores/use-setting-store";
 import type { VisionImage } from "./protocol";
 import * as Keychain from "react-native-keychain";
 import BlobUtil from "react-native-blob-util";
@@ -73,17 +76,73 @@ export const localDay = (date = new Date()) =>
   )}-${String(date.getDate()).padStart(2, "0")}`;
 const activeAccount = () => useUserStore.getState().user?.id;
 
-export function loadModels(account: string): ModelSettings {
+const managedProviders = [
+  {
+    id: "lume-magpie",
+    name: "magpie.objchen.cn",
+    base: "https://magpie.objchen.cn/v1",
+    model: "codex/gpt-6.2-sol"
+  },
+  {
+    id: "lume-ds1z",
+    name: "ds1z",
+    base: "http://103.236.73.81:23002/v1",
+    model: "Workbuddy-deepseek-v4.1-flash"
+  }
+] as const;
+
+const lumeOrigin = "https://lume.objchen.cn";
+
+function usesLumeIdentity() {
+  const urls = useSettingStore.getState().settings.serverUrls;
   return (
-    storage.getMap<ModelSettings>(prefix(account)) ?? {
-      providers: [],
-      roles: {
-        main: roleDefaults(),
-        vision: roleDefaults(),
-        light: roleDefaults()
-      }
-    }
+    urls?.AUTH_HOST?.replace(/\/+$/, "") === lumeOrigin + "/_auth" &&
+    urls?.API_HOST?.replace(/\/+$/, "") === lumeOrigin + "/_sync"
   );
+}
+
+type Connection = Pick<Provider, "base" | "protocol"> & { id?: string };
+
+export function isManagedProvider(provider: Connection) {
+  return (
+    provider.protocol === "chat" &&
+    managedProviders.some(
+      (preset) => preset.id === provider.id && preset.base === provider.base
+    )
+  );
+}
+
+export function loadModels(account: string): ModelSettings {
+  const saved = storage.getMap<ModelSettings>(prefix(account));
+  if (saved) return saved;
+  const settings: ModelSettings = {
+    providers: [],
+    roles: {
+      main: roleDefaults(),
+      vision: roleDefaults(),
+      light: roleDefaults()
+    }
+  };
+  if (Platform.OS === "android" && usesLumeIdentity()) {
+    settings.providers = managedProviders.map((preset) => ({
+      id: preset.id,
+      name: preset.name,
+      base: preset.base,
+      protocol: "chat",
+      models: [{ id: preset.model }],
+      keyCount: 0,
+      budget: 0
+    }));
+    for (const role of ["main", "vision", "light"] as const) {
+      const preset = managedProviders[role === "light" ? 1 : 0];
+      settings.roles[role] = {
+        ...roleDefaults(),
+        providerId: preset.id,
+        model: preset.model
+      };
+    }
+  }
+  return settings;
 }
 
 export function saveModels(account: string, value: ModelSettings) {
@@ -189,17 +248,39 @@ function headers(protocol: Protocol, key: string): Record<string, string> {
 }
 
 async function request(
-  provider: Provider,
+  provider: Connection,
   keys: string[],
   path: string,
   body?: Record<string, unknown>,
-  authorize?: () => Promise<boolean>
+  authorize?: () => Promise<boolean>,
+  owner = activeAccount()
 ) {
-  const base = endpoint(provider.base, keys.length > 0);
+  const managed = isManagedProvider(provider);
+  const base = managed
+    ? lumeOrigin + "/family-api/v2/models/" + provider.id
+    : endpoint(provider.base);
+  const checkManagedSession = () => {
+    const state = useUserStore.getState();
+    if (
+      !owner ||
+      state.user?.id !== owner ||
+      state.isLoggingOut ||
+      state.appLocked ||
+      !usesLumeIdentity()
+    )
+      throw new Error("请先解锁并登录 Lume 账号。");
+  };
   const deadline = Date.now() + 38000;
-  return withKeys(keys, async (key) => {
+  return withKeys(managed ? [] : keys, async (key) => {
+    if (managed) {
+      checkManagedSession();
+      key = (await db.tokenManager.getAccessToken(["notesnook.sync"])) || "";
+      checkManagedSession();
+      if (!key) throw new Error("请重新登录 Lume。");
+    }
     if (authorize && !(await authorize()))
       throw new Error("笔记或账号已切换。");
+    if (managed) checkManagedSession();
     const timeout = deadline - Date.now();
     if (timeout <= 0) throw new Error("模型服务请求超时。");
     const task = BlobUtil.config({
@@ -228,6 +309,7 @@ async function request(
       clearTimeout(timer);
     }
   }).then(async (response) => {
+    if (managed) checkManagedSession();
     if (response.status < 200 || response.status >= 300)
       throw new Error(`模型服务返回 HTTP ${response.status}。`);
     try {
@@ -238,14 +320,14 @@ async function request(
   });
 }
 
-export async function listModels(provider: Provider, keys: string[]) {
+export async function listModels(provider: Connection, keys: string[]) {
   const models = new Map<string, Model>();
   let cursor = "";
   for (let page = 0; page < 20; page++) {
     const data = await request(provider, keys, `/models${cursor}`);
     const entries = provider.protocol === "gemini" ? data.models : data.data;
     if (!Array.isArray(entries) && !cursor)
-      throw new Error("模型服务未返回模型列表。可以手动填写模型 ID。");
+      throw new Error("模型服务未返回模型列表。");
     for (const item of entries ?? []) {
       if (
         provider.protocol === "gemini" &&
@@ -256,7 +338,7 @@ export async function listModels(provider: Provider, keys: string[]) {
         provider.protocol === "gemini"
           ? item?.name?.replace(/^models\//, "")
           : item?.id;
-      if (typeof id !== "string" || id.length > 240) continue;
+      if (typeof id !== "string" || !id.trim() || id.length > 240) continue;
       const capabilities = [
         ...(item.architecture?.input_modalities?.includes("image")
           ? ["看图"]
@@ -338,7 +420,9 @@ async function generate(
     ) {
       throw new Error("该服务商已达到今日 Token 预算。");
     }
-    const keys = await providerKeys(account, provider.id);
+    const keys = isManagedProvider(provider)
+      ? []
+      : await providerKeys(account, provider.id);
     if (keys.length !== provider.keyCount)
       throw new Error("请在模型设置中重新保存 API 密钥。");
     const path =
@@ -364,7 +448,8 @@ async function generate(
           role.output,
           image
         ),
-        authorize
+        authorize,
+        account
       )
     );
     recordUsage(account, provider, role.model, result.tokens);
@@ -438,4 +523,35 @@ export async function runVisionModel(
     authorize,
     image
   );
+}
+
+export async function runAssistantModel(
+  account: string,
+  instructions: string,
+  input: string,
+  authorize: () => Promise<boolean>,
+  expected?: { provider: string; model: string; base: string }
+) {
+  const selected = selectedModel(account, "main");
+  if (!selected) throw new Error("请先在设置 → 模型中选择主模型。");
+  if (
+    expected &&
+    (selected.provider.id !== expected.provider ||
+      selected.model !== expected.model ||
+      selected.provider.base !== expected.base)
+  )
+    throw new Error("模型设置已变化，请重新打开 AI 对话。");
+  if (input.length > selected.context * 2)
+    throw new Error("上下文超过模型设置的上限，请缩短问题或提高上下文上限。");
+  if (!(await authorize())) throw new Error("当前页面或账号已切换。");
+  const text = await generate(
+    account,
+    selected.provider,
+    selected,
+    instructions,
+    input,
+    authorize
+  );
+  if (!(await authorize())) throw new Error("当前页面或账号已切换。");
+  return text;
 }

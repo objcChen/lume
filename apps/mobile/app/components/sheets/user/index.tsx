@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { useProfilePicture } from "@notesnook/common";
 import { strings } from "@notesnook/intl";
 import { useThemeColors } from "@notesnook/theme";
 import { useNetInfo } from "@react-native-community/netinfo";
@@ -54,6 +55,7 @@ export const UserSheet = () => {
     ]
   );
 
+  const pictureURI = useProfilePicture(userProfile);
   const { isInternetReachable } = useNetInfo();
   const isOffline = !isInternetReachable;
   const { progress } = useSyncProgress();
@@ -74,10 +76,10 @@ export const UserSheet = () => {
             gap: DefaultAppStyles.GAP_SMALL
           }}
         >
-          {userProfile?.profilePicture ? (
+          {pictureURI ? (
             <Image
               source={{
-                uri: userProfile?.profilePicture
+                uri: pictureURI
               }}
               style={{
                 width: 40,
@@ -178,87 +180,6 @@ export const UserSheet = () => {
         </View>
       )}
 
-      {/* {user ? (
-        <View
-          style={{
-            paddingVertical: DefaultAppStyles.GAP_SMALL,
-            gap: DefaultAppStyles.GAP,
-            borderRadius: 10,
-            backgroundColor: colors.primary.background
-          }}
-        >
-          <View
-            style={{
-              gap: DefaultAppStyles.GAP_SMALL,
-              paddingHorizontal: DefaultAppStyles.GAP_SMALL
-            }}
-          >
-            <View
-              style={{
-                flexDirection: "row",
-                width: "100%",
-                justifyContent: "space-between"
-              }}
-            >
-              <Paragraph size={AppFontSize.xxs}>{strings.storage()}</Paragraph>
-              <Paragraph size={AppFontSize.xxs}>
-                50/100MB {strings.used()}
-              </Paragraph>
-            </View>
-            <View
-              style={{
-                backgroundColor: colors.secondary.background,
-                width: "100%",
-                height: 5,
-                borderRadius: 10
-              }}
-            >
-              <View
-                style={{
-                  backgroundColor: colors.static.black,
-                  height: 5,
-                  width: "50%",
-                  borderRadius: 10
-                }}
-              />
-            </View>
-          </View>
-
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "space-between",
-              alignItems: "center",
-              width: "100%",
-              padding: DefaultAppStyles.GAP_SMALL,
-              borderRadius: 10
-            }}
-          >
-            <View>
-              <Paragraph size={AppFontSize.sm}>{strings.freePlan()}</Paragraph>
-              <Paragraph
-                color={colors.secondary.paragraph}
-                size={AppFontSize.xxxs}
-              >
-                {strings.viewAllLimits()}
-                <AppIcon name="information" size={AppFontSize.xxxs} />
-              </Paragraph>
-            </View>
-
-            <Button
-              title={strings.upgradeNow()}
-              onPress={() => {}}
-              type="accent"
-              fontSize={AppFontSize.xs}
-              style={{
-                paddingHorizontal: DefaultAppStyles.GAP_SMALL,
-                height: "auto",
-                paddingVertical: DefaultAppStyles.GAP_SMALL
-              }}
-            />
-          </View>
-        </View>
-      ) : null} */}
 
       <View
         style={{

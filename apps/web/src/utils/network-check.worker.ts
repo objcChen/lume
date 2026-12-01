@@ -19,11 +19,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 import { expose } from "comlink";
 
 const module = {
-  async waitForInternet() {
+  async waitForInternet(endpoint = "https://api.notesnook.com/health") {
     let retries = 3;
     while (retries-- > 0) {
       try {
-        const response = await fetch("https://api.notesnook.com/health");
+        const response = await fetch(endpoint, {
+          signal: AbortSignal.timeout(5000)
+        });
         if (response.ok) return true;
       } catch {
         // ignore

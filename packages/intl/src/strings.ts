@@ -83,14 +83,6 @@ export const strings = {
   sessionExpired: () => t`Session expired`,
   sessionExpiredDesc: (obfuscatedEmail: string) =>
     t`Your session has expired. Please enter password for ${obfuscatedEmail} to continue.`,
-  signupAgreement: {
-    0: () => t`By signing up, you agree to our `,
-    1: () => t`Terms of Service `,
-    2: () => t`and `,
-    3: () => t`Privacy Policy. `,
-    4: () =>
-      t`You also agree to receive marketing emails from us which you can opt-out of from app settings.`
-  },
   alreadyHaveAccount: () => t`Already have an account?`,
   login: () => t`Login`,
   "2fa": () => t`Two factor authentication`,
@@ -200,12 +192,7 @@ export const strings = {
     }),
   exportSuccessDesc: (path: string) =>
     t`Notes exported as ${path} successfully`,
-  issueNotice: {
-    0: () => t`The information above will be publically available at`,
-    1: () =>
-      t`If you want to ask something in general or need some assistance, we would suggest that you`,
-    2: () => t`join our community on Discord.`
-  },
+  publicIssueNotice: () => t`The information above will be publically available at`,
   linkNoteEmptyBlock: () => t`(empty block)`,
   linkNoteSelectedNote: () => t`SELECTED NOTE`,
   tapToDeselect: () => t`Tap to deselect`,
@@ -223,10 +210,7 @@ export const strings = {
     t`An error occurred while migrating your data. You can logout of your account and try to relogin. However this is not recommended as it may result in some data loss if your data was not synced.`,
   migrationAppReset: () =>
     t`App data has been cleared. Kindly relaunch the app to login again.`,
-  migrationErrorNotice: () => [
-    t`If this continues to happen, please reach out to us via`,
-    t`or email us at`
-  ],
+  migrationErrorNotice: () => t`If this continues to happen, please reach out to us via`,
   migrationFailed: () => t`Migration failed`,
   notebooks: () => t`Notebooks`,
   syncingHeading: () => t`Syncing your data`,
@@ -243,9 +227,6 @@ export const strings = {
   monographSelfDestructDesc: () =>
     t`Published note link will be automatically deleted once it is viewed by someone.`,
   monographLearnMore: () => t`Learn more about Notesnook Monograph`,
-  rateAppHeading: () => t`Do you enjoy using Notesnook?`,
-  rateAppDesc: () =>
-    t`It took us a year to bring Notesnook to life. Share your experience and suggestions to help us improve it.`,
   recoveryKeySavedConfirmation: () =>
     t`Tap twice to confirm you have saved the recovery key.`,
   noBlocksLinked: () => t`No blocks linked`,
@@ -533,7 +514,6 @@ $day$: Current day (eg. Monday)`,
   gotIt: () => t`Got it`,
   unpublish: () => t`Unpublish`,
   update: () => t`Update`,
-  rateApp: () => t`Rate now (It takes only a second)`,
   later: () => t`Later`,
   copyToClipboard: () => t`Copy to clipboard`,
   saveQRCode: () => t`Save QR code to gallery`,
@@ -931,6 +911,8 @@ $day$: Current day (eg. Monday)`,
     t`Please enter your app lock password to continue`,
   enterApplockPin: () => t`Enter app lock pin`,
   enterApplockPinDesc: () => t`Please enter your app lock pin to continue`,
+  featureUnavailableForAccount: () =>
+    t`This feature is unavailable for this account.`,
   account: () => t`Account`,
   subDetails: () => t`Subscription details`,
   subEnded: () => t`Your subscription has ended`,
@@ -1178,9 +1160,6 @@ $day$: Current day (eg. Monday)`,
     t`Follow us on Mastodon for updates and news about Notesnook`,
   followOnX: () => t`Follow us on X`,
   followOnXDesc: () => t`Follow us on X for updates and news about Notesnook`,
-  joinDiscord: () => t`Join our Discord server`,
-  joinDiscordDesc: () =>
-    t`Join our Discord server to chat with other users and the team`,
   tos: () => t`Terms of service`,
   tosDesc: () => t`Read the terms of service`,
   privacyPolicy: () => t`Privacy policy`,
@@ -1255,11 +1234,6 @@ $day$: Current day (eg. Monday)`,
   biometricsAuthCancelled: () => t`Authentication cancelled by user`,
   biometricsAuthError: () => t`Authentication failed`,
   tryAgain: () => t`Tap to try again`,
-  rateAppMessage: () => t`We would love to know what you think!`,
-  rateAppActionText: (platform: string) =>
-    platform === "ios"
-      ? t`Rate Notesnook on App Store`
-      : t`Rate Notesnook on Play Store`,
   recoveryKeyMessage: () => t`Keep your data safe`,
   recoveryKeyMessageActionText: () => t`Save your account recovery key`,
   loginMessage: () => t`You are not logged in`,
@@ -1871,9 +1845,7 @@ All attachments will be downloaded & cached again on access.
     url: string
   ) => t`You can track your bug report at [${url}](${url}).
 
-Please note that we will respond to your bug report on the link above. **We recommend that you save the above link for later reference.**
-
-If your issue is critical (e.g. notes not syncing, crashes etc.), please [join our Discord community](https://go.notesnook.com/discord) for one-to-one support.`,
+Please note that we will respond to your bug report on the link above. **We recommend that you save the above link for later reference.**`,
   supportEmailMessage: () =>
     t`Your support request has been forwarded to our support team. We will get back to you via email as soon as possible. If you don't receive an email from us within 24-48 hours, please send us an email directly at support@notesnook.com.`,
   featureRequestMessage: (
@@ -2641,11 +2613,6 @@ Continue without attachments?`,
     },
     {
       text: () =>
-        t`We value your feedback so join us on Discord and share your experiences and ideas.`,
-      contexts: ["notes", "notebooks", "tags"]
-    },
-    {
-      text: () =>
         t`You can adjust how long items live in your trash from Settings -> Trash settings.`,
       contexts: ["trash"]
     }
@@ -2826,25 +2793,6 @@ Continue without attachments?`,
   deletingAccount: () => t`Deleting account`,
   deletingAccountDesc: () => t`Please wait while we delete your account`,
   tableSavedToCsv: () => t`Table saved to csv`,
-  wrappedYear: (year: number | string) => t`Wrapped ${year} 🎉`,
-  yourYearWrapped: (year: number | string) => t`Your ${year} Wrapped`,
-  letsLookBackAtYourYearInNotesnook: () =>
-    t`Let's look back at your year in Notesnook`,
-  youCreated: () => t`You created`,
-  notesThisYear: () => t`notes this year`,
-  wrappedNotesSubtext: () =>
-    t`ideas, thoughts, memories. 100% encrypted. 100% yours.`,
-  youWroteATotalOf: () => t`You wrote a total of`,
-  wordsThisYear: () => t`words this year`,
-  thatsAlmostTheLengthOfAShortNovel: () =>
-    t`That's almost the length of a short novel!`,
-  yourMostProductiveMonthWas: () => t`Your most productive month was`,
-  yourFavoriteDayToWriteWas: () => t`Your favorite day to write was`,
-  notesPerMonth: () => t`Notes per month`,
-  wordsWritten: () => t`Words written`,
-  funFactsOfTheYear: () => t`Fun facts of the year`,
-  generatedLocallyOnDevice: () => t`Generated 100% locally on your device.`,
-  shareWithFriendsButton: () => t`Share with friends`,
   // Reminders
   orderSummary: () => t`Order summary`,
   enterDiscountCode: () => t`Enter discount code`,
@@ -2953,7 +2901,6 @@ Continue without attachments?`,
 
   // Checkout, Recovery & Navigation
   startYourJourney: () => t`Start your journey`,
-  goBackToApp: () => t`Go back to app`,
   recoveryKeyRequired: () => t`Recovery key is required to reset password.`,
   couldNotResetAccountPassword: () => t`Could not reset account password.`,
 
@@ -3138,7 +3085,6 @@ Continue without attachments?`,
     0: () => t`Click here`,
     1: () => t`to directly claim the promotion.`
   },
-  wrappedTitle: (year: number | string) => t`🎉 Wrapped ${year}`,
   huzzah: () => t`Huzzah!`,
   notice: () => t`Notice`,
   notice2: () => t`Notice 2`,
@@ -3153,34 +3099,7 @@ Continue without attachments?`,
   couldNotUnwrapKey: () => t`Could not unwrap key.`,
   passwordIsRequired: () => t`Password is required.`,
   wrongPassword: () => t`Wrong password.`,
-  scrollDownToExplore: () => t`Scroll down to explore`,
-  thats: () => t`That's`,
-  wrappedIdeas: () => t`ideas`,
-  wrappedThoughts: () => t`thoughts`,
-  wrappedMemories: () => t`memories.`,
-  hundredPercentEncrypted: () => t`100% encrypted.`,
-  hundredPercentYours: () => t`100% yours.`,
-  notesnookWrappedYear: (year: number | string) => t`NOTESNOOK WRAPPED ${year}`,
-  yourLongestNoteWas: () => t`Your longest note was`,
-  wordsCount: (count: number) =>
-    plural(count, {
-      one: `# word`,
-      other: `# words`
-    }),
-  yourLargestAttachmentWas: () => t`Your largest attachment was`,
   starsCount: (count: string | number) => t`${count} stars`,
-  tagsYourFavorites: (count: number) =>
-    plural(count, {
-      one: `tag, your favorite`,
-      other: `tags, your favorites`
-    }),
-  notebooksYourFavorites: (count: number) =>
-    plural(count, {
-      one: `notebook, your favorite`,
-      other: `notebooks, your favorites`
-    }),
-  filesTotaling: (storage: string) => t`files totaling ${storage}`,
-  yourLargestNoteWas: () => t`Your largest note was`,
   addHashTag: (tag: string) => t`Add #${tag}`,
   attachingFilesCount: (count: number) =>
     plural(count, {

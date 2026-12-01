@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { featureRestrictionMessage } from "../../services/feature-restriction";
 import { isImage, RequestOptions, hosts } from "@notesnook/core";
 import { PermissionsAndroid, Platform } from "react-native";
 import RNFetchBlob from "react-native-blob-util";
@@ -209,7 +210,7 @@ export async function uploadFile(
     if (!featureResult.isAllowed) {
       ToastManager.show({
         heading: strings.fileTooLarge(),
-        message: featureResult.error,
+        message: featureRestrictionMessage(featureResult),
         type: "error"
       });
       return false;

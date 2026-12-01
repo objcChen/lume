@@ -82,6 +82,7 @@ export type EditorController = {
   selectionChange: (editor: Editor) => void;
   titleChange: (title: string) => void;
   contentChange: (editor: Editor, ignoreEdit?: boolean) => void;
+  applyAssistantEdit: (editor: Editor, apply: () => void) => () => Promise<void>;
   scroll: (event: React.UIEvent<HTMLDivElement, UIEvent>) => void;
   title: string;
   setTitle: React.Dispatch<React.SetStateAction<string>>;
@@ -91,6 +92,7 @@ export type EditorController = {
   content: MutableRefObject<string | null>;
   onUpdate: () => void;
   bindSharedEditor: (editor: Editor) => void;
+  detachSharedDocument: () => void;
   reportSharedInput: () => void;
   titlePlaceholder: string;
   openLink: (url: string) => boolean;
@@ -147,6 +149,7 @@ export function useEditorController({
   const hasRestored = useRef(false);
   const sharedDocument = useRef<SharedDocument>();
   const sharedNoteId = useRef<string>();
+  const assistantSharedUpdates = useRef<Array<() => Promise<boolean>>>();
 
   const detachSharedDocument = useCallback(() => {
     sharedDocument.current?.destroy();
@@ -336,6 +339,45 @@ export function useEditorController({
     [countWords]
   );
 
+  const applyAssistantEdit = useCallback((editor: Editor, apply: () => void) => {
+    const { id, session } = tabRef.current;
+    const noteId = session?.noteId;
+    const sessionId = globalThis.sessionId;
+    if (editorControllers[id]?.loading)
+      throw new Error("笔记仍在加载，请稍后重试。");
+    const shared = !!noteId && sharedNoteId.current === noteId && !!sharedDocument.current;
+    const status = useSharedHeader.getState();
+    if (!shared && status.shared && status.noteId === noteId)
+      throw new Error("共享笔记正在加载，请稍后重试。");
+
+    const updates: Array<() => Promise<boolean>> = [];
+    assistantSharedUpdates.current = shared ? updates : undefined;
+    try {
+      apply();
+    } finally {
+      assistantSharedUpdates.current = undefined;
+    }
+    if (timers.current.change !== null) clearTimeout(timers.current.change);
+    const html = editor.getHTML();
+    htmlContentRef.current = html;
+    countWords(0);
+    post(EditorEvents.contentchange, undefined, id, noteId);
+
+    return async () => {
+      if (editor.isDestroyed || editor.getHTML() !== html ||
+          sessionId !== globalThis.sessionId ||
+          useTabStore.getState().currentTab !== id ||
+          tabRef.current.session?.noteId !== noteId)
+        throw new Error("笔记已有更新，请重新打开笔记 AI。");
+      const saved = shared
+        ? updates.length > 0 && (await Promise.all(updates.map((send) => send()))).every(Boolean)
+        : await postAsyncWithTimeout<boolean>(
+            EditorEvents.commitContent, { html }, id, noteId, sessionId, 15000
+          );
+      if (!saved) throw new Error("修改尚未保存，请重试。");
+    };
+  }, [countWords]);
+
   const scroll = useCallback(
     (_event: React.UIEvent<HTMLDivElement, UIEvent>) => {
       if (!hasRestored.current) return;
@@ -412,9 +454,13 @@ export function useEditorController({
           const noteId = value.noteId as string;
           const tabId = tabRef.current.id;
           const session = globalThis.sessionId;
+          function sendUpdate(update: string, updateId: string) {
+            if (globalThis.sessionId !== session) return Promise.resolve(false);
+            return postAsyncWithTimeout<boolean>(EditorEvents.sharedUpdate, { key: state!.key, updateId, update }, tabId, noteId, session, 15000);
+          }
           function deliver(update: string, updateId: string = crypto.randomUUID()) {
             if (globalThis.sessionId !== session) return;
-            void postAsyncWithTimeout(EditorEvents.sharedUpdate, { key: state!.key, updateId, update }, tabId, noteId, session, 15000)
+            void sendUpdate(update, updateId)
               .then((saved) => {
                 if (!saved) logger("warn", "Shared document update could not be saved");
               })
@@ -422,7 +468,10 @@ export function useEditorController({
           }
           const onLocalUpdate = (update: string) => {
             reportSharedInput();
-            deliver(update);
+            if (assistantSharedUpdates.current) {
+              const updateId = crypto.randomUUID();
+              assistantSharedUpdates.current.push(() => sendUpdate(update, updateId));
+            } else deliver(update);
           };
           sharedNoteId.current = noteId;
           sharedDocument.current = new SharedDocument(editor, state.key, state.seed, state.updates, onLocalUpdate, (title) => {
@@ -593,6 +642,7 @@ export function useEditorController({
     scrollIntoView: (id: string) => scrollIntoViewById(id),
     scrollToSearchResult: scrollToSearchResult,
     contentChange,
+    applyAssistantEdit,
     selectionChange,
     titleChange,
     scroll,
@@ -609,6 +659,7 @@ export function useEditorController({
     openLink,
     onUpdate: onUpdate,
     bindSharedEditor,
+    detachSharedDocument,
     reportSharedInput,
     countWords,
     copyToClipboard,

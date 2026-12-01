@@ -1604,10 +1604,6 @@ msgstr "Por"
 msgid "By joining you agree to our"
 msgstr "Ao participar, você concorda com nossos"
 
-#: src/strings.ts:87
-msgid "By signing up, you agree to our "
-msgstr "Ao se cadastrar, você concorda com nossos "
-
 #: src/strings.ts:2130
 msgid "Callout"
 msgstr "Destaque"
@@ -4166,10 +4162,6 @@ msgstr ""
 "Se você não recebeu um e-mail nosso ou o link de confirmação não\n"
 "            está funcionando,"
 
-#: src/strings.ts:206
-msgid "If you want to ask something in general or need some assistance, we would suggest that you"
-msgstr "Se quiser perguntar algo em geral ou precisar de ajuda, sugerimos que você"
-
 #: src/strings.ts:2999
 msgid "Ignore"
 msgstr "Ignorar"
@@ -4459,18 +4451,6 @@ msgstr "itens"
 #: src/strings.ts:1962
 msgid "Join community"
 msgstr "Participar da comunidade"
-
-#: src/strings.ts:207
-msgid "join our community on Discord."
-msgstr "participe da nossa comunidade no Discord."
-
-#: src/strings.ts:1181
-msgid "Join our Discord server"
-msgstr "Entre no nosso servidor do Discord"
-
-#: src/strings.ts:1183
-msgid "Join our Discord server to chat with other users and the team"
-msgstr "Entre no nosso servidor do Discord para conversar com outros usuários e com a equipe"
 
 #: src/strings.ts:1173
 msgid "Join our Telegram group"
@@ -8128,6 +8108,10 @@ msgstr "Este erro geralmente significa que o índice de busca está corrompido."
 msgid "This feature is not available on this plan."
 msgstr "Este recurso não está disponível neste plano."
 
+#: src/strings.ts:915
+msgid "This feature is unavailable for this account."
+msgstr "Este recurso não está disponível para esta conta."
+
 #: src/strings.ts:1768
 msgid "This image cannot be previewed"
 msgstr "Não é possível visualizar esta imagem"
@@ -8935,10 +8919,6 @@ msgstr "Oferecemos várias maneiras de mantê-lo organizado. O único limite é 
 msgid "We require credit card details to fight abuse and to make it seamless for you to upgrade. Your credit card is NOT charged until your free trial ends and your subscription starts. You will be notified via email of the upcoming charge before your trial ends."
 msgstr "Pedimos os dados do cartão de crédito para combater abusos e tornar o upgrade mais simples para você. Seu cartão NÃO é cobrado até o fim do teste gratuito e o início da assinatura. Você será avisado por e-mail sobre a cobrança antes do fim do teste."
 
-#: src/strings.ts:2644
-msgid "We value your feedback so join us on Discord and share your experiences and ideas."
-msgstr "Valorizamos seu feedback, então junte-se a nós no Discord e compartilhe suas experiências e ideias."
-
 #: src/strings.ts:1068
 msgid "We will send you occasional promotional offers & product updates on your email (sent once every month)."
 msgstr "Enviaremos ocasionalmente ofertas promocionais e novidades do produto por e-mail (uma vez por mês)."
@@ -9105,10 +9085,6 @@ msgstr "Ontem, {time}"
 msgid "You already have a Notesnook subscription. You can change your plan from Settings > Subscription details."
 msgstr "Você já possui uma assinatura do Notesnook. Você pode alterar seu plano em Configurações > Detalhes da assinatura."
 
-#: src/strings.ts:92
-msgid "You also agree to receive marketing emails from us which you can opt-out of from app settings."
-msgstr "Você também concorda em receber nossos e-mails de marketing, que podem ser desativados nas configurações do app."
-
 #: src/strings.ts:2371
 msgid "You are already subscribed to this plan."
 msgstr "Você já assina este plano."
@@ -9191,22 +9167,8 @@ msgid "You can swipe left anywhere in the app to start a new note."
 msgstr "Você pode deslizar para a esquerda em qualquer lugar do app para começar uma nova nota."
 
 #: src/strings.ts:1872
-msgid ""
-"You can track your bug report at [{url}]({url}).\n"
-"\n"
-"Please note that we will respond to your bug report on the link above. **We recommend that you save the above link for later reference.**\n"
-"\n"
-"If your issue is critical (e.g. notes not syncing, crashes etc.), please [join our Discord community](https://go.notesnook.com/discord) for one-to-one support."
-msgstr ""
-"You can track your bug report at [{url}]({url}).\n"
-"\n"
-"Please note that we will respond to your bug report on the link above. **We recommend that you save the above link for later reference.**\n"
-"\n"
-"If your issue is critical (e.g. notes not syncing, crashes etc.), please [join our Discord community](https://go.notesnook.com/discord) for one-to-one support.Você pode acompanhar seu relatório de bug em [{url}]({url}).\n"
-"\n"
-"Observe que responderemos ao seu relatório no link acima. **Recomendamos salvar esse link para consultar depois.**\n"
-"\n"
-"Se o seu problema for crítico (por exemplo, notas não sincronizando, travamentos etc.), [entre na nossa comunidade do Discord](https://go.notesnook.com/discord) para atendimento individual."
+msgid "You can track your bug report at [{url}]({url}).\n\nPlease note that we will respond to your bug report on the link above. **We recommend that you save the above link for later reference.**"
+msgstr "Você pode acompanhar seu relatório de bug em [{url}]({url}).\n\nObserve que responderemos ao seu relatório no link acima. **Recomendamos salvar esse link para consultar depois.**"
 
 #: src/strings.ts:1881
 msgid ""

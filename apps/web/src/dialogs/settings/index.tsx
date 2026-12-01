@@ -30,7 +30,6 @@ import {
   Documentation,
   Editor,
   Import,
-  Legal,
   Loading,
   Notification,
   PasswordAndAuth,
@@ -38,9 +37,7 @@ import {
   Pro,
   Servers,
   ShieldLock,
-  Sync,
-  Inbox,
-  CircleEmpty
+  Sync
 } from "../../components/icons";
 import NavigationItem from "../../components/navigation-menu/navigation-item";
 import { FlexScrollContainer } from "../../components/scroll-container";
@@ -66,23 +63,17 @@ import { ImporterSettings } from "./importer-settings";
 import { VaultSettings } from "./vault-settings";
 import { PrivacySettings } from "./privacy-settings";
 import { EditorSettings } from "./editor-settings";
-import {
-  AboutSettings,
-  LegalSettings,
-  SupportSettings
-} from "./other-settings";
+import { AboutSettings, SupportSettings } from "./other-settings";
+import { openModelSettings } from "../../components/assistant";
 import { AppearanceSettings } from "./appearance-settings";
 import { debounce, useIsFeatureAvailable, usePromise } from "@notesnook/common";
-import { SubscriptionSettings } from "./subscription-settings";
 import { ScopedThemeProvider } from "../../components/theme-provider";
 import { AppLockSettings } from "./app-lock-settings";
 import { BaseDialogProps, DialogManager } from "../../common/dialog-manager";
 import { ServersSettings } from "./servers-settings";
 import { strings } from "@notesnook/intl";
 import { mdToHtml } from "../../utils/md";
-import { InboxSettings } from "./inbox-settings";
 import { withFeatureCheck } from "../../common";
-import { NotesnookCircleSettings } from "./notesnook-circle-settings";
 import { hashNavigate } from "../../navigation";
 
 type SettingsDialogProps = BaseDialogProps<false> & {
@@ -96,12 +87,6 @@ const sectionGroups: SectionGroup[] = [
     sections: [
       { key: "profile", title: strings.profile(), icon: Account },
       {
-        key: "subscription",
-        title: strings.subDetails(),
-        icon: Pro,
-        isHidden: () => !useUserStore.getState().isLoggedIn
-      },
-      {
         key: "auth",
         title: strings.authentication(),
         icon: PasswordAndAuth,
@@ -111,18 +96,6 @@ const sectionGroups: SectionGroup[] = [
         key: "sync",
         title: strings.sync(),
         icon: Sync,
-        isHidden: () => !useUserStore.getState().isLoggedIn
-      },
-      {
-        key: "circle",
-        title: strings.notesnookCircle(),
-        icon: CircleEmpty,
-        isHidden: () => !useUserStore.getState().isLoggedIn
-      },
-      {
-        key: "inbox",
-        title: strings.inbox(),
-        icon: Inbox,
         isHidden: () => !useUserStore.getState().isLoggedIn
       }
     ]
@@ -145,7 +118,8 @@ const sectionGroups: SectionGroup[] = [
         title: strings.notifications(),
         icon: Notification
       },
-      { key: "servers", title: strings.servers(), icon: Servers }
+      { key: "servers", title: strings.servers(), icon: Servers },
+      { key: "models", title: "模型", icon: Servers }
     ]
   },
   {
@@ -169,14 +143,13 @@ const sectionGroups: SectionGroup[] = [
     key: "other",
     title: strings.other(),
     sections: [
-      { key: "legal", title: strings.legal(), icon: Legal },
-      { key: "support", title: strings.helpAndSupport(), icon: Documentation },
+      { key: "support", title: "调试", icon: Documentation },
       { key: "about", title: strings.about(), icon: About }
     ]
   }
 ];
 
-const SettingsGroups = [
+const SettingsGroups: SettingsGroup[] = [
   ...ProfileSettings,
   ...AuthenticationSettings,
   ...SyncSettings,
@@ -190,13 +163,32 @@ const SettingsGroups = [
   ...VaultSettings,
   ...PrivacySettings,
   ...EditorSettings,
-  ...LegalSettings,
   ...SupportSettings,
   ...AboutSettings,
-  ...SubscriptionSettings,
   ...ServersSettings,
-  ...InboxSettings,
-  ...NotesnookCircleSettings
+  {
+    key: "models",
+    section: "models",
+    header: "模型",
+    settings: [
+      {
+        key: "model-api",
+        title: "模型",
+        description: "配置模型 API",
+        components: [
+          {
+            type: "button",
+            title: "打开",
+            variant: "secondary",
+            action: () => {
+              SettingsDialog.close();
+              queueMicrotask(openModelSettings);
+            }
+          }
+        ]
+      }
+    ]
+  }
 ];
 
 // Thoughts:

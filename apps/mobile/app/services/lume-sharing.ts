@@ -22,6 +22,7 @@ export type SharedUpdate = { id: string; cipher: string };
 export type SharedSeed = { title: string; html: string };
 export type SharedEditorState = {
   key: string;
+  version: string;
   seed: SharedSeed;
   updates: string[];
 };
@@ -184,7 +185,22 @@ async function persist(data: Cache) {
   await db.storage().write(`${storageKey}:${data.account}`, encrypted);
 }
 
+export function getLumeSharedNotes() {
+  const account = lumeShareAccount();
+  const ids = account && cache?.account === account
+    ? Object.keys(useLumeSharing.getState().noteIds)
+    : [];
+  return db.notes.exportable.where((eb) =>
+    ids.length ? eb("notes.id", "in", ids) : eb.val(false)
+  );
+}
+
 function showIndicators(data: Cache) {
+  const activeShares = new Set(
+    data.shares
+      .filter((share) => share.role === "editor" || share.members.length > 0)
+      .map((share) => share.id)
+  );
   useLumeSharing.setState((state) => ({
     notebookIds: Object.fromEntries(
       data.shares
@@ -192,7 +208,9 @@ function showIndicators(data: Cache) {
         .map((share) => [notebookId(share), true])
     ),
     noteIds: Object.fromEntries(
-      Object.keys(data.notes).map((id) => [id, true])
+      Object.entries(data.notes)
+        .filter(([, note]) => activeShares.has(note.shareId))
+        .map(([id]) => [id, true])
     ),
     changed: state.changed + 1
   }));
@@ -371,6 +389,10 @@ export async function shareLumeItem(item: Note | Notebook, username: string) {
   });
 }
 
+function shareVersion(entry: Track) {
+  return JSON.stringify([entry.revision, entry.cursor, entry.pending.map(({ id }) => id)]);
+}
+
 export async function sharedEditorState(
   noteId: string
 ): Promise<SharedEditorState | undefined> {
@@ -382,6 +404,7 @@ export async function sharedEditorState(
   const share = data.shares.find((share) => share.id === entry.shareId);
   if (!share) return;
   const key = await shareKey(share);
+  const version = shareVersion(entry);
   const updates = await Promise.all(
     [...entry.received, ...entry.pending].map((update) =>
       unseal(key, update.cipher)
@@ -390,6 +413,7 @@ export async function sharedEditorState(
   assertAccount(account);
   return {
     key: `${entry.shareId}/${entry.entryId}`,
+    version,
     seed: entry.seed,
     updates
   };
@@ -399,7 +423,9 @@ export async function saveSharedUpdate(
   noteId: string,
   documentKey: string,
   updateId: string,
-  update: string
+  update: string,
+  expectedVersion?: string,
+  authorize?: () => boolean
 ) {
   if (!/^[0-9a-f-]{36}$/.test(updateId) || update.length > 180_000)
     throw new Error("共享更新过大或格式无效");
@@ -408,8 +434,9 @@ export async function saveSharedUpdate(
   return mutex.runExclusive(async () => {
     const data = await openCache(account);
     const entry = data.notes[noteId];
-    if (!entry || `${entry.shareId}/${entry.entryId}` !== documentKey)
-      return false;
+    if (!entry || `${entry.shareId}/${entry.entryId}` !== documentKey ||
+        (expectedVersion !== undefined && shareVersion(entry) !== expectedVersion) ||
+        (authorize && !authorize())) return false;
     const share = data.shares.find((share) => share.id === entry.shareId);
     if (!share) return false;
     if (
@@ -421,6 +448,8 @@ export async function saveSharedUpdate(
       id: updateId,
       cipher: await seal(await shareKey(share), update)
     };
+    if (authorize && !authorize()) return false;
+    assertAccount(account);
     entry.pending.push(pending);
     try {
       await persist(data);
@@ -430,6 +459,15 @@ export async function saveSharedUpdate(
     }
     return true;
   });
+}
+
+export async function commitAssistantSharedUpdate(
+  noteId: string,
+  state: Pick<SharedEditorState, "key" | "version">,
+  update: string,
+  authorize: () => boolean
+) {
+  return saveSharedUpdate(noteId, state.key, uuid(), update, state.version, authorize);
 }
 
 export function markLumeNoteEditing(noteId: string) {

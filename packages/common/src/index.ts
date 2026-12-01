@@ -21,3 +21,6 @@ export * from "./database.js";
 export * from "./utils/index.js";
 export * from "./hooks/index.js";
 export * from "./components/index.js";
+
+export const lumeAiIconPath =
+  "M19 1l1.25 2.75L23 5l-2.75 1.26L19 9l-1.26-2.74L15 5l2.74-1.25L19 1ZM9 4l2.5 5.5L17 12l-5.5 2.5L9 20l-2.5-5.5L1 12l5.5-2.5L9 4Zm10 11 1.25 2.74L23 19l-2.75 1.25L19 23l-1.26-2.75L15 19l2.74-1.26L19 15Z";

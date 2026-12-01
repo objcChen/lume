@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { featureRestrictionMessage } from "../../../services/feature-restriction";
 import { useThemeColors } from "@notesnook/theme";
 import * as React from "react";
 import { View } from "react-native";
@@ -69,7 +70,7 @@ export const Group = ({
       if (!featureAvailable?.isAllowed) {
         ToastManager.show({
           type: "info",
-          message: featureAvailable?.error || strings.featureNotAvailable()
+          message: featureRestrictionMessage(featureAvailable)
         });
         return;
       }
@@ -144,7 +145,7 @@ export const Group = ({
         if (!feature.isAllowed) {
           ToastManager.show({
             type: "info",
-            message: feature?.error
+            message: featureRestrictionMessage(feature)
           });
           return;
         }
@@ -171,7 +172,7 @@ export const Group = ({
         if (!feature.isAllowed) {
           ToastManager.show({
             type: "info",
-            message: feature?.error
+            message: featureRestrictionMessage(feature)
           });
           return;
         }

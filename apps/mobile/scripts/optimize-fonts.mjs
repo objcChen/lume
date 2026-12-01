@@ -170,7 +170,7 @@ if (!existsSync(GLYPH_MAP_OLD_PATH)) {
 }
 
 const glyphs = JSON.parse(await readFile(GLYPH_MAP_OLD_PATH, "utf-8"));
-const files = await fg("app/**/*.{js,jsx,ts,tsx}");
+const files = await fg("app/**/*.{js,jsx,ts,tsx}", { cwd: ROOT_DIR, absolute: true });
 const pattern = /.name="(.+?)"/gm;
 
 const glyphCodepoints = new Set();

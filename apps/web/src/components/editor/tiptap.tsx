@@ -73,12 +73,16 @@ import { ConfirmDialog } from "../../dialogs/confirm";
 import { strings } from "@notesnook/intl";
 import { handleInternalLink } from "../../common";
 import { db } from "../../common/db";
+import { NoteAssistant } from "../assistant/note-assistant";
 import { showToast } from "../../utils/toast";
+import { hasIntegratedSharing, useSharedNotes } from "../shared-notes/service";
+import { useSharedEditor } from "../shared-notes/use-shared-editor";
 
 export type OnChangeHandler = (
   content: () => string,
-  ignoreEdit: boolean
-) => void;
+  ignoreEdit: boolean,
+  saveImmediately?: boolean
+) => void | Promise<void>;
 type TipTapProps = {
   id: string;
   editorContainer: () => HTMLElement | undefined;
@@ -182,7 +186,7 @@ function TipTap(props: TipTapProps) {
     onAutoSaveDisabled,
     content,
     editorContainer,
-    readonly,
+    readonly: baseReadonly,
     nonce,
     downloadOptions,
     fontSize,
@@ -195,6 +199,16 @@ function TipTap(props: TipTapProps) {
     fontLigatures
   } = props;
 
+  const noteId = useEditorStore((store) => {
+    const session = store.getSession(id, ["default", "readonly"]);
+    return session?.note.id;
+  });
+  const shared = useSharedNotes((store) => !!noteId && !!store.notes[noteId]);
+  const loaded = useSharedNotes((store) => store.loaded);
+  const account = useUserStore((store) => store.user?.id);
+  const sharing = useRef(false);
+  sharing.current = !!noteId && (shared || noteId.startsWith("lume-"));
+  const readonly = baseReadonly || (!!noteId && !!account && hasIntegratedSharing() && !loaded);
   const autoSave = useRef(true);
   const { toolbarConfig } = useToolbarConfig();
   const features = useAreFeaturesAvailable([
@@ -334,7 +348,7 @@ function TipTap(props: TipTapProps) {
 
         const preventSave = transaction?.getMeta("preventSave") as boolean;
         const ignoreEdit = transaction.getMeta("ignoreEdit") as boolean;
-        if (ignoreEdit || preventSave || !editor.isEditable || !onChange)
+        if (sharing.current || ignoreEdit || preventSave || !editor.isEditable || !onChange)
           return;
 
         if (!autoSave.current) return;
@@ -507,6 +521,12 @@ function TipTap(props: TipTapProps) {
     [tiptapOptions]
   );
 
+  const collaboration = useSharedEditor(editor, id, noteId, shared && !readonly);
+  useLayoutEffect(() => {
+    const editable = !readonly && (!sharing.current || collaboration.ready);
+    if (editor.isEditable !== editable) editor.setEditable(editable, false);
+  }, [editor, readonly, collaboration.ready, shared, noteId]);
+
   useEffect(() => {
     function onClick(e: MouseEvent) {
       if (e.target !== editor.view.dom || !editor.state.selection.empty) return;
@@ -574,15 +594,40 @@ function TipTap(props: TipTapProps) {
             else if (e.deltaY < 0) scrollcontainer.scrollLeft -= 100;
           }}
         >
+          <NoteAssistant
+            editor={editor}
+            sessionId={id}
+            persist={() => {
+              if (sharing.current) return collaboration.persist();
+              const html = getHTMLFromFragment(
+                editor.state.doc.content,
+                editor.schema
+              );
+              return onChange?.(() => html, false, true);
+            }}
+          />
           <Toolbar
-            familyNotes={familyNoteAccess(() => {
-              const session = useEditorStore.getState().getActiveSession(["default"]);
-              const userId = useUserStore.getState().user?.id;
-              if (!userId || !session || session.id !== id || isLockedSession(session) ||
-                  session.needsHydration || editor.isDestroyed || !editor.isEditable)
-                return;
-              return { userId, noteId: session.note.id };
-            }, db, async () => (await isFeatureAvailable("tags")).isAllowed)}
+            familyNotes={familyNoteAccess(
+              () => {
+                const session = useEditorStore
+                  .getState()
+                  .getActiveSession(["default"]);
+                const userId = useUserStore.getState().user?.id;
+                if (
+                  !userId ||
+                  !session ||
+                  session.id !== id ||
+                  isLockedSession(session) ||
+                  session.needsHydration ||
+                  editor.isDestroyed ||
+                  !editor.isEditable
+                )
+                  return;
+                return { userId, noteId: session.note.id };
+              },
+              db,
+              async () => (await isFeatureAvailable("tags")).isAllowed
+            )}
             editor={editor}
             location={"top"}
             sx={{

@@ -57,6 +57,15 @@ struct NotesWidgetEntryView : View {
 }
 
 @main
+struct LumeWidgets: WidgetBundle {
+  var body: some Widget {
+    NotesWidget()
+    if #available(iOSApplicationExtension 17.0, *) {
+      ClipboardWidget()
+    }
+  }
+}
+
 struct NotesWidget: Widget {
   let kind: String = "NotesWidget"
 

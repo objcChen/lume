@@ -25,18 +25,21 @@ const buildFiles = [
   `${buildRoot}/build/`,
   `!${buildRoot}/build/screenshots\${/*}`,
   `!${buildRoot}/build/banner.jpg`,
-  `!${buildRoot}/build/*.ico`,
-  `!${buildRoot}/build/*.png`
+  `!${buildRoot}/build/*.ico`
 ];
 
 const productName = process.env.NN_PRODUCT_NAME || "Lume";
-const appId = process.env.NN_APP_ID || "org.streetwriters.notesnook";
+const appId = process.env.NN_APP_ID || "cn.objchen.lume";
 const outputDir = process.env.NN_OUTPUT_DIR || "output";
 const linuxExecutableName = process.env.NN_PRODUCT_NAME
   ? process.env.NN_PRODUCT_NAME.toLowerCase().replace(/\s+/g, "-")
   : "lume";
 const year = new Date().getFullYear();
 const isBeta = pkg.version.includes("-beta");
+const adHocMac = process.env.NN_MAC_ADHOC === "1";
+const macEntitlements = adHocMac
+  ? "assets/entitlements.mac.adhoc.plist"
+  : "assets/entitlements.mac.plist";
 
 /**
  * @type {import("app-builder-lib").Configuration}
@@ -98,8 +101,8 @@ module.exports = {
   afterPack: "./scripts/removeLocales.js",
   protocols: [{ name: productName, schemes: ["nn"] }],
   mac: {
-    bundleVersion: "240",
-    minimumSystemVersion: "10.12.0",
+    bundleVersion: "241",
+    minimumSystemVersion: "12.0.0",
     target: [
       {
         target: "dmg",
@@ -114,11 +117,12 @@ module.exports = {
     darkModeSupport: true,
     type: "distribution",
     hardenedRuntime: true,
-    entitlements: "assets/entitlements.mac.plist",
-    entitlementsInherit: "assets/entitlements.mac.plist",
+    entitlements: macEntitlements,
+    entitlementsInherit: macEntitlements,
     gatekeeperAssess: false,
     icon: "assets/icons/app.icns",
-    notarize: true
+    notarize: !adHocMac,
+    ...(adHocMac ? { identity: "-" } : {})
   },
   dmg: {
     contents: [

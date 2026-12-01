@@ -22,22 +22,17 @@ import { Box, Button, Flex, Image, Text } from "@theme-ui/components";
 import {
   Note,
   StarOutline,
+  LumeAI,
+  ClipboardOutline,
   Monographs,
   Trash,
   Settings,
   Notebook2,
   Tag2,
   Topic,
-  DarkMode,
-  LightMode,
-  Login,
   Circle,
   Icon,
   Reminders,
-  User,
-  Pro,
-  Documentation,
-  Logout,
   Reset,
   Rename,
   ExpandSidebar,
@@ -51,10 +46,9 @@ import {
   InternalLink,
   ClearTrash
 } from "../icons";
-import { SortableNavigationItem } from "./navigation-item";
+import NavigationItem, { SortableNavigationItem } from "./navigation-item";
 import {
   getCurrentPath,
-  hardNavigate,
   hashNavigate,
   navigate,
   NavigationEvents
@@ -63,8 +57,6 @@ import { db } from "../../common/db";
 import { isMobile } from "../../hooks/use-mobile";
 import { useStore as useAppStore } from "../../stores/app-store";
 import { useStore as useUserStore } from "../../stores/user-store";
-import { useStore as useThemeStore } from "../../stores/theme-store";
-import { useStore as useSettingStore } from "../../stores/setting-store";
 import { useStore as useNoteStore } from "../../stores/note-store";
 import { useStore as useReminderStore } from "../../stores/reminder-store";
 import { useStore as useMonographStore } from "../../stores/monograph-store";
@@ -100,27 +92,30 @@ import { showToast } from "../../utils/toast";
 import { strings } from "@notesnook/intl";
 import Tags from "../../views/tags";
 import { Notebooks } from "../../views/notebooks";
-import { UserProfile } from "../../dialogs/settings/components/user-profile";
 import {
   checkFeature,
   createSetDefaultHomepageMenuItem,
-  logout,
   withFeatureCheck
 } from "../../common";
+import { SidebarNotebooks } from "./notebooks";
+import { UpcomingReminders } from "./upcoming-reminders";
 import { TabItem } from "./tab-item";
+import Dialog from "../dialog";
+import { CloudClipboardSettings } from "../../dialogs/settings/components/cloud-clipboard";
+import { openAssistant } from "../assistant";
+import { SharedNotes } from "../shared-notes";
+import { SharePeople } from "../shared-notes/actions";
+import { hasIntegratedSharing } from "../shared-notes/service";
 import { Freeze } from "react-freeze";
 import { CREATE_BUTTON_MAP } from "../../common";
 import { useStore as useNotebookStore } from "../../stores/notebook-store";
 import { useStore as useTagStore } from "../../stores/tag-store";
 import { showSortMenu } from "../group-header";
-import { BuyDialog } from "../../dialogs/buy-dialog";
 import {
   FeatureResult,
   isFeatureAvailable,
   useIsFeatureAvailable
 } from "@notesnook/common";
-import { isUserSubscribed } from "../../hooks/use-is-user-premium";
-import { shouldShowWrapped } from "../../utils/should-show-wrapped";
 import { writeToClipboard } from "../../utils/clipboard";
 import Config from "../../utils/config";
 
@@ -322,7 +317,8 @@ function NavigationMenu({
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
-            mx: 1
+            mx: 1,
+            mb: IS_DESKTOP_APP ? 3 : 1
           }}
         >
           <Flex
@@ -366,61 +362,18 @@ function NavigationMenu({
                 <ExpandSidebar size={13} color="icon" />
               </Button>
             ) : null}
-            <NavigationDropdown />
+            <Button
+              variant="secondary"
+              title={settings.title}
+              aria-label={settings.title}
+              sx={{ p: 1, bg: "transparent" }}
+              onClick={() => hashNavigate(settings.path)}
+            >
+              <Settings size={16} color="icon" />
+            </Button>
           </Flex>
         </Flex>
       )}
-      <Flex
-        sx={{
-          justifyContent: isCollapsed ? "center" : "space-between",
-          alignItems: "center",
-          borderTop: "1px solid var(--separator)",
-          borderBottom: "1px solid var(--separator)",
-          mt: 1,
-          mb: 1,
-          px: 1,
-          py: 1
-        }}
-      >
-        <Flex
-          sx={{
-            flexDirection: isCollapsed ? "column" : "row",
-            alignItems: isCollapsed ? "stretch" : "center",
-            gap: "small",
-            flex: 1
-          }}
-        >
-          {tabs.map((tab) => (
-            <TabItem
-              key={tab.id}
-              data-test-id={`tab-${tab.id}`}
-              title={tab.title}
-              icon={tab.icon}
-              selected={currentTab.id === tab.id}
-              onClick={() => {
-                if (isNavPaneCollapsed) setExpanded(true);
-                setNavigationTab(tab.id);
-              }}
-            />
-          ))}
-        </Flex>
-        {!isCollapsed && currentTab.actions.length > 0 ? (
-          <Flex sx={{ alignItems: "center" }}>
-            {currentTab.actions.map((action) => (
-              <Button
-                key={action.id}
-                variant="secondary"
-                sx={{ p: 1, bg: "transparent" }}
-                onClick={action.onClick}
-                title={action.title}
-                data-test-id={action.id}
-              >
-                <action.icon size={13} color="icon" />
-              </Button>
-            ))}
-          </Flex>
-        ) : null}
-      </Flex>
 
       <Flex
         id="navigation-menu"
@@ -455,11 +408,15 @@ function NavigationMenu({
             suppressScrollX={true}
           >
             <Flex sx={{ flexDirection: "column", px: 1, gap: [1, 1, "small"] }}>
+              {!isCollapsed && (
+                <SidebarNotebooks
+                  collapse={() => isNavPaneCollapsed && setExpanded(false)}
+                />
+              )}
               <Routes
                 isCollapsed={isCollapsed}
                 collapse={() => isNavPaneCollapsed && setExpanded(false)}
               />
-              <FamilyNotesEntry collapsed={isCollapsed} />
               <Colors
                 isCollapsed={isCollapsed}
                 collapse={() => isNavPaneCollapsed && setExpanded(false)}
@@ -473,28 +430,121 @@ function NavigationMenu({
                 isCollapsed={isCollapsed}
                 collapse={() => isNavPaneCollapsed && setExpanded(false)}
               />
+              {!isCollapsed && <UpcomingReminders />}
             </Flex>
           </FlexScrollContainer>
         </Freeze>
       </Flex>
-      {currentTab.id === "home" && !isCollapsed && shouldShowWrapped() ? (
-        <Button
-          variant="accent"
-          sx={{ m: 2 }}
-          onClick={() => {
-            hardNavigate("/wrapped");
+      <Flex
+        sx={{
+          justifyContent: isCollapsed ? "center" : "space-between",
+          alignItems: "center",
+          borderTop: "1px solid var(--separator)",
+          borderBottom: "1px solid var(--separator)",
+          mt: 1,
+          mb: 1,
+          px: 1,
+          py: 1
+        }}
+      >
+        <Flex
+          sx={{
+            flexDirection: isCollapsed ? "column" : "row",
+            alignItems: isCollapsed ? "stretch" : "center",
+            gap: "small",
+            flex: 1
           }}
         >
-          {strings.wrappedTitle(new Date().getFullYear())}
-        </Button>
-      ) : null}
+          {tabs
+            .filter((tab) => tab.id !== "notebooks")
+            .map((tab) => (
+              <TabItem
+                key={tab.id}
+                data-test-id={`tab-${tab.id}`}
+                title={tab.title}
+                icon={tab.icon}
+                selected={currentTab.id === tab.id}
+                onClick={() => {
+                  if (isNavPaneCollapsed) setExpanded(true);
+                  setNavigationTab(tab.id);
+                }}
+              />
+            ))}
+          <Button
+            variant="secondary"
+            title={CREATE_BUTTON_MAP.notebooks.title}
+            aria-label={CREATE_BUTTON_MAP.notebooks.title}
+            sx={{ p: 1, bg: "transparent" }}
+            onClick={CREATE_BUTTON_MAP.notebooks.onClick}
+          >
+            <Plus size={16} color="icon" />
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={openAssistant}
+            aria-label="Lume AI"
+            title="Lume AI"
+            sx={{ p: 1, bg: "transparent" }}
+          >
+            <LumeAI size={16} color="accent" />
+          </Button>
+          {IS_DESKTOP_APP && <DrawerClipboard />}
+        </Flex>
+        {!isCollapsed && currentTab.actions.length > 0 ? (
+          <Flex sx={{ alignItems: "center" }}>
+            {currentTab.actions.map((action) => (
+              <Button
+                key={action.id}
+                variant="secondary"
+                sx={{ p: 1, bg: "transparent" }}
+                onClick={action.onClick}
+                title={action.title}
+                data-test-id={action.id}
+              >
+                <action.icon size={13} color="icon" />
+              </Button>
+            ))}
+          </Flex>
+        ) : null}
+      </Flex>
     </ScopedThemeProvider>
   );
 }
 export default React.memo(NavigationMenu);
 
+function DrawerClipboard() {
+  const account = useUserStore((state) => state.user?.id);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant="secondary"
+        aria-label="跨设备剪贴板"
+        title="跨设备剪贴板"
+        data-test-id="sidebar-clipboard"
+        sx={{ p: 1, bg: "transparent" }}
+        onClick={() => setOpen(true)}
+      >
+        <ClipboardOutline size={16} color="icon" />
+      </Button>
+      {open && (
+        <Dialog
+          isOpen
+          width={460}
+          title="跨设备剪贴板"
+          showCloseButton
+          onClose={() => setOpen(false)}
+        >
+          <CloudClipboardSettings key={account || "signed-out"} withTransfers />
+        </Dialog>
+      )}
+    </>
+  );
+}
+
 function FamilyNotesEntry({ collapsed }: { collapsed: boolean }) {
   const subject = useUserStore((store) => store.user?.id);
+  const [activeAccount, setActiveAccount] = useState<string>();
   const close = useRef<(() => void) | undefined>();
   const servers = Config.get<{ AUTH_HOST?: string; API_HOST?: string }>(
     "serverUrls"
@@ -510,17 +560,46 @@ function FamilyNotesEntry({ collapsed }: { collapsed: boolean }) {
     }
   });
 
+  if (subject && hasIntegratedSharing())
+    return (
+      <>
+        <NavigationItem
+          as="button"
+          style={{ border: 0, font: "inherit" }}
+          type="button"
+          icon={SharePeople}
+          title="共享"
+          aria-label="共享"
+          isCollapsed={collapsed}
+          onClick={() => setActiveAccount(subject)}
+        />
+        {activeAccount === subject && (
+          <SharedNotes
+            account={subject}
+            close={() => setActiveAccount(undefined)}
+          />
+        )}
+      </>
+    );
+
   if (!subject || location.protocol !== "https:" || !trusted) return null;
 
   return (
-    <Button
+    <NavigationItem
+      as="button"
+      style={{ border: 0, font: "inherit" }}
+      type="button"
       data-testid="family-shared-entry"
-      aria-label="家庭共享"
-      title="家庭共享"
+      aria-label="共享"
+      title="共享"
+      icon={SharePeople}
+      isCollapsed={collapsed}
       onClick={async () => {
         const modulePath = "/family-notes/host.js";
         try {
-          const { openFamilyNotes } = await import(/* @vite-ignore */ modulePath);
+          const { openFamilyNotes } = await import(
+            /* @vite-ignore */ modulePath
+          );
           if (useUserStore.getState().user?.id !== subject) return;
           close.current = openFamilyNotes(async (refresh: boolean) => {
             const token = await db.tokenManager.getAccessToken(
@@ -534,9 +613,7 @@ function FamilyNotesEntry({ collapsed }: { collapsed: boolean }) {
           showToast("error", "无法打开家庭共享。");
         }
       }}
-    >
-      {collapsed ? "共享" : "家庭共享"}
-    </Button>
+    />
   );
 }
 
@@ -547,24 +624,22 @@ function Routes({
   isCollapsed: boolean;
   collapse: () => void;
 }) {
-  const customizableSidebar = useIsFeatureAvailable("customizableSidebar");
   const hiddenRoutes = useAppStore((store) => store.hiddenRoutes);
-  const isLoggedIn = useUserStore((store) => store.isLoggedIn);
+  const context = { isCollapsed, collapse };
+  const route = (id: Route["id"]) => {
+    const item = routes.find((entry) => entry.id === id);
+    return item && !hiddenRoutes.includes(id) ? (
+      <RouteItem item={item} context={context} />
+    ) : null;
+  };
   return (
-    <ReorderableList
-      items={routes
-        .filter(
-          customizableSidebar?.isAllowed
-            ? (r) => !hiddenRoutes.includes(r.id)
-            : () => true
-        )
-        .filter((r) => (r.loginRequired ? isLoggedIn : true))}
-      orderKey={`sidebarOrder:routes`}
-      order={() => db.settings.getSideBarOrder("routes")}
-      onOrderChanged={(order) => db.settings.setSideBarOrder("routes", order)}
-      context={{ isCollapsed, collapse }}
-      renderItem={RouteItem}
-    />
+    <>
+      {route("reminders")}
+      <FamilyNotesEntry collapsed={isCollapsed} />
+      {route("favorites")}
+      {route("archive")}
+      {route("trash")}
+    </>
   );
 }
 
@@ -903,126 +978,6 @@ function ItemCount({ item }: { item: Route | Color | Notebook | Tag }) {
     })().then((c) => setCount(c || 0));
   }, [item, notes, trash, monographs, reminders]);
   return <Text variant="subBody">{count}</Text>;
-}
-
-function NavigationDropdown() {
-  const user = useUserStore((store) => store.user);
-  const profile = useSettingStore((store) => store.profile);
-  const theme = useThemeStore((store) => store.colorScheme);
-  const toggleNightMode = useThemeStore((store) => store.toggleColorScheme);
-  const setFollowSystemTheme = useThemeStore(
-    (store) => store.setFollowSystemTheme
-  );
-
-  const isSubscribed = useMemo(() => isUserSubscribed(user), [user]);
-
-  const notLoggedIn = Boolean(!user || !user.id);
-
-  return (
-    <Button
-      variant="secondary"
-      onClick={(e) => {
-        e.preventDefault();
-        Menu.openMenu(
-          [
-            {
-              type: "popup",
-              component: () => <UserProfile minimal />,
-              key: "profile"
-            },
-            {
-              type: "separator",
-              key: "sep"
-            },
-            {
-              type: "button",
-              title: strings.toggleDarkLightMode(),
-              key: "toggle-theme-mode",
-              icon: theme === "dark" ? LightMode.path : DarkMode.path,
-              onClick: () => {
-                setFollowSystemTheme(false);
-                toggleNightMode();
-              }
-            },
-            {
-              type: "button",
-              title: strings.upgradeToPro(),
-              icon: Pro.path,
-              key: "upgrade",
-              onClick: () => BuyDialog.show({}),
-              isHidden: notLoggedIn || isSubscribed
-            },
-            {
-              type: "button",
-              title: settings.title,
-              key: settings.id,
-              icon: settings.icon.path,
-              onClick: () => {
-                hashNavigate(settings.path);
-              }
-            },
-            {
-              type: "button",
-              title: strings.helpAndSupport(),
-              icon: Documentation.path,
-              key: "help-and-support",
-              onClick: () => {
-                window.open("https://notesnook.com/help/", "_blank");
-              }
-            },
-            {
-              type: "button",
-              title: strings.login(),
-              icon: Login.path,
-              key: "login",
-              isHidden: !notLoggedIn,
-              onClick: () => hardNavigate("/login")
-            },
-            {
-              type: "button",
-              title: strings.logout(),
-              icon: Logout.path,
-              key: "logout",
-              isHidden: notLoggedIn,
-              onClick: () => logout()
-            }
-          ],
-          {
-            position: {
-              target: e.currentTarget,
-              location: "below",
-              yOffset: 5
-            }
-          }
-        );
-      }}
-      data-test-id="profile-dropdown"
-      sx={{
-        bg: "background-secondary",
-        size: 26,
-        borderRadius: 80,
-        cursor: "pointer",
-        position: "relative",
-        border: "1px solid var(--border)",
-        alignItems: "center",
-        p: 0
-      }}
-    >
-      {!user || !user.id || !profile?.profilePicture ? (
-        <User size={14} color="icon" />
-      ) : (
-        <Image
-          sx={{
-            width: "100%",
-            height: "100%",
-            objectFit: "contain",
-            borderRadius: 80
-          }}
-          src={profile.profilePicture}
-        />
-      )}
-    </Button>
-  );
 }
 
 type ReorderableListProps<T> = {

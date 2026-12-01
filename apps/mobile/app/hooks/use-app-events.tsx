@@ -17,6 +17,12 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { showFeatureUnavailable } from "../services/feature-restriction";
+import {
+  forgetClipboardCredentials,
+  reconcileClipboardAccount,
+  transferClipboard
+} from "../services/lume-clipboard";
 import { isFeatureAvailable } from "@notesnook/common";
 import {
   EV,
@@ -57,7 +63,6 @@ import { deleteDCacheFiles } from "../common/filesystem/io";
 import { endProgress, startProgress } from "../components/dialogs/progress";
 import Migrate from "../components/sheets/migrate";
 import NewFeature from "../components/sheets/new-feature";
-import PaywallSheet from "../components/sheets/paywall";
 import { Walkthrough } from "../components/walkthroughs";
 import AddReminder from "../screens/add-reminder";
 import {
@@ -78,8 +83,6 @@ import {
   clearMessage,
   setEmailVerifyMessage,
   setLoginMessage,
-  setRateAppMessage,
-  setRecoveryKeyMessage,
   setUpdateAvailableMessage
 } from "../services/message";
 import { clearLumeSharing, syncLumeSharing } from "../services/lume-sharing";
@@ -103,7 +106,6 @@ import { BETA } from "../utils/constants";
 import {
   eAfterSync,
   eCloseSheet,
-  eCloseSimpleDialog,
   eEditorReset,
   eLoginSessionExpired,
   eOnLoadNote,
@@ -173,6 +175,24 @@ const onAppOpenedFromURL = async (event: {
   isInitialUrl?: boolean;
 }) => {
   const url = event.url;
+
+  if (url === "lume://clipboard/open") {
+    Navigation.openClipboard();
+    return;
+  }
+  if (url === "lume://clipboard/push" || url === "lume://clipboard/pull") {
+    const push = url.endsWith("/push");
+    try {
+      await transferClipboard(push ? "push" : "pull");
+      ToastManager.show({
+        type: "success",
+        message: push ? "已推送到云端剪贴板" : "已复制到本机剪贴板"
+      });
+    } catch (error) {
+      ToastManager.show({ type: "error", message: (error as Error).message });
+    }
+    return;
+  }
 
   const parsedLink = isInternalLink(url) ? parseInternalLink(url) : undefined;
 
@@ -266,14 +286,7 @@ const onAppOpenedFromURL = async (event: {
     } else if (url.startsWith("https://app.notesnook.com/new_reminder")) {
       const reminderFeature = await isFeatureAvailable("activeReminders");
       if (!reminderFeature.isAllowed) {
-        ToastManager.show({
-          type: "info",
-          message: reminderFeature.error,
-          actionText: strings.upgrade(),
-          func: () => {
-            PaywallSheet.present(reminderFeature);
-          }
-        });
+        showFeatureUnavailable(reminderFeature);
         return;
       }
       AddReminder.present();
@@ -312,10 +325,6 @@ const onUserSubscriptionStatusChanged = async (
         subscription: subscription
       }
     });
-    eSendEvent(eCloseSimpleDialog);
-    setTimeout(() => {
-      Walkthrough.present("prouser", false, true);
-    }, 500);
   }
   await PremiumService.setPremiumStatus();
   useMessageStore.getState().setAnnouncement();
@@ -343,6 +352,7 @@ const onRequestPartialSync = async (
 
 const onLogout = async (reason: string) => {
   DatabaseLogger.log("User Logged Out " + reason);
+  await forgetClipboardCredentials().catch((e) => ToastManager.error(e));
   setLoginMessage();
   await PremiumService.setPremiumStatus();
   await BiometricService.resetCredentials();
@@ -397,12 +407,7 @@ const onSuccessfulSubscription = async (
 };
 
 const onSubscriptionError = async (error: RNIap.PurchaseError) => {
-  ToastManager.show({
-    heading: strings.failedToSubscribe(),
-    type: "error",
-    message: error.message,
-    context: "local"
-  });
+  console.warn("Store purchase update failed", error.code);
 };
 
 const SodiumEventEmitter = new NativeEventEmitter(NativeModules.Sodium);
@@ -415,15 +420,6 @@ const setAppMessage = async () => {
   }
   if (!user?.isEmailConfirmed) {
     setEmailVerifyMessage();
-    return;
-  }
-  if (await checkForRateAppRequest()) return;
-  if (
-    user?.isEmailConfirmed &&
-    !SettingsService.get().recoveryKeySaved &&
-    !useMessageStore.getState().message?.visible
-  ) {
-    setRecoveryKeyMessage();
     return;
   }
   useMessageStore.getState().setAnnouncement();
@@ -469,19 +465,6 @@ const checkAppUpdateAvailable = async () => {
   } catch (e) {
     return false;
   }
-};
-
-const checkForRateAppRequest = async () => {
-  const rateApp = SettingsService.get().rateApp as number;
-  if (
-    rateApp &&
-    rateApp < Date.now() &&
-    !useMessageStore.getState().message?.visible
-  ) {
-    setRateAppMessage();
-    return true;
-  }
-  return false;
 };
 
 const IsDatabaseMigrationRequired = () => {
@@ -719,6 +702,7 @@ export const useAppEvents = () => {
       let user;
       try {
         user = await db.user.getUser();
+        await reconcileClipboardAccount().catch((e) => ToastManager.error(e));
         await PremiumService.setPremiumStatus();
         setLastSynced(await db.lastSynced());
         await useDragState.getState().init();

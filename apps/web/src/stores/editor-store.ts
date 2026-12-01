@@ -202,6 +202,8 @@ const tabSessionHistory = new TabSessionHistory({
   }
 });
 
+import { useSharedNotes } from "../components/shared-notes/service";
+
 const saveMutex = new Mutex();
 
 class EditorStore extends BaseStore<EditorStore> {
@@ -1003,6 +1005,14 @@ class EditorStore extends BaseStore<EditorStore> {
             : session;
 
         if (!currentSession) return;
+        if (currentSession.type === "default") {
+          const noteId = currentSession.note.id;
+          const shared = useSharedNotes.getState().notes[noteId];
+          if (noteId.startsWith("lume-") || (shared && (partial.content || partial.note?.title !== undefined))) {
+            this.setSaveState(id, SaveState.Saved);
+            return;
+          }
+        }
         const sessionId = getSessionId(currentSession);
         let noteId =
           "note" in currentSession ? currentSession.note.id : partial.note?.id;

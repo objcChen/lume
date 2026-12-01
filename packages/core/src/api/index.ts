@@ -89,7 +89,6 @@ import { ConfigStorage } from "../database/config.js";
 import { LazyPromise } from "../utils/lazy-promise.js";
 import { InboxApiKeys } from "./inbox-api-keys.js";
 import { Circle } from "./circle.js";
-import { Wrapped } from "./wrapped.js";
 import { PendingSyncItems } from "../database/pending-sync-items.js";
 
 type EventSourceConstructor = new (
@@ -317,7 +316,6 @@ class Database {
   inboxApiKeys = new InboxApiKeys(this, this.tokenManager);
   inboxItemsHistory = new InboxItemsHistory(this);
 
-  wrapped = new Wrapped(this);
 
   /**
    * @deprecated only kept here for migration purposes

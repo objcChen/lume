@@ -5,11 +5,11 @@ cd "$(dirname "$0")"
 state=${LUME_DATA_DIR:-/data/lume}
 origin=${LUME_ORIGIN:-https://lume.objchen.cn}
 bind=${LUME_BIND_ADDR:-10.77.0.2}
-install -d -m 700 "$state" "$state/tls" "$state/identity-keys" "$state/identity-protection"
+install -d -m 700 "$state" "$state/tls" "$state/identity-keys" "$state/identity-protection" "$state/migrations"
 if [ ! -e .env ]; then
     {
         printf 'LUME_ORIGIN=%s\nLUME_BIND_ADDR=%s\nLUME_DATA_DIR=%s\nLUME_WEB_DIR=%s/web\n' "$origin" "$bind" "$state" "$state"
-        for name in DOCDB_PASSWORD SMTP_PASSWORD NOTESNOOK_API_SECRET MINIO_ROOT_USER MINIO_ROOT_PASSWORD FAMILY_DB_PASSWORD; do
+        for name in DOCDB_PASSWORD SMTP_PASSWORD NOTESNOOK_API_SECRET FAMILY_DB_PASSWORD; do
             printf '%s=%s\n' "$name" "$(openssl rand -hex 24)"
         done
         printf 'DISABLE_SIGNUPS=true\n'

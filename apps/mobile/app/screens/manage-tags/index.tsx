@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { featureRestrictionMessage } from "../../services/feature-restriction";
 import { LegendList } from "@legendapp/list";
 import { isFeatureAvailable } from "@notesnook/common";
 import { Tag, VirtualizedGrouping, sanitizeTag } from "@notesnook/core";
@@ -178,7 +179,7 @@ const ManageTags = (props: NavigationProps<"ManageTags">) => {
         const tagsFeature = await isFeatureAvailable("tags");
         if (!tagsFeature.isAllowed) {
           ToastManager.show({
-            message: tagsFeature.error,
+            message: featureRestrictionMessage(tagsFeature),
             type: "info",
             context: "local"
           });

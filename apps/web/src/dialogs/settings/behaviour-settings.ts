@@ -33,6 +33,7 @@ import {
 import { desktop } from "../../common/desktop-bridge";
 import { ConfirmDialog } from "../confirm";
 import { checkFeature } from "../../common";
+import { isMac } from "../../utils/platform";
 
 export const BehaviourSettings: SettingsGroup[] = [
   {
@@ -304,7 +305,7 @@ export const BehaviourSettings: SettingsGroup[] = [
     key: "desktop-app",
     section: "behaviour",
     header: strings.desktopApp(),
-    isHidden: () => !IS_DESKTOP_APP,
+    isHidden: () => !IS_DESKTOP_APP || isMac(),
     settings: [
       {
         key: "auto-updates",

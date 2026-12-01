@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { featureRestrictionMessage } from "../../../services/feature-restriction";
 import Sodium from "@ammarahmed/react-native-sodium";
 import { isFeatureAvailable } from "@notesnook/common";
 import { strings } from "@notesnook/intl";
@@ -90,7 +91,7 @@ const file = async (fileOptions: PickerOptions) => {
     if (!featureResult.isAllowed) {
       ToastManager.show({
         heading: strings.fileTooLarge(),
-        message: featureResult.error,
+        message: featureRestrictionMessage(featureResult),
         type: "error"
       });
       return;
@@ -300,7 +301,7 @@ const handleImageResponse = async (
     if (!featureResult.isAllowed) {
       ToastManager.show({
         heading: strings.fileTooLarge(),
-        message: featureResult.error,
+        message: featureRestrictionMessage(featureResult),
         type: "error"
       });
       discardUnused(index + 1);

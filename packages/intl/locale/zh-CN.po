@@ -1590,10 +1590,6 @@ msgstr "由"
 msgid "By joining you agree to our"
 msgstr "加入即表示你同意我们的"
 
-#: src/strings.ts:87
-msgid "By signing up, you agree to our "
-msgstr "注册即表示你同意我们的"
-
 #: src/strings.ts:2130
 msgid "Callout"
 msgstr "标注"
@@ -4102,10 +4098,6 @@ msgstr "如果无法扫描上方的二维码，请改为输入此文本（空格
 msgid "If you didn't get an email from us or the confirmation link isn't\n            working,"
 msgstr "如果你没有收到我们的邮件，或确认链接\\n            无法使用，"
 
-#: src/strings.ts:206
-msgid "If you want to ask something in general or need some assistance, we would suggest that you"
-msgstr "如果你想咨询一般问题或需要帮助，我们建议你"
-
 #: src/strings.ts:2999
 msgid "Ignore"
 msgstr "忽略"
@@ -4393,18 +4385,6 @@ msgstr "项目"
 #: src/strings.ts:1962
 msgid "Join community"
 msgstr "加入社区"
-
-#: src/strings.ts:207
-msgid "join our community on Discord."
-msgstr "加入我们的 Discord 社区。"
-
-#: src/strings.ts:1181
-msgid "Join our Discord server"
-msgstr "加入我们的 Discord 服务器"
-
-#: src/strings.ts:1183
-msgid "Join our Discord server to chat with other users and the team"
-msgstr "加入我们的 Discord 服务器，与其他用户及团队交流"
 
 #: src/strings.ts:1173
 msgid "Join our Telegram group"
@@ -7982,6 +7962,10 @@ msgstr "此错误通常表示搜索索引已损坏。"
 msgid "This feature is not available on this plan."
 msgstr "此功能在当前套餐中不可用。"
 
+#: src/strings.ts:915
+msgid "This feature is unavailable for this account."
+msgstr "当前账号无法使用此功能。"
+
 #: src/strings.ts:1768
 msgid "This image cannot be previewed"
 msgstr "无法预览此图片"
@@ -8766,10 +8750,6 @@ msgstr "我们提供多种方式帮您保持条理，唯一的限制是您的想
 msgid "We require credit card details to fight abuse and to make it seamless for you to upgrade. Your credit card is NOT charged until your free trial ends and your subscription starts. You will be notified via email of the upcoming charge before your trial ends."
 msgstr "我们需要信用卡信息以防止滥用，并让您能顺利升级。在免费试用结束、订阅开始之前，您的信用卡不会被扣费。试用结束前，我们会通过邮件通知您即将扣费。"
 
-#: src/strings.ts:2644
-msgid "We value your feedback so join us on Discord and share your experiences and ideas."
-msgstr "我们重视您的反馈，欢迎加入我们的 Discord 分享您的体验和想法。"
-
 #: src/strings.ts:1068
 msgid "We will send you occasional promotional offers & product updates on your email (sent once every month)."
 msgstr "我们会偶尔向您的邮箱发送促销优惠和产品更新（每月一次）。"
@@ -8934,10 +8914,6 @@ msgstr "昨天，{time}"
 msgid "You already have a Notesnook subscription. You can change your plan from Settings > Subscription details."
 msgstr "您已拥有 Notesnook 订阅。您可以从「设置 > 订阅详情」更改套餐。"
 
-#: src/strings.ts:92
-msgid "You also agree to receive marketing emails from us which you can opt-out of from app settings."
-msgstr "您还同意接收我们发送的营销邮件，可在应用设置中选择退订。"
-
 #: src/strings.ts:2371
 msgid "You are already subscribed to this plan."
 msgstr "您已订阅此套餐。"
@@ -9019,8 +8995,8 @@ msgid "You can swipe left anywhere in the app to start a new note."
 msgstr "您可以在应用内任意位置向左滑动以新建笔记。"
 
 #: src/strings.ts:1872
-msgid "You can track your bug report at [{url}]({url}).\n\nPlease note that we will respond to your bug report on the link above. **We recommend that you save the above link for later reference.**\n\nIf your issue is critical (e.g. notes not syncing, crashes etc.), please [join our Discord community](https://go.notesnook.com/discord) for one-to-one support."
-msgstr "您可以在以下位置跟踪您的错误报告：[{url}]({url})。\\n\\n请注意，我们将通过上方链接回复你的错误报告。**建议你保存上方链接以备日后查阅。**\\n\\n如果你的问题很严重（例如笔记无法同步、崩溃等），请[加入我们的 Discord 社区](https://go.notesnook.com/discord)获取一对一支持。"
+msgid "You can track your bug report at [{url}]({url}).\n\nPlease note that we will respond to your bug report on the link above. **We recommend that you save the above link for later reference.**"
+msgstr "您可以在以下位置跟踪您的错误报告：[{url}]({url})。\n\n请注意，我们将通过上方链接回复你的错误报告。**建议你保存上方链接以备日后查阅。**"
 
 #: src/strings.ts:1881
 msgid "You can track your feature request at [{url}]({url}).\n\nPlease note that we will respond to your feature request on the link above. **We recommend that you save the above link for later reference.**"

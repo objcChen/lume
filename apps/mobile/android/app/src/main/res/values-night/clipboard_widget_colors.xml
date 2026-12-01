@@ -1,0 +1,10 @@
+<resources>
+    <color name="clipboard_widget_bg">#F21B2028</color>
+    <color name="clipboard_widget_border">#1FFFFFFF</color>
+    <color name="clipboard_widget_preview">#FFCBD5E1</color>
+    <color name="clipboard_widget_refresh_tint">#FF94A3B8</color>
+    <color name="clipboard_widget_btn_primary_bg">#FF00A846</color>
+    <color name="clipboard_widget_btn_primary_text">#FFFFFFFF</color>
+    <color name="clipboard_widget_btn_secondary_bg">#FF2B3340</color>
+    <color name="clipboard_widget_btn_secondary_text">#FFF1F5F9</color>
+</resources>

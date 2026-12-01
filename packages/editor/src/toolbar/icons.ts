@@ -1,3 +1,4 @@
+import { lumeAiIconPath } from "@notesnook/common";
 /*
 This file is part of the Notesnook project (https://notesnook.com/)
 
@@ -18,7 +19,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 import {
-  mdiAutoFix,
   mdiApplicationCogOutline,
   mdiArrowDown,
   mdiArrowExpandDown,
@@ -128,7 +128,7 @@ import {
 } from "@mdi/js";
 
 export const Icons = {
-  familyRewrite: mdiAutoFix,
+  familyRewrite: lumeAiIconPath,
   bold: mdiFormatBold,
   italic: mdiFormatItalic,
   underline: mdiFormatUnderline,

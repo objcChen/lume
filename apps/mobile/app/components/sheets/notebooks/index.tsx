@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { showFeatureUnavailable } from "../../../services/feature-restriction";
 import { Notebook } from "@notesnook/core";
 import { strings } from "@notesnook/intl";
 import { useThemeColors } from "@notesnook/theme";
@@ -24,12 +25,7 @@ import React, { useEffect, useState } from "react";
 import { FlatList, View } from "react-native";
 import { db } from "../../../common/database";
 import NotebookScreen from "../../../screens/notebook";
-import {
-  eSendEvent,
-  eSubscribeEvent,
-  presentSheet,
-  ToastManager
-} from "../../../services/event-manager";
+import { eSendEvent, eSubscribeEvent, presentSheet } from "../../../services/event-manager";
 import {
   createNotebookTreeStores,
   TreeItem
@@ -46,7 +42,6 @@ import { IconButton } from "../../ui/icon-button";
 import Paragraph from "../../ui/typography/paragraph";
 import { AddNotebookSheet } from "../add-notebook";
 import { isFeatureAvailable } from "@notesnook/common";
-import PaywallSheet from "../paywall";
 
 const {
   useNotebookExpandedStore,
@@ -173,16 +168,7 @@ export const Notebooks = (props: {
           onPress={async () => {
             const notebooksFeature = await isFeatureAvailable("notebooks");
             if (!notebooksFeature.isAllowed) {
-              ToastManager.show({
-                message: notebooksFeature.error,
-                type: "info",
-                context: "local",
-                actionText: strings.upgrade(),
-                func: () => {
-                  ToastManager.hide();
-                  PaywallSheet.present(notebooksFeature);
-                }
-              });
+              showFeatureUnavailable(notebooksFeature, "local");
               return;
             }
             AddNotebookSheet.present(undefined, props.rootNotebook, "local");

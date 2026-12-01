@@ -1,0 +1,26 @@
+<resources>
+    <color name="clipboard_widget_bg">#F7FFFFFF</color>
+    <color name="clipboard_widget_border">#16000000</color>
+    <color name="clipboard_widget_preview">#FF334155</color>
+    <color name="clipboard_widget_refresh_tint">#FF64748B</color>
+    <color name="clipboard_widget_btn_primary_bg">#FF008837</color>
+    <color name="clipboard_widget_btn_primary_text">#FFFFFFFF</color>
+    <color name="clipboard_widget_btn_secondary_bg">#FFEEF2F6</color>
+    <color name="clipboard_widget_btn_secondary_text">#FF1E293B</color>
+
+    <style name="ClipboardWidgetAction">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minHeight">30dp</item>
+        <item name="android:padding">6dp</item>
+    </style>
+
+    <style name="ClipboardWidgetActionPrimary" parent="ClipboardWidgetAction">
+        <item name="android:background">@drawable/clipboard_widget_btn_primary</item>
+    </style>
+
+    <style name="ClipboardWidgetActionSecondary" parent="ClipboardWidgetAction">
+        <item name="android:background">@drawable/clipboard_widget_btn_secondary</item>
+    </style>
+</resources>

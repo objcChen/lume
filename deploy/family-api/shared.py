@@ -10,9 +10,12 @@ from psycopg import sql
 from waitress import serve
 from werkzeug.exceptions import HTTPException
 
+from clipboard import register_clipboard, use_clipboard_token
+from clipboard_storage import MAX_FILE_SIZE
 from identity import Identity, valid_subject
 from integrated import register_integrated_sharing
 
+from model_gateway import register_models
 from registration import register_signup
 
 MAX_UPDATE = 256 * 1024
@@ -55,6 +58,8 @@ def create_app(config=None):
     identity = Identity(config)
     app = Flask(__name__, static_folder=None)
     app.config["MAX_CONTENT_LENGTH"] = MAX_UPDATE
+    register_clipboard(app, dsn, config)
+    register_models(app, config)
     register_signup(app, config.get("LUME_SIGNUP_CODE", ""))
     register_integrated_sharing(app, dsn, config)
 
@@ -63,7 +68,9 @@ def create_app(config=None):
     def authenticate():
         if request.endpoint == "signup" and request.method == "POST":
             return
-        g.subject = identity.subject(request.headers.get("Authorization", ""))
+        authorization = request.headers.get("Authorization", "")
+        if not use_clipboard_token(authorization):
+            g.subject = identity.subject(authorization)
 
     @app.after_request
     def private(response):
@@ -204,10 +211,11 @@ def create_app(config=None):
 if __name__ == "__main__":
     app = create_app()
     initialize(os.environ["SHARED_DATABASE_URL"])
+    app.extensions["clipboard_storage"].start_collector(os.environ["SHARED_DATABASE_URL"])
     serve(
         app,
         host=os.environ.get("SHARED_HOST", "127.0.0.1"),
         port=int(os.environ.get("SHARED_PORT", "18370")),
-        max_request_body_size=MAX_UPDATE,
+        max_request_body_size=MAX_FILE_SIZE + 1,
         max_request_header_size=32768,
     )

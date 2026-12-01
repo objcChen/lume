@@ -17,13 +17,16 @@ def configure(public, origin):
         'SSE_HOST': '/_events', 'MONOGRAPH_HOST': '/_publish',
     }.items()}
     index = public / 'index.html'
+    assignment = f'localStorage.setItem("serverUrls", {json.dumps(json.dumps(urls))});'
     html, count = re.subn(
         r'localStorage\.setItem\("serverUrls", "(?:[^"\\]|\\.)*"\);',
-        lambda _: f'localStorage.setItem("serverUrls", {json.dumps(json.dumps(urls))});',
+        lambda _: assignment,
         index.read_text(), count=1,
     )
-    if count != 1:
-        raise ValueError('The staged web client is missing its server URL configuration.')
+    if not count:
+        if html.count('<head>') != 1 or 'localStorage.setItem("serverUrls"' in html:
+            raise ValueError('Unrecognized web client configuration.')
+        html = html.replace('<head>', f'<head><script>{assignment}</script>', 1)
     workers = list((public / 'assets').glob('network-check.worker-*.js'))
     if len(workers) != 1:
         raise ValueError('Expected exactly one network health worker.')

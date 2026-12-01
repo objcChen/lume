@@ -27,7 +27,8 @@ import {
   Reminder,
   Tag
 } from "@notesnook/core";
-import { ParamListBase } from "@react-navigation/core";
+import { type NavigatorScreenParams, ParamListBase } from "@react-navigation/core";
+import type { RouteParams as SettingsRouteParams } from "../screens/settings/types";
 import { create } from "zustand";
 
 export type GenericRouteParam = {
@@ -55,13 +56,6 @@ export type AppLockRouteParams = {
 export type AuthParams = {
   mode: number;
   context?: "intro";
-  state?: BillingState;
-};
-
-export type BillingState = {
-  productId?: string;
-  planId?: string;
-  billingType?: "annual" | "monthly";
 };
 
 export interface RouteParams extends ParamListBase {
@@ -73,6 +67,7 @@ export interface RouteParams extends ParamListBase {
   NotesPage: NotesScreenParams;
   Tags: GenericRouteParam;
   Favorites: GenericRouteParam;
+  SharedNotes: GenericRouteParam;
   Trash: GenericRouteParam;
   Search:
     | {
@@ -97,7 +92,7 @@ export interface RouteParams extends ParamListBase {
   SettingsGroup: GenericRouteParam;
   FluidPanelsView: { initialPage?: "editor" | "home" };
   AppLock: GenericRouteParam;
-  Settings: GenericRouteParam;
+  Settings: GenericRouteParam | NavigatorScreenParams<SettingsRouteParams>;
   Auth: AuthParams;
   LinkNotebooks: {
     noteIds: string[];
@@ -123,12 +118,6 @@ export interface RouteParams extends ParamListBase {
     onAdd?: () => void;
   };
   Intro: GenericRouteParam;
-  PayWall: {
-    canGoBack?: boolean;
-    context: "signup" | "logged-in" | "logged-out" | "subscribed";
-    state?: BillingState;
-  };
-  Wrapped: GenericRouteParam;
 }
 
 export type RouteName = keyof RouteParams;

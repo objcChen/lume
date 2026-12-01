@@ -152,10 +152,8 @@ async function writeEncryptedBase64(
 
   const { hash, type: hashType } = await hashBuffer(bytes);
 
-  const attachment = await db.attachments.attachment(hash);
-
   const file = new File([bytes.buffer], hash, {
-    type: attachment?.mimeType || mimeType || "application/octet-stream"
+    type: mimeType || "application/octet-stream"
   });
 
   const result = await writeEncryptedFile(file, key, hash);

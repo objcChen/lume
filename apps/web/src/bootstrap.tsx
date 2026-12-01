@@ -25,7 +25,6 @@ import {
   isFeatureSupported
 } from "./utils/feature-check";
 import { initializeLogger, logger } from "./utils/logger";
-import { shouldShowWrapped } from "./utils/should-show-wrapped";
 
 type Route<TProps = null> = {
   component: () => Promise<{
@@ -43,7 +42,6 @@ type RouteWithPath<T = null> = {
 
 export type Routes = keyof typeof routes;
 // | "/account/recovery"
-// | "/account/verified"
 // | "/signup"
 // | "/login"
 // | "/sessionexpired"
@@ -56,9 +54,6 @@ const routes = {
   "/plans": {
     component: () => import("./views/plans")
   },
-  "/wrapped": {
-    component: () => import("./views/wrapped")
-  },
   "/checkout": {
     component: () => import("./views/checkout")
   },
@@ -69,10 +64,6 @@ const routes = {
   "/account/recovery": {
     component: () => import("./views/recovery"),
     props: { route: "methods" }
-  },
-  "/account/verified": {
-    component: () => import("./views/email-confirmed"),
-    props: {}
   },
   "/signup": {
     component: () => import("./views/auth"),
@@ -116,6 +107,10 @@ const sessionExpiryExceptions: Routes[] = [
 ];
 
 function getRoute(): RouteWithPath<AuthProps> | RouteWithPath {
+  // Discard account identifiers and query parameters from old verification links.
+  if (getCurrentPath().replace(/\/$/, "") === "/account/verified") {
+    window.history.replaceState(null, "", "/");
+  }
   let path = getCurrentPath() as Routes;
   // logger.info(`Getting route for path: ${path}`);
 
@@ -129,12 +124,6 @@ function getRoute(): RouteWithPath<AuthProps> | RouteWithPath {
     routes[path] ? { route: routes[path], path } : null
   ) as RouteWithPath<AuthProps> | null;
 
-  if (route?.path === "/wrapped" && !shouldShowWrapped())
-    return {
-      route: routes.default,
-      path: "default"
-    };
-
   return signup || sessionExpired || route || fallback;
 }
 
@@ -147,9 +136,14 @@ function fallbackRoute(): RouteWithPath {
 }
 
 function redirectToRegistration(path: Routes): RouteWithPath<AuthProps> | null {
+  if (IS_DESKTOP_APP && path === "/signup") {
+    window.history.replaceState({}, "", makeURL("/login", getCurrentHash()));
+    return { route: routes["/login"], path: "/login" };
+  }
   if (!IS_TESTING && !shouldSkipInitiation() && !routes[path]) {
-    window.history.replaceState({}, "", makeURL("/signup", getCurrentHash()));
-    return { route: routes["/signup"], path: "/signup" };
+    const entry = IS_DESKTOP_APP ? "/login" : "/signup";
+    window.history.replaceState({}, "", makeURL(entry, getCurrentHash()));
+    return { route: routes[entry], path: entry };
   }
   return null;
 }

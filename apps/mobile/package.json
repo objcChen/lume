@@ -111,7 +111,6 @@
     "react-native-iap": "^13.0.4",
     "react-native-image-crop-picker": "0.51.1",
     "react-native-image-zoom-viewer": "^3.0.1",
-    "react-native-in-app-review": "4.4.2",
     "react-native-keyboard-aware-scroll-view": "^0.9.5",
     "react-native-keychain": "4.0.5",
     "react-native-localize": "^3.7.0",

@@ -16,6 +16,7 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
+import { showFeatureUnavailable } from "../services/feature-restriction";
 import { useThemeColors } from "@notesnook/theme";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
@@ -39,9 +40,6 @@ import { DatabaseLogger, db } from "../common/database";
 import { eSendEvent } from "../services/event-manager";
 import { editorState } from "../screens/editor/tiptap/utils";
 import { eOnLoadNote } from "../utils/events";
-import { strings } from "@notesnook/intl";
-import PaywallSheet from "../components/sheets/paywall";
-import { presentDialog } from "../components/dialog/functions";
 import { launchNewNoteTab } from "../hooks/use-shortcut-manager";
 
 const RootStack = createNativeStackNavigator();
@@ -58,6 +56,7 @@ let Notes: any = null;
 let Notebook: any = null;
 let Search: any = null;
 let Favorites: any = null;
+let SharedNotes: any = null;
 let Trash: any = null;
 let Reminders: any = null;
 let TaggedNotes: any = null;
@@ -242,6 +241,14 @@ const AppNavigation = React.memo(
         />
 
         <AppStack.Screen
+          name="SharedNotes"
+          getComponent={() => {
+            SharedNotes = SharedNotes || require("../screens/shared-notes").default;
+            return SharedNotes;
+          }}
+        />
+
+        <AppStack.Screen
           name="Trash"
           getComponent={() => {
             Trash = Trash || require("../screens/trash").default;
@@ -322,8 +329,6 @@ let Settings: any = null;
 let ManageTags: any = null;
 let AddReminder: any = null;
 let RelationsList: any = null;
-let PayWall: any = null;
-let Wrapped: any = null;
 export const RootNavigation = () => {
   const introCompleted = useSettingStore(
     (state) => state.settings.introCompleted
@@ -367,15 +372,7 @@ export const RootNavigation = () => {
         if (reminderFeature === undefined) return;
 
         if (!reminderFeature.isAllowed) {
-          presentDialog({
-            title: strings.upgrade(),
-            paragraph: reminderFeature.error,
-            positiveText: strings.upgrade(),
-            negativeText: strings.cancel(),
-            positivePress: async () => {
-              PaywallSheet.present(reminderFeature);
-            }
-          });
+          showFeatureUnavailable(reminderFeature);
           useSettingStore.setState({
             pendingShortcut: null
           });
@@ -505,21 +502,6 @@ export const RootNavigation = () => {
             RelationsList =
               RelationsList || require("../screens/relations-list").default;
             return RelationsList;
-          }}
-        />
-        <RootStack.Screen
-          name="PayWall"
-          getComponent={() => {
-            PayWall = PayWall || require("../components/paywall").default;
-            return PayWall;
-          }}
-        />
-
-        <RootStack.Screen
-          name="Wrapped"
-          getComponent={() => {
-            Wrapped = Wrapped || require("../screens/wrapped").default;
-            return Wrapped;
           }}
         />
       </RootStack.Navigator>

@@ -29,6 +29,9 @@ import { AppEventManager, AppEvents } from "../../common/app-events";
 import { strings } from "@notesnook/intl";
 import { NEWLINE_STRIP_REGEX } from "@notesnook/core";
 
+import { useSharedNotes } from "../shared-notes/service";
+import { updateSharedTitle } from "../shared-notes/use-shared-editor";
+
 type TitleBoxProps = {
   id: string;
   readonly: boolean;
@@ -47,6 +50,11 @@ function TitleBox(props: TitleBoxProps) {
     const session = store.getSession(id);
     return session && "note" in session && session?.note.spellcheck;
   });
+  const noteId = useEditorStore((store) => {
+    const session = store.getSession(id, ["default", "readonly"]);
+    return session?.note.id;
+  });
+  const shared = useSharedNotes((state) => !!noteId && !!state.notes[noteId]);
   const { editorConfig } = useEditorConfig();
   const dateFormat = useSettingsStore((store) => store.dateFormat);
   const timeFormat = useSettingsStore((store) => store.timeFormat);
@@ -60,7 +68,7 @@ function TitleBox(props: TitleBoxProps) {
     const session = useEditorStore.getState().getSession(id);
     if (!session || !("note" in session) || !session.note || !inputRef.current)
       return;
-    if (pendingChanges.current) return;
+    if (pendingChanges.current || shared) return;
 
     const { title } = session.note;
     if (inputRef.current.value === title) return;
@@ -69,7 +77,7 @@ function TitleBox(props: TitleBoxProps) {
       input.value = title || "";
       setTimeout(() => resizeTextarea(input));
     });
-  }, [sessionType, id, sessionTitle]);
+  }, [sessionType, id, sessionTitle, shared]);
 
   useEffect(() => {
     const { unsubscribe } = AppEventManager.subscribe(
@@ -88,7 +96,7 @@ function TitleBox(props: TitleBoxProps) {
           input.value = title;
           resizeTextarea(input);
         });
-        if (!preventSave) {
+        if (!preventSave && !shared) {
           pendingChanges.current = true;
           debouncedOnTitleChange(sessionId, sessionId, title, pendingChanges);
         }
@@ -98,7 +106,7 @@ function TitleBox(props: TitleBoxProps) {
     return () => {
       unsubscribe();
     };
-  }, [id]);
+  }, [id, shared]);
 
   return (
     <Textarea
@@ -109,7 +117,7 @@ function TitleBox(props: TitleBoxProps) {
       data-session-id={id}
       className="editorTitle"
       placeholder={strings.noteTitle()}
-      readOnly={readonly}
+      readOnly={readonly || (!!noteId?.startsWith("lume-") && !shared)}
       spellCheck={sessionSpellcheck}
       dir="auto"
       wrap="soft"
@@ -151,7 +159,12 @@ function TitleBox(props: TitleBoxProps) {
           dateFormat,
           timeFormat
         ).replace(NEWLINE_STRIP_REGEX, " ");
-        debouncedOnTitleChange(id, id, e.target.value, pendingChanges);
+        if (shared) {
+          updateSharedTitle(id, e.target.value);
+          pendingChanges.current = false;
+        } else {
+          debouncedOnTitleChange(id, id, e.target.value, pendingChanges);
+        }
         resizeTextarea(e.target);
       }}
     />

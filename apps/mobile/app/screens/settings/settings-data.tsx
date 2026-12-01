@@ -18,21 +18,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 import { formatBytes } from "@notesnook/common";
-import {
-  SubscriptionPlan,
-  SubscriptionProvider,
-  SubscriptionStatus,
-  User,
-  formatDate
-} from "@notesnook/core";
+import { User, formatDate } from "@notesnook/core";
 import { strings } from "@notesnook/intl";
 import notifee from "@notifee/react-native";
-import dayjs from "dayjs";
 import React from "react";
 import { Appearance, Platform } from "react-native";
 import { getBuildNumber, getVersion } from "react-native-device-info";
-import { TextInput } from "react-native-gesture-handler";
-import * as RNIap from "react-native-iap";
 import { DatabaseLogger, db } from "../../common/database";
 import { MMKV } from "../../common/database/mmkv";
 import filesystem from "../../common/filesystem";
@@ -42,10 +33,6 @@ import { endProgress, startProgress } from "../../components/dialogs/progress";
 import ExportNotesSheet from "../../components/sheets/export-notes";
 import { Progress } from "../../components/sheets/progress";
 import { Update } from "../../components/sheets/update";
-import {
-  createFormRef,
-  validators
-} from "../../components/ui/input/form-input";
 import { VaultStatusType, useVaultStatus } from "../../hooks/use-vault-status";
 import { BackgroundSync } from "../../services/background-sync";
 import BackupService from "../../services/backup";
@@ -68,6 +55,7 @@ import { refreshAllStores } from "../../stores/create-db-collection-store";
 import { useSettingStore } from "../../stores/use-setting-store";
 import { useThemeStore } from "../../stores/use-theme-store";
 import { useUserStore } from "../../stores/use-user-store";
+import { isClipboardServer } from "../../services/lume-clipboard";
 import { checkLumeUpdate, isLumeBuild } from "../../services/lume-update";
 import { EDITOR_LINE_HEIGHT } from "../../utils/constants";
 import {
@@ -82,7 +70,6 @@ import { useDragState } from "./editor/state";
 import { verifyUser, verifyUserWithApplock } from "./functions";
 import { logoutUser } from "./logout";
 import { SettingSection } from "./types";
-import { getTimeLeft } from "./user-section";
 import { useShallow } from "zustand/react/shallow";
 
 const formatBackupDate = (date: number) =>
@@ -140,144 +127,13 @@ export function getSettingsGroups(): SettingSection[] {
       hidden: (current) => !current,
       sections: [
         {
-          id: "subscription-status",
-          useHook: () => useUserStore((state) => state.user),
-          hidden: (current) => {
-            const user = current as User;
-            return (
-              !user ||
-              !user.subscription ||
-              user.subscription.provider === undefined ||
-              user.subscription.provider === SubscriptionProvider.STREETWRITERS ||
-              !strings.subscriptionProviderInfo[user?.subscription?.provider] ||
-              user.subscription?.plan === SubscriptionPlan.FREE
-            );
-          },
-          name: (current) => {
-            const user = (current as User) || useUserStore.getState().user;
-            return (
-              strings.subscriptionProviderInfo[
-                user?.subscription?.provider
-              ]?.title() ||
-              `Unknown provider id: ${user?.subscription?.provider}`
-            );
-          },
-          icon: "credit-card",
-          modifer: () => {
-            const user = useUserStore.getState().user;
-            if (!user) return;
-            const subscriptionProviderInfo =
-              strings.subscriptionProviderInfo[user?.subscription?.provider];
-
-            if (!subscriptionProviderInfo) return;
-
-            const isCurrentPlatform =
-              (user.subscription?.provider === SubscriptionProvider.APPLE &&
-                Platform.OS === "ios") ||
-              (user.subscription?.provider === SubscriptionProvider.GOOGLE &&
-                Platform.OS === "android");
-
-            if (
-              (user.subscription?.provider === SubscriptionProvider.GOOGLE ||
-                user.subscription?.provider === SubscriptionProvider.APPLE) &&
-              isCurrentPlatform &&
-              user?.subscription?.productId
-            ) {
-              RNIap.deepLinkToSubscriptions({
-                sku: user?.subscription.productId
-              });
-            } else {
-              presentSheet({
-                title: subscriptionProviderInfo.title(),
-                paragraph: subscriptionProviderInfo.desc()
-              });
-            }
-          },
-          description: (current) => {
-            const user = current as User;
-            if (!user) return strings.neverHesitate();
-            const subscriptionDaysLeft =
-              user && getTimeLeft(user.subscription?.expiry);
-            const expiryDate = dayjs(user?.subscription?.expiry).format(
-              "dddd, MMMM D, YYYY h:mm A"
-            );
-            const startDate = dayjs(user?.subscription?.start).format(
-              "dddd, MMMM D, YYYY h:mm A"
-            );
-
-            const trialEndDate = dayjs(user?.subscription?.start)
-              .add(
-                user?.subscription?.productId?.includes("monthly") ? 7 : 14,
-                "day"
-              )
-              .format("dddd, MMMM D, YYYY h:mm A");
-
-            if (
-              user.subscription?.plan !== SubscriptionPlan.FREE &&
-              user.subscription?.productId
-            ) {
-              const status = user.subscription?.status;
-              return status === SubscriptionStatus.TRIAL
-                ? strings.trialOnGoing(trialEndDate)
-                : status === SubscriptionStatus.ACTIVE
-                  ? strings.subRenewOn(expiryDate)
-                  : status === SubscriptionStatus.CANCELED ||
-                      status === SubscriptionStatus.PAUSED
-                    ? strings.subEndsOn(expiryDate)
-                    : status === SubscriptionStatus.EXPIRED
-                      ? subscriptionDaysLeft.time < -3
-                        ? strings.subEnded()
-                        : strings.accountDowngradedIn(3)
-                      : strings.neverHesitate();
-            }
-
-            return strings.neverHesitate();
-          }
-        },
-        {
-          id: "redeem-gift-code",
-          name: strings.redeemGiftCode(),
-          description: strings.redeemGiftCodeDesc(),
-          hidden: (current) => {
-            return !current as boolean;
-          },
-          useHook: () =>
-            useUserStore(
-              (state) =>
-                state.user?.subscription?.plan === SubscriptionPlan.FREE
-            ),
-          icon: "gift",
-          modifer: () => {
-            presentDialog({
-              title: strings.redeemGiftCode(),
-              paragraph: strings.redeemGiftCodeDesc(),
-              form: {
-                formRef: createFormRef({
-                  code: ""
-                }),
-                items: [
-                  {
-                    name: "code",
-                    placeholder: strings.code(),
-                    ref: React.createRef<TextInput | null>(),
-                    validators: [
-                      validators.required(strings.giftCodeRequired())
-                    ]
-                  }
-                ],
-                onFormSubmit: async (form) => {
-                  try {
-                    await db.subscriptions.redeemCode(form.getValue("code"));
-                    return true;
-                  } catch (e) {
-                    form.setError("code", (e as Error).message);
-                    return false;
-                  }
-                }
-              },
-              positiveText: strings.redeem()
-            });
-          }
+          id: "clipboard-settings",
+          name: "跨端剪贴板",
+          description: "在设备间传递文本、图片、视频和文件",
+          hidden: () => !isClipboardServer(),
+          icon: "content-copy",
+          type: "screen",
+          component: "clipboard-settings"
         },
         {
           id: "account-settings",
@@ -291,23 +147,19 @@ export function getSettingsGroups(): SettingSection[] {
               name: strings.removeProfilePicture(),
               description: strings.removeProfilePictureDesc(),
               useHook: () =>
-                useUserStore((state) => state.profile?.profilePicture),
-              hidden: () => !useUserStore.getState().profile?.profilePicture,
+                useUserStore((state) => !!(state.profile?.profilePictureHash || state.profile?.profilePicture)),
+              hidden: () => {
+                const profile = useUserStore.getState().profile;
+                return !(profile?.profilePictureHash || profile?.profilePicture);
+              },
               modifer: () => {
                 presentDialog({
                   title: strings.removeProfilePicture(),
                   paragraph: strings.removeProfilePictureConfirmation(),
                   positiveText: strings.remove(),
                   positivePress: async () => {
-                    db.settings
-                      .setProfile({
-                        profilePicture: undefined
-                      })
-                      .then(async () => {
-                        useUserStore.setState({
-                          profile: db.settings.getProfile()
-                        });
-                      });
+                    await db.settings.setProfile({ profilePicture: undefined });
+                    useUserStore.setState({ profile: db.settings.getProfile() });
                   }
                 });
               }
@@ -441,67 +293,6 @@ export function getSettingsGroups(): SettingSection[] {
                   description: strings.viewRecoveryCodesDesc()
                 }
               ]
-            },
-            {
-              id: "subscription-not-active",
-              name: strings.subscriptionNotActivated(),
-              useHook: () => useUserStore((state) => state.user),
-              hidden: (user) =>
-                Platform.OS !== "ios" ||
-                (user as User)?.subscription?.plan !== SubscriptionPlan.FREE,
-              modifer: async () => {
-                if (Platform.OS === "android") return;
-                try {
-                  presentSheet({
-                    title: strings.loadingSubscription(),
-                    paragraph: strings.loadingSubscriptionDesc(),
-                    progress: true
-                  });
-                  const subscriptions = await RNIap.getPurchaseHistory();
-                  subscriptions.sort(
-                    (a, b) => b.transactionDate - a.transactionDate
-                  );
-                  const currentSubscription = subscriptions[0];
-
-                  if (
-                    !currentSubscription ||
-                    dayjs(currentSubscription.transactionDate).isBefore(
-                      dayjs().subtract(30, "day")
-                    )
-                  ) {
-                    ToastManager.show({
-                      message: strings.noActiveSubscriptionFound(),
-                      type: "info"
-                    });
-                    eSendEvent(eCloseSheet);
-                    return;
-                  }
-
-                  presentSheet({
-                    title: strings.notesnookPro(),
-                    paragraph: strings.subscribedOnVerify(
-                      new Date(
-                        currentSubscription.transactionDate
-                      ).toLocaleString()
-                    ),
-                    action: async () => {
-                      presentSheet({
-                        title: strings.verifySubscription(),
-                        paragraph: strings.subscriptionVerifyWait()
-                      });
-                      await PremiumService.subscriptions.verify(
-                        currentSubscription
-                      );
-                      eSendEvent(eCloseSheet);
-                    },
-                    icon: "information-outline",
-                    actionText: strings.verify()
-                  });
-                } catch (e) {
-                  eSendEvent(eCloseSheet);
-                }
-              },
-              description: strings.verifySubDesc()
             },
             {
               id: "clear-cache",
@@ -987,7 +778,7 @@ export function getSettingsGroups(): SettingSection[] {
           id: "servers",
           type: "screen",
           name: strings.servers(),
-          description: strings.serversConfigurationDesc(),
+          description: "配置服务器URL",
           icon: "server",
           component: "server-config"
         }

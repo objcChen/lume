@@ -16,6 +16,7 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
+import { featureRestrictionMessage } from "../../../services/feature-restriction";
 import { useIsFeatureAvailable } from "@notesnook/common";
 import {
   ContentBlock,
@@ -40,8 +41,6 @@ import { Button } from "../../ui/button";
 import Input from "../../ui/input";
 import { Pressable } from "../../ui/pressable";
 import Paragraph from "../../ui/typography/paragraph";
-import Navigation from "../../../services/navigation";
-import { useUserStore } from "../../../stores/use-user-store";
 
 const ListNoteItem = ({
   id,
@@ -354,25 +353,8 @@ export default function LinkNote(props: {
                   color={colors.secondary.paragraph}
                   style={{ textAlign: "center" }}
                 >
-                  {blockLinking?.error}
+                  {featureRestrictionMessage(blockLinking)}
                 </Paragraph>
-                <Button
-                  title={strings.upgradePlan()}
-                  style={{
-                    width: "100%"
-                  }}
-                  type="accent"
-                  onPress={() => {
-                    Navigation.navigate("PayWall", {
-                      context: useUserStore.getState().user
-                        ? "logged-in"
-                        : "logged-out",
-                      canGoBack: true
-                    });
-
-                    props.close?.();
-                  }}
-                />
               </View>
             ) : null
           }

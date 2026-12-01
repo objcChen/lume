@@ -30,6 +30,7 @@ const SectionKeys = [
   "desktop",
   "notifications",
   "servers",
+  "models",
   "editor",
   "backup-export",
   "export",

@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { showFeatureUnavailable } from "../../services/feature-restriction";
 import { sanitizeFilename, useIsFeatureAvailable } from "@notesnook/common";
 import { strings } from "@notesnook/intl";
 import { useThemeColors, VariantsWithStaticColors } from "@notesnook/theme";
@@ -64,7 +65,6 @@ import { eCloseSheet } from "../../utils/events";
 import { AppFontSize } from "../../utils/size";
 import { sleep } from "../../utils/time";
 import { DefaultAppStyles } from "../../utils/styles";
-import PaywallSheet from "../../components/sheets/paywall";
 const getMfaMethods = (): MFAMethod[] => [
   {
     id: "app",
@@ -133,15 +133,7 @@ export const MFAMethodsPickerStep = ({ recovery, onSuccess }: MFAStepProps) => {
               featureAvailable &&
               !featureAvailable?.isAllowed
             ) {
-              ToastManager.show({
-                message: featureAvailable?.error,
-                type: "info",
-                context: "local",
-                actionText: strings.upgrade(),
-                func: () => {
-                  PaywallSheet.present(featureAvailable);
-                }
-              });
+              showFeatureUnavailable(featureAvailable, "local");
               return;
             }
             onSuccess && onSuccess(item);

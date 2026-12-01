@@ -28,6 +28,7 @@ import {
   eSubscribeEvent,
   subscribeToItemUpdate
 } from "../../services/event-manager";
+import { getLumeSharedNotes, useLumeSharing } from "../../services/lume-sharing";
 import Navigation from "../../services/navigation";
 import useNavigationStore, {
   RouteParams
@@ -52,6 +53,9 @@ export function MenuItem({
   testID?: string;
   renderIcon?: (item: SideMenuItem, size: number) => React.ReactNode;
 }) {
+  const sharedNoteIds = useLumeSharing((state) =>
+    item.id === "SharedNotes" ? state.noteIds : undefined
+  );
   const [itemCount, setItemCount] = useState(0);
   const { colors } = useThemeColors();
   const isFocused = useNavigationStore(
@@ -80,6 +84,9 @@ export function MenuItem({
           switch (item.id) {
             case "Notes":
               setItemCount(await db.notes.all.count());
+              break;
+            case "SharedNotes":
+              setItemCount(await getLumeSharedNotes().count());
               break;
             case "Favorites":
               setItemCount(await db.notes.favorites.count());
@@ -118,7 +125,7 @@ export function MenuItem({
     return () => {
       events?.forEach((e) => e?.unsubscribe());
     };
-  }, [item.data, item.id]);
+  }, [item.data, item.id, sharedNoteIds]);
 
   const _onPress = () => {
     if (useSideBarDraggingStore.getState().dragging) return;

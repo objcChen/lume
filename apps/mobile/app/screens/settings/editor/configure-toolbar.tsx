@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { showFeatureUnavailable } from "../../../services/feature-restriction";
 import { isFeatureAvailable } from "@notesnook/common";
 import { strings } from "@notesnook/intl";
 import { useThemeColors } from "@notesnook/theme";
@@ -24,11 +25,9 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 import { DraxProvider, DraxScrollView } from "react-native-drax";
 import Animated, { FadeInDown, FadeOutDown } from "react-native-reanimated";
-import PaywallSheet from "../../../components/sheets/paywall";
 import { Button } from "../../../components/ui/button";
 import { Notice } from "../../../components/ui/notice";
 import Paragraph from "../../../components/ui/typography/paragraph";
-import { ToastManager } from "../../../services/event-manager";
 import { AppFontSize } from "../../../utils/size";
 import { DefaultAppStyles } from "../../../utils/styles";
 import { Group } from "./group";
@@ -87,8 +86,7 @@ export const ConfigureToolbar = () => {
               },
               {
                 id: "custom",
-                name: strings.custom(),
-                pro: true
+                name: strings.custom()
               }
             ].map((item) => (
               <Button
@@ -98,20 +96,13 @@ export const ConfigureToolbar = () => {
                   marginRight: 10,
                   paddingVertical: DefaultAppStyles.GAP_VERTICAL_SMALL
                 }}
-                proTag={item.pro}
                 onPress={async () => {
                   if (item.id === "custom") {
                     const customToolbarPresetFeature = await isFeatureAvailable(
                       "customToolbarPreset"
                     );
                     if (!customToolbarPresetFeature.isAllowed) {
-                      ToastManager.show({
-                        message: customToolbarPresetFeature.error,
-                        type: "info",
-                        actionText: strings.upgrade(),
-                        func: () =>
-                          PaywallSheet.present(customToolbarPresetFeature)
-                      });
+                      showFeatureUnavailable(customToolbarPresetFeature);
                       return;
                     }
                   }

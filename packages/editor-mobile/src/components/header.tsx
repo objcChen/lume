@@ -39,6 +39,7 @@ import { useSharedHeader, useTabContext, useTabStore } from "../hooks/useTabStor
 import { Settings } from "../utils";
 import { EditorEvents } from "../utils/editor-events";
 import styles from "./styles.module.css";
+import { NoteAssistantButton } from "./note-assistant";
 import { strings } from "@notesnook/intl";
 
 const menuClassName = ({ state }: any) =>
@@ -339,6 +340,8 @@ function Header({
                 </p>
               </div>
             </IconButton>
+
+            {!tab.session?.locked && !tab.session?.noteLocked && !tab.session?.readonly ? <NoteAssistantButton tabId={tab.id} /> : null}
 
             <IconButton
               fwdRef={btnRef}

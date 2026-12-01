@@ -67,6 +67,9 @@ type NotebookProps = {
   refresh?: () => void;
   depth?: number;
 };
+import { SharePeople, sharingAction } from "../shared-notes/actions";
+import { useSharedNotes } from "../shared-notes/service";
+
 export function Notebook(props: NotebookProps) {
   const {
     item,
@@ -87,6 +90,7 @@ export function Notebook(props: NotebookProps) {
   const dragTimeout = useRef(0);
   const { isDragEntering, isDragLeaving } = useDragHandler(`id_${item.id}`);
 
+  const shared = useSharedNotes((state) => state.notebooks[item.id]);
   return (
     <ListItem
       draggable
@@ -167,6 +171,7 @@ export function Notebook(props: NotebookProps) {
           >
             {item.title}
           </Text>
+          {shared && <SharePeople />}
         </Flex>
       }
       footer={
@@ -197,6 +202,7 @@ export const notebookMenuItems: (
     "customHomepage"
   ]);
   return [
+    ...(ids.length <= 1 ? sharingAction(notebook) : []),
     {
       type: "button",
       key: "add",

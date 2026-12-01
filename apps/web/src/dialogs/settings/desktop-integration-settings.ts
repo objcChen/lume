@@ -21,9 +21,22 @@ import { strings } from "@notesnook/intl";
 import { desktop } from "../../common/desktop-bridge";
 import { useStore as useSettingStore } from "../../stores/setting-store";
 import { showToast } from "../../utils/toast";
+import { CloudClipboardSettings } from "./components/cloud-clipboard";
+import { useStore as useUserStore, isClipboardAccount } from "../../stores/user-store";
 import { SettingsGroup } from "./types";
 
 export const DesktopIntegrationSettings: SettingsGroup[] = [
+  {
+    key: "cloud-clipboard",
+    section: "desktop",
+    header: "跨端剪贴板",
+    isHidden: () => !desktop || !useUserStore.getState().user || !isClipboardAccount(),
+    settings: [{
+      key: "clipboard-credentials",
+      title: "设备凭证",
+      components: [{ type: "custom", component: CloudClipboardSettings }]
+    }]
+  },
   {
     key: "desktop-integration",
     section: "desktop",

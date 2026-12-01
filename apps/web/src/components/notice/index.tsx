@@ -30,7 +30,9 @@ function Notice() {
   const dismissNotices = useAppStore((store) => store.dismissNotices);
   const notice = useMemo(() => {
     if (!notices) return null;
-    return notices.slice().sort((a, b) => a.priority - b.priority)[0];
+    return notices
+      .filter((notice) => Object.hasOwn(NoticesData, notice.type))
+      .sort((a, b) => a.priority - b.priority)[0];
   }, [notices]);
 
   if (!notice) return null;

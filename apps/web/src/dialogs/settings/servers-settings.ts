@@ -29,7 +29,7 @@ export const ServersSettings: SettingsGroup[] = [
     settings: [
       {
         key: "config",
-        title: "",
+        title: "配置服务器URL",
         components: [
           {
             type: "custom",

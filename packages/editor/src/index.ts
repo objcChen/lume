@@ -20,7 +20,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 import {
   EditorOptions,
   extensions as TiptapCoreExtensions,
-  getHTMLFromFragment
+  getHTMLFromFragment,
+  getSchema,
+  Node
 } from "@tiptap/core";
 import CharacterCount from "@tiptap/extension-character-count";
 import Color from "@tiptap/extension-color";
@@ -141,6 +143,229 @@ export type TiptapOptions = EditorOptions &
     placeholder: string;
   };
 
+const importedLineBreak = Node.create({
+  name: "hardBreak",
+  group: "inline",
+  inline: true,
+  selectable: false,
+  parseHTML: () => [{ tag: "br" }],
+  renderHTML: () => ["br"],
+  renderText: () => "\n"
+});
+
+function createTiptapExtensions({
+  dateFormat,
+  timeFormat,
+  dayFormat,
+  doubleSpacedLines = true,
+  isMobile,
+  placeholder,
+  enableFontLigatures
+}: Partial<TiptapOptions>) {
+  return [
+    ...CoreExtensions,
+    SearchReplace.configure({
+      onStartSearch: (term, isReplacing) => {
+        useEditorSearchStore.setState({
+          isSearching: true,
+          searchTerm: term,
+          focusNonce: Math.random(),
+          isReplacing: isReplacing
+        });
+        return true;
+      },
+      onEndSearch: () => {
+        useEditorSearchStore.setState({ isSearching: false });
+        return true;
+      }
+    }),
+    TextStyle.extend({
+      parseHTML() {
+        return [
+          {
+            tag: "span",
+            getAttrs: (element) => {
+              if (!hasStyle(element)) {
+                return false;
+              }
+              return {};
+            }
+          }
+        ];
+      }
+    }),
+    DiffHighlighter,
+    Paragraph.configure({
+      doubleSpaced: doubleSpacedLines
+    }),
+    importedLineBreak,
+    StarterKit.configure({
+      code: false,
+      codeBlock: false,
+      listItem: false,
+      orderedList: false,
+      bulletList: false,
+      paragraph: false,
+      hardBreak: false,
+      heading: false,
+      blockquote: false,
+      history: {
+        depth: 200,
+        newGroupDelay: 1000
+      },
+      dropcursor: {
+        class: "drop-cursor",
+        width: 3
+      },
+      horizontalRule: false
+    }),
+    Heading,
+    HorizontalRule.extend({
+      addInputRules() {
+        return [
+          {
+            find: /^(?:---|—-|___\s|\*\*\*\s)$/,
+            handler: ({ state, range, commands }) => {
+              commands.splitBlock();
+
+              const attributes = {};
+              const { tr } = state;
+              const start = range.from;
+              const end = range.to;
+              tr.replaceWith(start - 1, end, this.type.create(attributes));
+            }
+          }
+        ];
+      }
+    }),
+    BlockId,
+    Blockquote,
+    CharacterCount,
+    Underline,
+    Subscript,
+    Superscript,
+    FontSize,
+    TextDirection,
+    FontFamily,
+    BulletList.configure({ keepMarks: true, keepAttributes: true }),
+    OrderedList.configure({ keepMarks: true, keepAttributes: true }),
+    TaskItemNode.configure({ nested: true }),
+    TaskListNode,
+    DragDrop,
+    Link.extend({
+      inclusive: true
+    }).configure({
+      openOnClick: !isMobile,
+      autolink: false,
+      linkOnPaste: true,
+      protocols: [
+        {
+          scheme: "nn"
+        }
+      ]
+    }),
+    Table.configure({
+      resizable: true,
+      allowTableNodeSelection: true,
+      cellMinWidth: 20,
+      showResizeHandleOnSelection: isMobile,
+      defaultCellAttrs: {
+        colwidth: [100]
+      }
+    }),
+    Clipboard,
+    TableRow,
+    TableCell,
+    TableHeader,
+    Highlight,
+    CodeBlock,
+    Color,
+    TextAlign.configure({
+      types: ["heading", "paragraph"],
+      alignments: ["left", "right", "center", "justify"],
+      defaultAlignment: "left"
+    }),
+    Placeholder.configure({
+      placeholder: placeholder || strings.startWritingNote()
+    }),
+    ImageNode.configure({ allowBase64: true }),
+    EmbedNode,
+    AttachmentNode.configure({
+      types: [
+        AttachmentNode.name,
+        ImageNode.name,
+        WebClipNode.name,
+        AudioNode.name
+      ]
+    }),
+    OutlineListItem,
+    OutlineList.configure({ keepAttributes: true, keepMarks: true }),
+    ListItem,
+    InlineCode,
+    Codemark,
+    MathInline,
+    MathBlock,
+    KeepInView.configure({
+      scrollIntoViewOnWindowResize: !isMobile
+    }),
+    DateTime.configure({ dateFormat, timeFormat, dayFormat }),
+    KeyMap,
+    WebClipNode,
+    AudioNode,
+    CheckList,
+    CheckListItem.configure({
+      nested: true
+    }),
+
+    Callout,
+
+    // Quirks handlers
+    Quirks.configure({
+      irremovableNodesOnBackspace: [
+        CodeBlock.name,
+        TaskListNode.name,
+        Table.name,
+        CheckList.name,
+        AttachmentNode.name
+      ],
+      escapableNodesIfAtDocumentStart: [
+        CodeBlock.name,
+        Table.name,
+        Blockquote.name,
+        Callout.name,
+        ...LIST_NODE_TYPES
+      ]
+    }),
+
+    ListKeymap.configure({
+      listTypes: [
+        {
+          itemName: ListItem.name,
+          wrapperNames: [BulletList.name, OrderedList.name]
+        },
+        {
+          itemName: TaskItemNode.name,
+          wrapperNames: [TaskListNode.name]
+        },
+        {
+          itemName: OutlineListItem.name,
+          wrapperNames: [OutlineList.name]
+        },
+        {
+          itemName: CheckListItem.name,
+          wrapperNames: [CheckList.name]
+        }
+      ]
+    }),
+    FontLigature.configure({ enabled: enableFontLigatures }),
+    SearchResult.configure()
+  ];
+}
+
+export function createTiptapSchema(options: Partial<TiptapOptions>) {
+  return getSchema(createTiptapExtensions(options));
+}
+
 const useTiptap = (
   options: Partial<TiptapOptions>,
   deps: React.DependencyList = []
@@ -196,203 +421,15 @@ const useTiptap = (
         scrollMargin: 50,
         scrollThreshold: 50
       },
-      extensions: [
-        ...CoreExtensions,
-        SearchReplace.configure({
-          onStartSearch: (term, isReplacing) => {
-            useEditorSearchStore.setState({
-              isSearching: true,
-              searchTerm: term,
-              focusNonce: Math.random(),
-              isReplacing: isReplacing
-            });
-            return true;
-          },
-          onEndSearch: () => {
-            useEditorSearchStore.setState({ isSearching: false });
-            return true;
-          }
-        }),
-        TextStyle.extend({
-          parseHTML() {
-            return [
-              {
-                tag: "span",
-                getAttrs: (element) => {
-                  if (!hasStyle(element)) {
-                    return false;
-                  }
-                  return {};
-                }
-              }
-            ];
-          }
-        }),
-        DiffHighlighter,
-        Paragraph.configure({
-          doubleSpaced: doubleSpacedLines
-        }),
-        StarterKit.configure({
-          code: false,
-          codeBlock: false,
-          listItem: false,
-          orderedList: false,
-          bulletList: false,
-          paragraph: false,
-          hardBreak: false,
-          heading: false,
-          blockquote: false,
-          history: {
-            depth: 200,
-            newGroupDelay: 1000
-          },
-          dropcursor: {
-            class: "drop-cursor",
-            width: 3
-          },
-          horizontalRule: false
-        }),
-        Heading,
-        HorizontalRule.extend({
-          addInputRules() {
-            return [
-              {
-                find: /^(?:---|—-|___\s|\*\*\*\s)$/,
-                handler: ({ state, range, commands }) => {
-                  commands.splitBlock();
-
-                  const attributes = {};
-                  const { tr } = state;
-                  const start = range.from;
-                  const end = range.to;
-                  tr.replaceWith(start - 1, end, this.type.create(attributes));
-                }
-              }
-            ];
-          }
-        }),
-        BlockId,
-        Blockquote,
-        CharacterCount,
-        Underline,
-        Subscript,
-        Superscript,
-        FontSize,
-        TextDirection,
-        FontFamily,
-        BulletList.configure({ keepMarks: true, keepAttributes: true }),
-        OrderedList.configure({ keepMarks: true, keepAttributes: true }),
-        TaskItemNode.configure({ nested: true }),
-        TaskListNode,
-        DragDrop,
-        Link.extend({
-          inclusive: true
-        }).configure({
-          openOnClick: !isMobile,
-          autolink: false,
-          linkOnPaste: true,
-          protocols: [
-            {
-              scheme: "nn"
-            }
-          ]
-        }),
-        Table.configure({
-          resizable: true,
-          allowTableNodeSelection: true,
-          cellMinWidth: 20,
-          showResizeHandleOnSelection: isMobile,
-          defaultCellAttrs: {
-            colwidth: [100]
-          }
-        }),
-        Clipboard,
-        TableRow,
-        TableCell,
-        TableHeader,
-        Highlight,
-        CodeBlock,
-        Color,
-        TextAlign.configure({
-          types: ["heading", "paragraph"],
-          alignments: ["left", "right", "center", "justify"],
-          defaultAlignment: "left"
-        }),
-        Placeholder.configure({
-          placeholder: options.placeholder || strings.startWritingNote()
-        }),
-        ImageNode.configure({ allowBase64: true }),
-        EmbedNode,
-        AttachmentNode.configure({
-          types: [
-            AttachmentNode.name,
-            ImageNode.name,
-            WebClipNode.name,
-            AudioNode.name
-          ]
-        }),
-        OutlineListItem,
-        OutlineList.configure({ keepAttributes: true, keepMarks: true }),
-        ListItem,
-        InlineCode,
-        Codemark,
-        MathInline,
-        MathBlock,
-        KeepInView.configure({
-          scrollIntoViewOnWindowResize: !isMobile
-        }),
-        DateTime.configure({ dateFormat, timeFormat, dayFormat }),
-        KeyMap,
-        WebClipNode,
-        AudioNode,
-        CheckList,
-        CheckListItem.configure({
-          nested: true
-        }),
-
-        Callout,
-
-        // Quirks handlers
-        Quirks.configure({
-          irremovableNodesOnBackspace: [
-            CodeBlock.name,
-            TaskListNode.name,
-            Table.name,
-            CheckList.name,
-            AttachmentNode.name
-          ],
-          escapableNodesIfAtDocumentStart: [
-            CodeBlock.name,
-            Table.name,
-            Blockquote.name,
-            Callout.name,
-            ...LIST_NODE_TYPES
-          ]
-        }),
-
-        ListKeymap.configure({
-          listTypes: [
-            {
-              itemName: ListItem.name,
-              wrapperNames: [BulletList.name, OrderedList.name]
-            },
-            {
-              itemName: TaskItemNode.name,
-              wrapperNames: [TaskListNode.name]
-            },
-            {
-              itemName: OutlineListItem.name,
-              wrapperNames: [OutlineList.name]
-            },
-            {
-              itemName: CheckListItem.name,
-              wrapperNames: [CheckList.name]
-            }
-          ]
-        }),
-        FontLigature.configure({ enabled: enableFontLigatures }),
-        SearchResult.configure()
-      ],
+      extensions: createTiptapExtensions({
+        dateFormat,
+        timeFormat,
+        dayFormat,
+        doubleSpacedLines,
+        isMobile,
+        placeholder: options.placeholder,
+        enableFontLigatures
+      }),
       onBeforeCreate: ({ editor }) => {
         editor.storage.dateFormat = dateFormat;
         editor.storage.timeFormat = timeFormat;

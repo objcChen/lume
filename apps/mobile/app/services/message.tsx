@@ -18,16 +18,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 import React from "react";
 import { strings } from "@notesnook/intl";
-import { Platform } from "react-native";
 import { AuthMode } from "../components/auth/common";
-import { verifyUser } from "../screens/settings/functions";
 import {
   Message,
   MessageId,
   useMessageStore
 } from "../stores/use-message-store";
-import { eOpenRateDialog, eOpenRecoveryKeyDialog } from "../utils/events";
-import { eSendEvent, presentSheet } from "./event-manager";
+import { presentSheet } from "./event-manager";
 import Navigation from "./navigation";
 import PremiumService from "./premium";
 import SettingsService from "./settings";
@@ -43,43 +40,6 @@ const APP_MESSAGE_BUILDERS: Record<
   MessageId,
   (data?: object) => Message
 > = {
-  "rate-app": () => ({
-    visible: true,
-    message: strings.rateAppMessage(),
-    actionText: strings.rateAppActionText(Platform.OS),
-    onPress: () => {
-      eSendEvent(eOpenRateDialog);
-    },
-    data: {},
-    icon: "star",
-    type: "normal",
-    id: "rate-app"
-  }),
-  "recovery-key": () => ({
-    visible: true,
-    message: strings.recoveryKeyMessage(),
-    actionText: strings.recoveryKeyMessageActionText(),
-    onPress: () => {
-      verifyUser(
-        null,
-        () => {
-          eSendEvent(eOpenRecoveryKeyDialog);
-        },
-        false,
-        async () => {
-          SettingsService.set({
-            recoveryKeySaved: true
-          });
-          clearMessage();
-        },
-        "Cancel"
-      );
-    },
-    data: {},
-    icon: "key",
-    type: "normal",
-    id: "recovery-key"
-  }),
   "log-in": () => ({
     visible: true,
     message: strings.loginMessage(),
@@ -164,14 +124,6 @@ export function getMessageById(
     return builder(data);
   }
   return null;
-}
-
-export function setRateAppMessage() {
-  setMessageById("rate-app");
-}
-
-export function setRecoveryKeyMessage() {
-  setMessageById("recovery-key");
 }
 
 export function setLoginMessage() {

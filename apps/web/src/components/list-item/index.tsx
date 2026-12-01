@@ -56,6 +56,7 @@ type ListItemProps<TItem extends Item, TContext> = {
   title: string | JSX.Element;
   header?: JSX.Element;
   body?: JSX.Element | string;
+  bodyLines?: number;
   footer?: JSX.Element;
 
   context?: TContext;
@@ -219,7 +220,7 @@ function ListItem<TItem extends Item, TContext>(
         props.title
       )}
 
-      {!isCompact && props.body && (
+      {(!isCompact || props.bodyLines === 1) && props.body && (
         <Text
           as="p"
           variant="body"
@@ -231,10 +232,10 @@ function ListItem<TItem extends Item, TContext>(
             lineHeight: `1.2rem`,
             overflow: "hidden",
             textOverflow: "ellipsis",
-            whiteSpace: "pre-wrap",
+            whiteSpace: props.bodyLines === 1 ? "normal" : "pre-wrap",
             position: "relative",
             display: "-webkit-box",
-            WebkitLineClamp: 4,
+            WebkitLineClamp: props.bodyLines ?? 4,
             WebkitBoxOrient: "vertical"
           }}
         >

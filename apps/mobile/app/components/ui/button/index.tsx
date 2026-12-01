@@ -54,7 +54,6 @@ export interface ButtonProps extends PressableProps {
   bold?: boolean;
   iconColor?: ColorValue;
   iconStyle?: TextStyle;
-  proTag?: boolean;
   allowFontScaling?: boolean;
 }
 export const Button = ({
@@ -78,7 +77,6 @@ export const Button = ({
   bold,
   iconColor,
   fwdRef,
-  proTag,
   iconStyle,
   allowFontScaling = true,
   ...restProps

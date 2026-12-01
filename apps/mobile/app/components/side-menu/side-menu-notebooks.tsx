@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { showFeatureUnavailable } from "../../services/feature-restriction";
 import { isFeatureAvailable } from "@notesnook/common";
 import {
   EVENTS,
@@ -38,7 +39,6 @@ import { useRelationStore } from "../../stores/use-relation-store";
 import { DefaultAppStyles } from "../../utils/styles";
 import { Properties } from "../properties";
 import { AddNotebookSheet } from "../sheets/add-notebook";
-import PaywallSheet from "../sheets/paywall";
 import { Button } from "../ui/button";
 import { NotebookItem } from "./notebook-item";
 import {
@@ -54,7 +54,7 @@ useSideMenuNotebookSelectionStore.setState({
 export async function presentAddNotebook() {
   const feature = await isFeatureAvailable("notebooks");
   if (!feature.isAllowed) {
-    PaywallSheet.present(feature);
+    showFeatureUnavailable(feature);
     return;
   }
   AddNotebookSheet.present();

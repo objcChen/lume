@@ -96,7 +96,6 @@ export const SyncSettings: SettingsGroup[] = [
       {
         key: "force-sync",
         title: strings.havingProblemsWithSync(),
-        description: strings.havingProblemsWithSyncDesc(),
         keywords: ["force sync", "sync issues", "sync error", "sync problem"],
         components: [
           {

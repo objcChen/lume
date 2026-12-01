@@ -20,9 +20,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 import createStore from "../common/store";
 import { db } from "../common/db";
 import BaseStore from "./index";
-import { EVENTS } from "@notesnook/core";
+import { desktop } from "../common/desktop-bridge";
+import { EVENTS, hosts } from "@notesnook/core";
 import Config from "../utils/config";
-import { hashNavigate } from "../navigation";
 import { AuthenticatorType, User } from "@notesnook/core";
 import { ConfirmDialog } from "../dialogs/confirm";
 import { OnboardingDialog } from "../dialogs/onboarding-dialog";
@@ -72,10 +72,6 @@ class UserStore extends BaseStore<UserStore> {
         resetFeatures();
       }
     );
-
-    db.eventManager.subscribe(EVENTS.userEmailConfirmed, () => {
-      hashNavigate("/confirmed");
-    });
 
     db.eventManager.subscribe(EVENTS.userLoggedOut, async (reason) => {
       this.set((state) => {
@@ -144,10 +140,10 @@ class UserStore extends BaseStore<UserStore> {
     }
   };
 
-  signup = (form: { email: string; password: string }) => {
+  signup = (form: { email: string; password: string; inviteCode?: string }) => {
     this.set((state) => (state.isSigningIn = true));
     return db.user
-      .signup(form.email.toLowerCase(), form.password)
+      .signup(form.email.toLowerCase(), form.password, form.inviteCode)
       .then(() => {
         return this.init();
       })
@@ -160,4 +156,22 @@ class UserStore extends BaseStore<UserStore> {
 const [useStore, store] = createStore<UserStore>(
   (set, get) => new UserStore(set, get)
 );
+export function isClipboardAccount() {
+  return hosts.AUTH_HOST === "https://lume.objchen.cn/_auth" &&
+    hosts.API_HOST === "https://lume.objchen.cn/_sync";
+}
+
+if (IS_DESKTOP_APP) {
+  useStore.subscribe(
+    (state) => state.isLoggedIn === undefined ? undefined :
+      (state.isLoggedIn && isClipboardAccount() && state.user?.id) || null,
+    (account) => {
+      if (account !== undefined)
+        void desktop?.cloudClipboard.setAccount.mutate(account).catch(() =>
+          console.warn("Could not synchronize the desktop clipboard account.")
+        );
+    }
+  );
+}
+
 export { useStore, store };

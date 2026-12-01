@@ -135,7 +135,7 @@ android {
     }
     namespace "com.streetwriters.notesnook"
     defaultConfig {
-        applicationId "cn.objchen.family.notesnook.android"
+        applicationId "cn.objchen.lume.android"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         multiDexEnabled true
@@ -240,6 +240,7 @@ dependencies {
     implementation("androidx.core:core-remoteviews:1.0.0")
     implementation("androidx.core:core-splashscreen:1.0.0")
     
+    implementation "androidx.security:security-crypto:1.1.0-alpha03"
     implementation 'androidx.multidex:multidex:2.0.1' 
     implementation 'com.squareup.okhttp3:okhttp:4.9.2'
     implementation 'com.squareup.okhttp3:logging-interceptor:4.9.2'

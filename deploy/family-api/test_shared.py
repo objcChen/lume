@@ -52,7 +52,7 @@ class FixtureIdP(BaseHTTPRequestHandler):
         self.reply(self.server.tokens.get(values["token"][0], {"active": False}))
 
 
-class SharedNotes(unittest.TestCase):
+class AuthenticatedAPICase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.work = tempfile.TemporaryDirectory()
@@ -141,6 +141,8 @@ class SharedNotes(unittest.TestCase):
         with (app or self.app).test_client() as client:
             return client.open(path, method=method, headers=headers, **params)
 
+
+class SharedNotes(AuthenticatedAPICase):
     def document(self):
         path = "/v1/documents/" + str(uuid4())
         self.assertEqual(self.call("PUT", path).status_code, 201)

@@ -158,9 +158,7 @@ export function DecryptedResult(props: DecryptedResultProps) {
           preservations, let us know by reaching out to us at{" "}
           <Link href="mailto:support@streetwriters.co">
             support@streetwriters.co
-          </Link>{" "}
-          or{" "}
-          <Link href="https://go.notesnook.com/discord">join our Discord community</Link>.
+          </Link>.
           We&apos;ll do our best to alleviate all your worries.
         </Text>
       </Accordion>
