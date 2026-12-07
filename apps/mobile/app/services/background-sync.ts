@@ -55,9 +55,11 @@ async function start() {
       `BACKGROUND FETCH ON EVENT ${taskId}, ${AppState.currentState}}`
     );
     // Do your background work...
-    await onBackgroundSyncStarted();
-    // IMPORTANT:  You must signal to the OS that your task is complete.
-    BackgroundFetch.finish(taskId);
+    try {
+      if (AppState.currentState !== "active") await onBackgroundSyncStarted();
+    } finally {
+      BackgroundFetch.finish(taskId);
+    }
   };
 
   // Timeout callback is executed when your Task has exceeded its allowed running-time.

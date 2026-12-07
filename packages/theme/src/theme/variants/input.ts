@@ -35,10 +35,10 @@ const defaultVariant: ThemeUIStyleObject = {
     fontSize: "inherit"
   },
   ":focus": {
-    outline: "2px solid var(--accent)"
+    outline: "1.5px solid var(--border)"
   },
   ":hover:not(:focus)": {
-    outline: "1.5px solid var(--accent)"
+    outline: "1.5px solid var(--border)"
   },
   "::placeholder": {
     color: "placeholder"

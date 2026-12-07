@@ -260,12 +260,16 @@ private struct ClipboardWidgetView: View {
   private func primaryActionIcon(_ systemName: String) -> some View {
     Image(systemName: systemName)
       .font(.system(size: compact ? 13 : 14, weight: .semibold))
-      .foregroundStyle(.white)
+      .foregroundStyle(.primary)
       .frame(maxWidth: .infinity)
       .padding(.vertical, compact ? 7 : 8)
       .background(
         RoundedRectangle(cornerRadius: 10, style: .continuous)
-          .fill(accentGreen)
+          .fill(Color.primary.opacity(0.15))
+          .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+              .stroke(Color.primary.opacity(0.10), lineWidth: 0.75)
+          )
       )
   }
 }

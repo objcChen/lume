@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { isSyncServerTimeout } from "@notesnook/core";
 import NetInfo from "@react-native-community/netinfo";
 import { db } from "../common/database";
 import { DatabaseLogger } from "../common/database/index";
@@ -111,6 +112,7 @@ const run = async (
       error = e as Error;
       DatabaseLogger.error(error, "[Client] Failed to sync");
       if (
+        !isSyncServerTimeout(error.message) &&
         !ignoredMessages.find((message) => error?.message?.includes(message)) &&
         userstore.user
       ) {

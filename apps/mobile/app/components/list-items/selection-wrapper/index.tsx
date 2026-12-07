@@ -21,11 +21,9 @@ import { Item, TrashItem } from "@notesnook/core";
 import { useThemeColors } from "@notesnook/theme";
 import React, { PropsWithChildren, useRef } from "react";
 import { useIsCompactModeEnabled } from "../../../hooks/use-is-compact-mode-enabled";
-import { useTabStore } from "../../../screens/editor/tiptap/use-tab-store";
 import { useSelectionStore } from "../../../stores/use-selection-store";
 import { DefaultAppStyles } from "../../../utils/styles";
 import { Pressable } from "../../ui/pressable";
-import { View } from "react-native";
 
 export function selectItem(item: Item) {
   if (useSelectionStore.getState().selectionMode === item.type) {
@@ -51,6 +49,7 @@ type SelectionWrapperProps = PropsWithChildren<{
   isSheet?: boolean;
   color?: string;
   index?: number;
+  verticalPadding?: number;
 }>;
 
 const SelectionWrapper = ({
@@ -60,15 +59,11 @@ const SelectionWrapper = ({
   isSheet,
   children,
   color,
-  index = 0
+  index = 0,
+  verticalPadding
 }: SelectionWrapperProps) => {
   const itemId = useRef(item.id);
   const { colors, isDark } = useThemeColors();
-  const isEditingNote = useTabStore(
-    (state) =>
-      state.tabs.find((t) => t.id === state.currentTab)?.session?.noteId ===
-      item.id
-  );
   const compactMode = useIsCompactModeEnabled(
     (item as TrashItem).itemType || item.type
   );
@@ -87,13 +82,7 @@ const SelectionWrapper = ({
 
   return (
     <Pressable
-      customColor={
-        isEditingNote
-          ? colors.selected.background
-          : isSheet
-          ? colors.primary.hover
-          : "transparent"
-      }
+      customColor={isSheet ? colors.primary.hover : "transparent"}
       testID={testID}
       onLongPress={onLongPress}
       onPress={onPress}
@@ -108,23 +97,13 @@ const SelectionWrapper = ({
         alignSelf: "center",
         overflow: "hidden",
         paddingHorizontal: DefaultAppStyles.GAP,
-        paddingVertical: compactMode ? 4 : DefaultAppStyles.GAP_VERTICAL,
+        paddingVertical: compactMode
+          ? 4
+          : verticalPadding ?? DefaultAppStyles.GAP_VERTICAL,
         borderRadius: isSheet ? 10 : 0,
         marginBottom: isSheet ? DefaultAppStyles.GAP_VERTICAL : undefined
       }}
     >
-      {isEditingNote ? (
-        <View
-          style={{
-            backgroundColor: color || colors.selected.accent,
-            position: "absolute",
-            bottom: 0,
-            top: 0,
-            left: 0,
-            width: 5
-          }}
-        />
-      ) : null}
       {children}
     </Pressable>
   );

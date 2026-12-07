@@ -358,6 +358,55 @@ test("note should get headline from first paragraph in content", () =>
     expect(note?.headline).toBe("This is a very colorful existence.");
   }));
 
+test("note headline skips paragraphs containing only whitespace", () =>
+  noteTest({
+    ...TEST_NOTE,
+    content: {
+      type: TEST_NOTE.content.type,
+      data: `<p><br></p><p>${"&nbsp;".repeat(400)}&#8203;</p><p>  第一段<strong>正文</strong>  </p><p>下一段</p>`
+    }
+  }).then(async ({ db, id }) => {
+    const note = await db.notes.note(id);
+    expect(note?.headline).toBe("第一段正文 下一段");
+  }));
+
+test("backfill rebuilds old headlines even after the blank-only scan", () =>
+  databaseTest().then(async (db) => {
+    const repaired = await db.notes.add({
+      title: "Old title",
+      content: { type: "tiptap", data: "<p><br></p><p>正文</p>" }
+    });
+    const preserved = await db.notes.add({
+      title: "Keep headline",
+      content: { type: "tiptap", data: "<p>Original</p><p>More text</p>" }
+    });
+    const locked = await db.notes.add({
+      title: "Locked note",
+      content: { type: "tiptap", data: "<p>Protected text</p>" }
+    });
+    await db.vault.create("password");
+    await db.vault.add(locked);
+    await db.notes.collection.update([repaired], { headline: " \u200b" });
+    await db.notes.collection.update([preserved], { headline: "Keep me" });
+    const before = await db.notes.note(repaired);
+    const originalContent = await db.content.collection.get(before!.contentId!);
+
+    await db.kv().write("lumeHeadlineBackfill", "local");
+    expect(await db.notes.backfillHeadlines()).toBe(2);
+    expect(await db.notes.note(repaired)).toMatchObject({
+      headline: "正文",
+      title: before!.title,
+      dateEdited: before!.dateEdited,
+      contentId: before!.contentId
+    });
+    expect(await db.content.collection.get(before!.contentId!)).toEqual(
+      originalContent
+    );
+    expect((await db.notes.note(preserved))?.headline).toBe("Original More text");
+    expect((await db.notes.note(locked))?.headline).toBe("");
+    expect(await db.notes.backfillHeadlines()).toBe(0);
+  }));
+
 test("note headline should be capped at 350 characters", () =>
   noteTest({
     content: {
@@ -370,16 +419,17 @@ test("note headline should be capped at 350 characters", () =>
     expect(note?.headline).toBe("a".repeat(350));
   }));
 
-test("note should not get headline if there is no p tag", () =>
+test("note headline includes headings, lists, tables and line breaks", () =>
   noteTest({
     ...TEST_NOTE,
     content: {
       type: TEST_NOTE.content.type,
-      data: `<ol style="list-style-type: decimal;" data-mce-style="list-style-type: decimal;"><li>Hello I won't be a headline :(</li><li>Me too.</li><li>Gold.</li></ol>`
+      data: "<h2>Heading</h2><ul><li>First</li><li>Second<br>line</li></ul><table><tr><td>One</td><td>Two</td></tr></table><pre>A\nB</pre>"
     }
   }).then(async ({ db, id }) => {
-    const note = await db.notes.note(id);
-    expect(note?.headline).toBe("");
+    expect((await db.notes.note(id))?.headline).toBe(
+      "Heading First Second line One Two A B"
+    );
   }));
 
 test("note title should allow trailing space", () =>

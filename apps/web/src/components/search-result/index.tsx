@@ -158,7 +158,9 @@ function SearchResult(props: SearchResultProps) {
                   variant={"body"}
                   color={isOpened ? "paragraph-selected" : "paragraph"}
                   sx={{
-                    whiteSpace: "pre-wrap",
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
                     display: "block",
                     ".match": {
                       bg: "accent-secondary",

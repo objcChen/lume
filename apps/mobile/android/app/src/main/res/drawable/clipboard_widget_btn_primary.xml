@@ -1,4 +1,5 @@
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <solid android:color="@color/clipboard_widget_btn_primary_bg" />
-    <corners android:radius="11dp" />
+    <stroke android:width="0.75dp" android:color="@color/clipboard_widget_btn_primary_border" />
+    <corners android:radius="13dp" />
 </shape>

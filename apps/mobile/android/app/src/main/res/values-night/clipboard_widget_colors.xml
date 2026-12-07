@@ -1,10 +1,13 @@
 <resources>
-    <color name="clipboard_widget_bg">#F21B2028</color>
-    <color name="clipboard_widget_border">#1FFFFFFF</color>
-    <color name="clipboard_widget_preview">#FFCBD5E1</color>
-    <color name="clipboard_widget_refresh_tint">#FF94A3B8</color>
-    <color name="clipboard_widget_btn_primary_bg">#FF00A846</color>
+    <color name="clipboard_widget_bg_start">#571E222C</color>
+    <color name="clipboard_widget_bg_end">#7814171F</color>
+    <color name="clipboard_widget_border">#2BFFFFFF</color>
+    <color name="clipboard_widget_preview">#D9FFFFFF</color>
+    <color name="clipboard_widget_refresh_tint">#A6FFFFFF</color>
+    <color name="clipboard_widget_btn_primary_bg">#2EFFFFFF</color>
+    <color name="clipboard_widget_btn_primary_border">#24FFFFFF</color>
     <color name="clipboard_widget_btn_primary_text">#FFFFFFFF</color>
-    <color name="clipboard_widget_btn_secondary_bg">#FF2B3340</color>
-    <color name="clipboard_widget_btn_secondary_text">#FFF1F5F9</color>
+    <color name="clipboard_widget_btn_secondary_bg">#17FFFFFF</color>
+    <color name="clipboard_widget_btn_secondary_border">#12FFFFFF</color>
+    <color name="clipboard_widget_btn_secondary_text">#E0FFFFFF</color>
 </resources>

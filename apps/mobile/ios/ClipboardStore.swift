@@ -21,12 +21,34 @@ struct ClipboardCredentials: Codable, Equatable {
 
 enum ClipboardStore {
   static let widgetKind = "LumeClipboardWidget"
-  // iOS App Group identifiers are also valid keychain access group names.
-  static var group: String { Bundle.main.object(forInfoDictionaryKey: "LumeClipboardGroup") as? String ?? "" }
 
-  private static var query: [String: Any] {
-    [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "LumeClipboard",
-     kSecAttrAccount as String: "current", kSecAttrAccessGroup as String: group]
+  // Derive candidate App Group IDs dynamically so re-signed IPAs with renamed bundle IDs
+  // still share Keychain with the widget, and fall back to default Keychain if unavailable.
+  static var candidateGroups: [String] {
+    var groups: [String] = []
+    if let bundleId = Bundle.main.bundleIdentifier, !bundleId.isEmpty {
+      let mainId = bundleId.hasSuffix(".notewidget")
+        ? String(bundleId.dropLast(".notewidget".count))
+        : bundleId
+      groups.append("group." + mainId)
+    }
+    if let configured = Bundle.main.object(forInfoDictionaryKey: "LumeClipboardGroup") as? String,
+       !configured.isEmpty, !groups.contains(configured) {
+      groups.append(configured)
+    }
+    return groups
+  }
+
+  private static func baseQuery(group: String?) -> [String: Any] {
+    var q: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: "LumeClipboard",
+      kSecAttrAccount as String: "current"
+    ]
+    if let group, !group.isEmpty {
+      q[kSecAttrAccessGroup as String] = group
+    }
+    return q
   }
 
   private static func check(_ result: OSStatus) throws {
@@ -42,27 +64,62 @@ enum ClipboardStore {
       kSecValueData as String: try JSONEncoder().encode(value),
       kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
     ]
-    let status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
-    if status == errSecItemNotFound {
-      try check(SecItemAdd(query.merging(attributes) { _, new in new } as CFDictionary, nil))
-    } else {
-      try check(status)
+    let targets: [String?] = candidateGroups.map { Optional($0) } + [nil]
+    var lastStatus: OSStatus = errSecMissingEntitlement
+    for group in targets {
+      let q = baseQuery(group: group)
+      var status = SecItemUpdate(q as CFDictionary, attributes as CFDictionary)
+      if status == errSecItemNotFound {
+        status = SecItemAdd(q.merging(attributes) { _, new in new } as CFDictionary, nil)
+      }
+      if status == errSecSuccess { return }
+      lastStatus = status
+      if status != errSecMissingEntitlement { break }
     }
+    try check(lastStatus)
   }
 
   static func load() throws -> ClipboardCredentials? {
-    var q = query
-    q[kSecReturnData as String] = true
-    var result: CFTypeRef?
-    let status = SecItemCopyMatching(q as CFDictionary, &result)
-    if status == errSecItemNotFound { return nil }
-    try check(status)
-    guard let data = result as? Data else { throw ClipboardFailure("无法读取剪贴板凭据") }
-    return try JSONDecoder().decode(ClipboardCredentials.self, from: data)
+    let targets: [String?] = candidateGroups.map { Optional($0) } + [nil]
+    var lastStatus: OSStatus = errSecItemNotFound
+    for group in targets {
+      var q = baseQuery(group: group)
+      q[kSecReturnData as String] = true
+      var result: CFTypeRef?
+      let status = SecItemCopyMatching(q as CFDictionary, &result)
+      if status == errSecSuccess {
+        guard let data = result as? Data else { throw ClipboardFailure("无法读取剪贴板凭据") }
+        return try JSONDecoder().decode(ClipboardCredentials.self, from: data)
+      }
+      if status == errSecItemNotFound {
+        lastStatus = errSecItemNotFound
+        continue
+      }
+      if status == errSecMissingEntitlement {
+        if lastStatus != errSecItemNotFound { lastStatus = status }
+        continue
+      }
+      try check(status)
+    }
+    if lastStatus == errSecItemNotFound { return nil }
+    try check(lastStatus)
+    return nil
   }
 
   static func clear() throws {
-    let status = SecItemDelete(query as CFDictionary)
-    if status != errSecItemNotFound { try check(status) }
+    let targets: [String?] = candidateGroups.map { Optional($0) } + [nil]
+    var cleared = false
+    var lastStatus: OSStatus = errSecItemNotFound
+    for group in targets {
+      let status = SecItemDelete(baseQuery(group: group) as CFDictionary)
+      if status == errSecSuccess || status == errSecItemNotFound {
+        cleared = true
+      } else if status != errSecMissingEntitlement {
+        try check(status)
+      } else {
+        lastStatus = status
+      }
+    }
+    if !cleared { try check(lastStatus) }
   }
 }

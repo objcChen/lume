@@ -26,6 +26,7 @@ interface KV {
   v: number;
   lastSynced: number;
   lumeUnfiledMigration: string;
+  lumeHeadlineBackfill: string;
   user: User;
   token: Token;
   monographs: string[];
@@ -46,6 +47,7 @@ export const KEYS: (keyof KV)[] = [
   "v",
   "lastSynced",
   "lumeUnfiledMigration",
+  "lumeHeadlineBackfill",
   "user",
   "token",
   "monographs",

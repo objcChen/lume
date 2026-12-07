@@ -40,6 +40,7 @@ function TrashItem(props: TrashItemProps) {
       item={item}
       title={item.title}
       body={item.itemType === "note" ? item.headline : item.description}
+      bodyLines={item.itemType === "note" ? 1 : undefined}
       onKeyPress={async (e) => {
         if (e.key === "Delete") {
           await Multiselect.deleteItemsFromTrash(
@@ -52,10 +53,12 @@ function TrashItem(props: TrashItemProps) {
           mt={1}
           sx={{ fontSize: "subBody", color: "var(--paragraph-secondary)" }}
         >
-          <TimeAgo live={true} datetime={date} />
-          <Text as="span" mx={1}>
-            •
-          </Text>
+          {item.itemType !== "note" && (
+            <>
+              <TimeAgo live={true} datetime={date} />
+              <Text as="span" mx={1}>•</Text>
+            </>
+          )}
           <Text sx={{ color: "accent" }}>
             {toTitleCase(item.itemType as string)}
           </Text>

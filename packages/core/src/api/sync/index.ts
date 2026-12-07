@@ -184,12 +184,6 @@ export class Sync {
 
     this.logger.info("Starting sync", options);
 
-    this.connection.onclose((error = new Error("Connection closed.")) => {
-      this.db.eventManager.publish(EVENTS.syncAborted);
-      this.logger.error(error);
-      throw new Error("Connection closed.");
-    });
-
     const { deviceId } = await this.init(options.force);
     this.logger.info("Initialized sync", { deviceId });
 
@@ -197,6 +191,9 @@ export class Sync {
       await this.fetch(deviceId, options);
       this.logger.info("Data fetched");
       await options.afterFetch?.();
+      await this.db.notes.backfillHeadlines().catch((error) => {
+        this.logger.error(error);
+      });
     }
 
     if (

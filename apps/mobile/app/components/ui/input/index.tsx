@@ -59,7 +59,6 @@ interface InputProps extends TextInputProps {
   ) => void | undefined;
   onErrorCheck?: (error: boolean) => void;
   errorMessage?: string;
-  customColor?: ColorValue;
   customValidator?: () => string;
   marginBottom?: number;
   button?: {
@@ -91,7 +90,6 @@ const Input = ({
   onErrorCheck,
   errorMessage,
   secureTextEntry,
-  customColor,
   customValidator,
   marginBottom = 10,
   button,
@@ -118,11 +116,7 @@ const Input = ({
     SHORT_PASS: false
   });
   type ErrorKey = keyof typeof errorList;
-  const color = error
-    ? colors.error.border
-    : focus
-      ? customColor || colors.selected.border
-      : colors.primary.border;
+  const color = error ? colors.error.border : colors.primary.border;
 
   const validate = async (value: string) => {
     if (!validationType) return;
@@ -266,6 +260,7 @@ const Input = ({
             ref={fwdRef}
             editable={!loading && restProps.editable}
             onChangeText={onChange}
+            underlineColorAndroid="transparent"
             onBlur={onBlur}
             keyboardType={
               validationType === "email"

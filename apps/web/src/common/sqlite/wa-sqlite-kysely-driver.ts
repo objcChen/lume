@@ -38,6 +38,26 @@ type Config = {
   init?: () => Promise<void>;
 };
 
+// Safari can keep exclusive OPFS handles alive in its back/forward cache.
+const releaseOnPageHide =
+  typeof window !== "undefined" &&
+  (/iP(?:ad|hone|od)/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+
+if (releaseOnPageHide) {
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) window.location.reload();
+  });
+}
+
+function openSQLiteWorker(name?: string) {
+  const worker = new Worker({ name });
+  if (releaseOnPageHide) {
+    window.addEventListener("pagehide", () => worker.terminate(), { once: true });
+  }
+  return worker;
+}
+
 const servicePool = new Map<
   string,
   { service: SharedService<SQLiteWorker>; activated: boolean; closed: boolean }
@@ -90,7 +110,7 @@ export class WaSqliteWorkerMultipleTabDriver implements Driver {
           console.log("initializing worker");
           this.needsInitialization = true;
 
-          const worker = new Worker();
+          const worker = openSQLiteWorker();
           worker.addEventListener(
             "message",
             (event) =>
@@ -234,9 +254,7 @@ export class WaSqliteWorkerSingleTabDriver implements Driver {
 
   constructor(private readonly config: Config) {
     console.log("single tab driver", config.dbName);
-    this.worker = wrap<SQLiteWorker>(
-      new Worker({ name: config.dbName })
-    ) 
+    this.worker = wrap<SQLiteWorker>(openSQLiteWorker(config.dbName));
   }
 
   async init(): Promise<void> {

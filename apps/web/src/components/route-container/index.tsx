@@ -121,11 +121,7 @@ function Header(props: RouteContainerProps) {
           }
         }}
         defaultValue={query}
-        placeholder={strings.searchInRoute(
-          titlePromise.status === "fulfilled"
-            ? titlePromise.value || type
-            : type
-        )}
+        placeholder={strings.search()}
         onChange={debounce(
           (e) => useSearchStore.setState({ query: e.target.value }),
           250

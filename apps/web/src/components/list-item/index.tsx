@@ -54,8 +54,10 @@ type ListItemProps<TItem extends Item, TContext> = {
   onDrop?: (e: React.DragEvent<HTMLDivElement>) => void;
 
   title: string | JSX.Element;
+  titlePrefix?: JSX.Element;
   header?: JSX.Element;
   body?: JSX.Element | string;
+  bodyPrefix?: JSX.Element;
   bodyLines?: number;
   footer?: JSX.Element;
 
@@ -67,6 +69,8 @@ type ListItemProps<TItem extends Item, TContext> = {
   ) => Promise<MenuItem[]> | MenuItem[];
 
   sx?: ThemeUIStyleObject;
+  titleSx?: ThemeUIStyleObject;
+  bodySx?: ThemeUIStyleObject;
 };
 
 function ListItem<TItem extends Item, TContext>(
@@ -199,49 +203,119 @@ function ListItem<TItem extends Item, TContext>(
     >
       {!isCompact && props.header}
 
-      {typeof props.title === "string" ? (
-        <Text
-          dir="auto"
-          data-test-id={`title`}
-          variant={"body"}
-          sx={{
-            whiteSpace: "pre",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            fontWeight: isCompact ? "body" : "medium",
-            color:
-              selected && heading === "heading" ? `heading-selected` : heading,
-            display: "block"
-          }}
-        >
-          {props.title}
-        </Text>
-      ) : (
-        props.title
-      )}
+      {(() => {
+        const titleNode =
+          typeof props.title === "string" ? (
+            <Text
+              dir="auto"
+              data-test-id={`title`}
+              variant={"body"}
+              sx={{
+                whiteSpace: "pre",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                fontWeight: isCompact ? "body" : "medium",
+                color:
+                  selected && heading === "heading"
+                    ? `heading-selected`
+                    : heading,
+                display: "block",
+                minWidth: 0,
+                ...props.titleSx
+              }}
+            >
+              {props.title}
+            </Text>
+          ) : (
+            props.title
+          );
 
-      {(!isCompact || props.bodyLines === 1) && props.body && (
-        <Text
-          as="p"
-          variant="body"
-          dir="auto"
-          data-test-id={`description`}
-          sx={{
-            mt: "small",
-            color: selected ? "paragraph-selected" : "paragraph",
-            lineHeight: `1.2rem`,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: props.bodyLines === 1 ? "normal" : "pre-wrap",
-            position: "relative",
-            display: "-webkit-box",
-            WebkitLineClamp: props.bodyLines ?? 4,
-            WebkitBoxOrient: "vertical"
-          }}
-        >
-          {props.body}
-        </Text>
-      )}
+        return props.titlePrefix ? (
+          <Flex sx={{ alignItems: "center", gap: "4px", minWidth: 0 }}>
+            <Flex
+              sx={{
+                alignItems: "center",
+                gap: "3px",
+                flexShrink: 0,
+                color: "icon"
+              }}
+            >
+              {props.titlePrefix}
+            </Flex>
+            {titleNode}
+          </Flex>
+        ) : (
+          titleNode
+        );
+      })()}
+
+      {(!isCompact || props.bodyLines === 1) &&
+        (props.body || props.bodyPrefix) &&
+        (props.bodyPrefix ? (
+          <Flex
+            sx={{
+              alignItems: "center",
+              gap: "4px",
+              mt: "2px",
+              minWidth: 0,
+              color: "paragraph-secondary"
+            }}
+          >
+            <Flex
+              sx={{
+                alignItems: "center",
+                flexShrink: 0,
+                opacity: 0.85
+              }}
+            >
+              {props.bodyPrefix}
+            </Flex>
+            {props.body ? (
+              <Text
+                as="p"
+                variant="body"
+                dir="auto"
+                data-test-id={`description`}
+                sx={{
+                  color: selected ? "paragraph-selected" : "paragraph",
+                  lineHeight: `1.2rem`,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: props.bodyLines === 1 ? "nowrap" : "pre-wrap",
+                  position: "relative",
+                  minWidth: 0,
+                  flex: 1,
+                  ...props.bodySx,
+                  mt: 0
+                }}
+              >
+                {props.body}
+              </Text>
+            ) : null}
+          </Flex>
+        ) : (
+          <Text
+            as="p"
+            variant="body"
+            dir="auto"
+            data-test-id={`description`}
+            sx={{
+              mt: "small",
+              color: selected ? "paragraph-selected" : "paragraph",
+              lineHeight: `1.2rem`,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: props.bodyLines === 1 ? "normal" : "pre-wrap",
+              position: "relative",
+              display: "-webkit-box",
+              WebkitLineClamp: props.bodyLines ?? 4,
+              WebkitBoxOrient: "vertical",
+              ...props.bodySx
+            }}
+          >
+            {props.body}
+          </Text>
+        ))}
       {props.footer ? <>{props.footer}</> : null}
     </Flex>
   );

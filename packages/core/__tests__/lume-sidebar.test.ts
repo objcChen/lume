@@ -1,10 +1,23 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { getUpcomingSidebarReminders } from "../src/collections/reminders.js";
-import { orderSidebarItems, moveSidebarItem } from "../src/sidebar.js";
+import {
+  isSyncServerTimeout,
+  orderSidebarItems,
+  moveSidebarItem
+} from "../src/sidebar.js";
 import { databaseTest } from "./utils/index.js";
 import type { Reminder } from "../src/types.js";
 
 afterEach(() => vi.useRealTimers());
+
+test("only the SignalR heartbeat timeout is silent", () => {
+  expect(
+    isSyncServerTimeout(
+      "Server timeout elapsed without receiving a message from the server."
+    )
+  ).toBe(true);
+  expect(isSyncServerTimeout("Sync failed: database error")).toBe(false);
+});
 
 test("manual notebook order keeps other groups and appends new items", () => {
   const items = ["a", "b", "c"].map((id) => ({ id }));

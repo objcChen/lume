@@ -163,7 +163,7 @@ export const SearchResult = (props: SearchResultProps) => {
               openNote(target);
             }}
           >
-            <Paragraph>
+            <Paragraph numberOfLines={1} ellipsizeMode="tail">
               {content.map((match, matchIndex) => (
                 <React.Fragment key={props.item.id + matchIndex + "src"}>
                   {match.prefix}

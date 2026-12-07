@@ -33,3 +33,10 @@ export function moveSidebarItem(
   );
   return next.concat(reordered.slice(index));
 }
+
+export function isSyncServerTimeout(message: string) {
+  return (
+    message ===
+    "Server timeout elapsed without receiving a message from the server."
+  );
+}

@@ -1,12 +1,15 @@
 <resources>
-    <color name="clipboard_widget_bg">#F7FFFFFF</color>
-    <color name="clipboard_widget_border">#16000000</color>
-    <color name="clipboard_widget_preview">#FF334155</color>
-    <color name="clipboard_widget_refresh_tint">#FF64748B</color>
-    <color name="clipboard_widget_btn_primary_bg">#FF008837</color>
+    <color name="clipboard_widget_bg_start">#4D242934</color>
+    <color name="clipboard_widget_bg_end">#6B181C24</color>
+    <color name="clipboard_widget_border">#2EFFFFFF</color>
+    <color name="clipboard_widget_preview">#D9FFFFFF</color>
+    <color name="clipboard_widget_refresh_tint">#A6FFFFFF</color>
+    <color name="clipboard_widget_btn_primary_bg">#33FFFFFF</color>
+    <color name="clipboard_widget_btn_primary_border">#29FFFFFF</color>
     <color name="clipboard_widget_btn_primary_text">#FFFFFFFF</color>
-    <color name="clipboard_widget_btn_secondary_bg">#FFEEF2F6</color>
-    <color name="clipboard_widget_btn_secondary_text">#FF1E293B</color>
+    <color name="clipboard_widget_btn_secondary_bg">#1AFFFFFF</color>
+    <color name="clipboard_widget_btn_secondary_border">#14FFFFFF</color>
+    <color name="clipboard_widget_btn_secondary_text">#E6FFFFFF</color>
 
     <style name="ClipboardWidgetAction">
         <item name="android:layout_width">0dp</item>

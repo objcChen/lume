@@ -90,7 +90,6 @@ type NoteWrapperProps = {
   color?: Color;
   reminder?: Reminder;
   attachmentsCount: number;
-  date: number;
   isRenderedInActionSheet: boolean;
   locked?: boolean;
   renderedInRoute?: keyof RouteParams;
@@ -115,16 +114,13 @@ export const NoteWrapper = React.memo<
         item={item}
         index={index}
         color={restProps.color?.colorCode}
+        verticalPadding={7}
       >
         <NoteItem {...restProps} item={item} index={index} isTrash={isTrash} />
       </SelectionWrapper>
     );
   },
   (prev, next) => {
-    if (prev.date !== next.date) {
-      return false;
-    }
-
     if (
       prev.tags?.dateEdited !== next.tags?.dateEdited ||
       prev.tags?.items?.length !== next.tags?.items?.length

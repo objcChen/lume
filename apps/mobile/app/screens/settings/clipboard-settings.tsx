@@ -256,7 +256,7 @@ function ClipboardPage({ owner }: { owner?: string }) {
           ]}
         >
           <Icon
-            name="lock-outline"
+            name="lock"
             size={18}
             color={colors.secondary.paragraph}
           />
@@ -315,8 +315,8 @@ function ClipboardPage({ owner }: { owner?: string }) {
                   <Icon
                     name={
                       item?.kind === "file"
-                        ? "file-document-outline"
-                        : "clipboard-text-outline"
+                        ? "file-document"
+                        : "cloud"
                     }
                     size={16}
                     color={colors.primary.accent}
@@ -339,7 +339,7 @@ function ClipboardPage({ owner }: { owner?: string }) {
                   ]}
                 >
                   <Icon
-                    name="refresh"
+                    name="reload"
                     size={17}
                     color={colors.primary.icon}
                   />
@@ -355,7 +355,7 @@ function ClipboardPage({ owner }: { owner?: string }) {
                     ]}
                   >
                     <Icon
-                      name="trash-can-outline"
+                      name="delete-outline"
                       size={17}
                       color={colors.error.icon}
                     />
@@ -411,7 +411,7 @@ function ClipboardPage({ owner }: { owner?: string }) {
               ) : (
                 <View style={styles.fileRow}>
                   <Icon
-                    name="file-outline"
+                    name="file-document"
                     size={22}
                     color={colors.primary.accent}
                   />
@@ -442,7 +442,7 @@ function ClipboardPage({ owner }: { owner?: string }) {
             {item && (
               <View style={styles.metaRow}>
                 <Icon
-                  name="devices"
+                  name="clock-outline"
                   size={13}
                   color={colors.secondary.paragraph}
                 />
@@ -559,7 +559,7 @@ function ClipboardPage({ owner }: { owner?: string }) {
               <View style={styles.col}>
                 <Button
                   title="相册图/视频"
-                  icon="image-outline"
+                  icon="attachment"
                   type="secondary"
                   height={44}
                   width="100%"
@@ -572,7 +572,7 @@ function ClipboardPage({ owner }: { owner?: string }) {
 
             <Button
               title="选择文件上传"
-              icon="file-upload-outline"
+              icon="upload"
               type="secondary"
               height={42}
               width="100%"
@@ -602,7 +602,7 @@ function ClipboardPage({ owner }: { owner?: string }) {
           >
             <View style={styles.rowCenter}>
               <Icon
-                name="key-variant"
+                name="key-outline"
                 size={16}
                 color={colors.secondary.paragraph}
               />
@@ -665,7 +665,7 @@ function ClipboardPage({ owner }: { owner?: string }) {
               <View style={styles.col}>
                 <Button
                   title="导入凭据"
-                  icon="import"
+                  icon="download"
                   type="secondary"
                   height={42}
                   width="100%"
@@ -740,7 +740,7 @@ function ClipboardPage({ owner }: { owner?: string }) {
                   <View style={styles.col}>
                     <Button
                       title="发送指令"
-                      icon="arrow-up"
+                      icon="arrow-up-bold"
                       type="secondary"
                       height={40}
                       width="100%"
@@ -754,7 +754,7 @@ function ClipboardPage({ owner }: { owner?: string }) {
                   <View style={styles.col}>
                     <Button
                       title="粘贴指令"
-                      icon="content-paste"
+                      icon="download"
                       type="secondary"
                       height={40}
                       width="100%"

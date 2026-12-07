@@ -65,89 +65,37 @@ function Header(props: HeaderProps) {
   },
   []);
 
+  if (!tags.length) return null;
+
   return (
-    <>
-      <Flex
-        sx={{
-          lineHeight: 2.5,
-          alignItems: "center",
-          flexWrap: "wrap",
-          opacity: !noteId ? 0.5 : 1
-        }}
-        data-test-id="tags"
-      >
-        {tags?.map((tag) => (
-          <IconTag
-            testId={`tag`}
-            key={tag.id}
-            text={tag.title}
-            icon={TagIcon}
-            onClick={() => {
-              useAppStore.getState().setNavigationTab("tags");
-              navigate(`/tags/${tag.id}`);
-            }}
-            onDismiss={
-              readonly || !noteId
-                ? undefined
-                : () => setTag(noteId, tags, tag.title)
-            }
-            styles={{ container: { mr: 1 }, text: { fontSize: "body" } }}
-          />
-        ))}
-        {!readonly && tags ? (
-          <Autosuggest
-            sessionId={id}
-            filter={(query) => db.lookup.tags(query).items(10)}
-            disabled={!noteId}
-            toMenuItems={(filtered, reset, query) => {
-              const items: MenuItem[] = [];
-              if (!noteId) return items;
-              const isExactMatch =
-                !!query && filtered.some((item) => item.title === query);
-              if (query && !isExactMatch) {
-                items.push({
-                  type: "button",
-                  key: "new",
-                  title: strings.createTagTitle(query),
-                  icon: Plus.path,
-                  onClick: () => setTag(noteId, tags, query).finally(reset)
-                });
-              }
-
-              if (filtered.length > 0) {
-                items.push(
-                  ...filtered.map((item) => ({
-                    type: "button" as const,
-                    key: item.id,
-                    title: item.title,
-                    icon: TagIcon.path,
-                    onClick: () =>
-                      setTag(noteId, tags, item.title).finally(reset)
-                  }))
-                );
-              }
-
-              return items;
-            }}
-            onAdd={(value) => {
-              if (!noteId) return;
-              setTag(noteId, tags, value);
-            }}
-            onRemove={() => {
-              if (!noteId) return;
-              if (tags.length <= 0) return;
-              setTag(noteId, tags, tags[tags.length - 1].title);
-            }}
-            defaultItems={() =>
-              db.tags.all.limit(10).items(undefined, {
-                sortBy: "title",
-                sortDirection: "desc"
-              })
-            }
-          />
-        ) : null}
-      </Flex>
-    </>
+    <Flex
+      sx={{
+        lineHeight: 2.5,
+        alignItems: "center",
+        flexWrap: "wrap",
+        opacity: !noteId ? 0.5 : 1
+      }}
+      data-test-id="tags"
+    >
+      {tags.map((tag) => (
+        <IconTag
+          testId={`tag`}
+          key={tag.id}
+          text={tag.title}
+          icon={TagIcon}
+          onClick={() => {
+            useAppStore.getState().setNavigationTab("tags");
+            navigate(`/tags/${tag.id}`);
+          }}
+          onDismiss={
+            readonly || !noteId
+              ? undefined
+              : () => setTag(noteId, tags, tag.title)
+          }
+          styles={{ container: { mr: 1 }, text: { fontSize: "body" } }}
+        />
+      ))}
+    </Flex>
   );
 }
 export default Header;

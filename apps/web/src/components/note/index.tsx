@@ -111,32 +111,56 @@ import { SharePeople, sharingAction } from "../shared-notes/actions";
 import { useSharedNotes } from "../shared-notes/service";
 
 function Note(props: NoteProps) {
-  const {
-    tags,
-    color,
-    notebooks,
-    attachments,
-    locked,
-    item,
-    reminder,
-    compact,
-    context
-  } = props;
+  const { color, attachments, locked, item, reminder, compact } = props;
   const note = item;
 
-  const isOpened = useEditorStore((store) => store.isNoteOpen(item.id));
   const primary: SchemeColors = color ? color.colorCode : "accent-selected";
-  const dateFormat = useSettingStore((store) => store.dateFormat);
 
   const shared = useSharedNotes((state) => state.notes[note.id]);
+  const hasActiveReminder = Boolean(reminder && isReminderActive(reminder));
+  const hasTitleIcons = Boolean(
+    shared || note.conflicted || locked || hasActiveReminder
+  );
+  const hasAttachments = Boolean(attachments?.total || attachments?.failed);
+
   return (
     <ListItem
       draggable={true}
-      isFocused={isOpened}
       isCompact={compact}
       item={note}
       title={shared?.title ?? note.title}
+      titlePrefix={
+        hasTitleIcons ? (
+          <>
+            {shared ? <SharePeople size={13} /> : null}
+            {note.conflicted ? (
+              <Alert size={13} color="var(--icon-error)" />
+            ) : null}
+            {locked ? <Lock size={12} data-test-id={`locked`} /> : null}
+            {hasActiveReminder && reminder ? (
+              <Reminder
+                size={13}
+                color={isReminderToday(reminder) ? primary : undefined}
+                title={getFormattedReminderTime(reminder, true)}
+              />
+            ) : null}
+          </>
+        ) : undefined
+      }
       body={shared?.headline ?? note.headline ?? undefined}
+      bodyPrefix={
+        hasAttachments ? (
+          attachments?.failed ? (
+            <AttachmentError
+              size={12}
+              color="var(--icon-error)"
+              title={strings.errorsInAttachments(attachments.failed)}
+            />
+          ) : (
+            <Attachment size={12} />
+          )
+        ) : undefined
+      }
       bodyLines={1}
       onKeyPress={async (e) => {
         if (e.key === "Delete") {
@@ -151,130 +175,29 @@ function Note(props: NoteProps) {
         background: "background"
       }}
       sx={{
-        borderLeft: isOpened ? "4px solid" : "none",
-        pl: isOpened ? "3px" : "7px",
-        borderLeftColor: isOpened ? primary : "transparent"
+        py: compact ? 0 : "5px",
+        pl: "7px"
+      }}
+      titleSx={
+        compact
+          ? undefined
+          : {
+              fontSize: "13.5px",
+              lineHeight: "1.35"
+            }
+      }
+      bodySx={{
+        fontSize: "11px",
+        lineHeight: "1.35",
+        mt: "2px",
+        color: "paragraph-secondary",
+        opacity: 0.85
       }}
       context={{ color, locked }}
       menuItems={noteMenuItems}
       onClick={() => useEditorStore.getState().openSession(note)}
       onMiddleClick={() =>
         useEditorStore.getState().openSession(note, { openInNewTab: true })
-      }
-      footer={
-        <Flex
-          sx={{
-            fontSize: "subBody",
-            color: "paragraph-secondary",
-            alignItems: "center",
-            gap: 1,
-            flexWrap: "wrap",
-            mt: "small",
-            flexShrink: 0
-          }}
-        >
-          {shared && <SharePeople size={15} />}
-          {compact ? (
-            <>
-              {note.conflicted && <Alert size={15} color="var(--icon-error)" />}
-              {locked && <Lock size={11} data-test-id={`locked`} />}
-              {note.favorite && <Star color={primary} size={15} />}
-              {note.readonly && <Readonly size={15} />}
-              {note.expiryDate?.value ? <Destruct size={13} /> : null}
-            </>
-          ) : (
-            <>
-              {note.conflicted && <Alert size={15} color="icon-error" />}
-
-              {note.localOnly && <SyncOff size={13} />}
-
-              {attachments?.total ? (
-                <Flex sx={{ alignItems: "center", justifyContent: "center" }}>
-                  <Attachment size={13} />
-                  <Text variant="subBody" ml={"2px"}>
-                    {attachments.total}
-                  </Text>
-                </Flex>
-              ) : null}
-
-              {attachments?.failed ? (
-                <Flex title={strings.errorsInAttachments(attachments.failed)}>
-                  <AttachmentError size={13} color="var(--icon-error)" />
-                  <Text ml={"2px"}>{attachments.failed}</Text>
-                </Flex>
-              ) : null}
-
-              {note.pinned && !props.context && <Pin size={13} />}
-
-              {locked && <Lock size={13} data-test-id={`locked`} />}
-
-              {note.readonly && <Readonly size={15} />}
-
-              {note.favorite && (
-                <Star data-test-id="favorite" color={primary} size={15} />
-              )}
-
-              {tags?.items.map((tag) => {
-                return (
-                  <IconTag
-                    testId={`tag-item`}
-                    key={tag.id}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (!tag.id)
-                        return showToast("error", strings.tagNotFound());
-
-                      appStore.get().setNavigationTab("tags");
-                      navigate(`/tags/${tag.id}`);
-                    }}
-                    text={tag.title}
-                    title={strings.goToTag(tag.title)}
-                    icon={TagIcon}
-                  />
-                );
-              })}
-
-              {context?.type !== "notebook" &&
-                notebooks?.items.map((notebook) => (
-                  <IconTag
-                    key={notebook.id}
-                    onClick={() => {
-                      appStore.get().setNavigationTab("notebooks");
-                      navigate(`/notebooks/${notebook.id}`);
-                    }}
-                    text={notebook.title}
-                    icon={Notebook}
-                  />
-                ))}
-
-              {reminder && isReminderActive(reminder) ? (
-                <IconTag
-                  icon={Reminder}
-                  text={getFormattedReminderTime(reminder, true)}
-                  title={reminder.title}
-                  styles={
-                    isReminderToday(reminder)
-                      ? {
-                          icon: { color: primary },
-                          text: { color: primary }
-                        }
-                      : {}
-                  }
-                />
-              ) : null}
-
-              {note.expiryDate?.value && (
-                <IconTag
-                  icon={Destruct}
-                  text={formatDate(note.expiryDate.value, {
-                    type: "date",
-                    dateFormat
-                  })}
-                />
-              )}
-            </>
-          )}
-        </Flex>
       }
     />
   );

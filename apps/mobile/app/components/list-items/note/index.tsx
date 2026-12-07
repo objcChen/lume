@@ -38,24 +38,20 @@ import { useRelationStore } from "../../../stores/use-relation-store";
 import { AppFontSize } from "../../../utils/size";
 
 import {
-  getFormattedDate,
   NotebooksWithDateEdited,
   TagsWithDateEdited
 } from "@notesnook/common";
 import { strings } from "@notesnook/intl";
 import { notesnook } from "../../../../e2e/test.ids";
 import useIsSelected from "../../../hooks/use-selected";
-import { useTabStore } from "../../../screens/editor/tiptap/use-tab-store";
 import { useSelectionStore } from "../../../stores/use-selection-store";
 import { DefaultAppStyles } from "../../../utils/styles";
 import { Properties } from "../../properties";
 import AppIcon from "../../ui/AppIcon";
 import { IconButton } from "../../ui/icon-button";
 import { ReminderTime } from "../../ui/reminder-time";
-import { TimeSince } from "../../ui/time-since";
 import Heading from "../../ui/typography/heading";
 import Paragraph from "../../ui/typography/paragraph";
-import dayjs from "dayjs";
 import { ExpiryDate } from "../../ui/expiry-date";
 
 type NoteItemProps = {
@@ -66,7 +62,6 @@ type NoteItemProps = {
   color?: Color;
   reminder?: Reminder;
   attachmentsCount: number;
-  date: number;
   isTrash?: boolean;
   noOpen?: boolean;
   locked?: boolean;
@@ -76,7 +71,6 @@ type NoteItemProps = {
 const NoteItem = ({
   item,
   isTrash,
-  date,
   color,
   notebooks,
   reminder,
@@ -86,21 +80,22 @@ const NoteItem = ({
   noOpen = false,
   renderedInRoute
 }: NoteItemProps) => {
-  const isEditingNote = useTabStore(
-    (state) =>
-      state.tabs.find((t) => t.id === state.currentTab)?.session?.noteId ===
-      item.id
-  );
   const { colors } = useThemeColors();
   const compactMode = useIsCompactModeEnabled(
     (item as TrashItem).itemType || item.type
   );
   const _update = useRelationStore((state) => state.updater);
-  const primaryColors = isEditingNote ? colors.selected : colors.primary;
+  const primaryColors = colors.primary;
   const selectionMode = useSelectionStore((state) => state.selectionMode);
   const [selected] = useIsSelected(item);
   const shared = useLumeSharing((state) => state.noteIds[item.id]);
-  const editing = useLumeSharing((state) => state.editing[item.id]);
+  const hasTitleIcons = Boolean(
+    (shared && !isTrash) ||
+      item.conflicted ||
+      locked ||
+      (!isTrash && reminder)
+  );
+  const hasExcerptRow = Boolean(item.headline || (!isTrash && attachmentsCount > 0));
   return (
     <>
       <View
@@ -109,286 +104,132 @@ const NoteItem = ({
           flexShrink: 1
         }}
       >
-        {compactMode ? null : (
-          <Paragraph
-            style={{
-              fontSize: AppFontSize.xxxs,
-              color: colors.secondary.paragraph
-            }}
-          >
-            {getFormattedDate(
-              date,
-              dayjs(date).isBefore(dayjs().subtract(1, "day").hour(23))
-                ? "date"
-                : "time"
-            )}
-          </Paragraph>
-        )}
-
-        {compactMode ? (
-          <Paragraph
-            numberOfLines={1}
-            color={color?.colorCode || primaryColors.heading}
-            size={AppFontSize.sm}
-            style={{ flexShrink: 1, paddingRight: 10 }}
-          >
-            {item.title}
-          </Paragraph>
-        ) : (
-          <Heading
-            numberOfLines={1}
-            color={color?.colorCode || primaryColors.heading}
-            size={AppFontSize.sm}
-            style={{ flexShrink: 1, paddingRight: 10 }}
-          >
-            {item.title}
-          </Heading>
-        )}
-
-        {item.headline && !compactMode ? (
-          <Paragraph
-            style={{
-              flexWrap: "wrap"
-            }}
-            color={primaryColors.paragraph}
-            numberOfLines={2}
-          >
-            {decode(item.headline, {
-              level: EntityLevel.HTML
-            })}
-          </Paragraph>
-        ) : null}
-
-        {!compactMode || (shared && !isTrash) ? (
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "flex-start",
-              alignItems: "center",
-              width: "100%",
-              marginTop: DefaultAppStyles.GAP_VERTICAL_SMALL,
-              columnGap: 8,
-              rowGap: 4,
-              flexWrap: "wrap"
-            }}
-          >
-            {shared && !isTrash ? (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            paddingRight: 10,
+            gap: 4
+          }}
+        >
+          {hasTitleIcons ? (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 4,
+                flexShrink: 0
+              }}
+            >
+              {shared && !isTrash ? (
                 <AppIcon
                   name="account-multiple-outline"
                   size={AppFontSize.sm}
                   color={primaryColors.icon}
                   accessibilityLabel="已共享"
                 />
-                {editing ? (
-                  <Paragraph
-                    numberOfLines={1}
-                    style={{ flexShrink: 1 }}
-                    size={AppFontSize.xxs}
-                    color={primaryColors.paragraph}
-                  >
-                    {editing}正在编辑
-                  </Paragraph>
-                ) : null}
-              </View>
+              ) : null}
+              {item.conflicted ? (
+                <Icon
+                  name="alert-circle"
+                  size={AppFontSize.sm}
+                  color={colors.error.accent}
+                />
+              ) : null}
+              {locked ? (
+                <Icon
+                  name="lock"
+                  testID="note-locked-icon"
+                  size={AppFontSize.xs}
+                  color={primaryColors.icon}
+                />
+              ) : null}
+              {!isTrash && reminder ? (
+                <Icon
+                  name="bell-outline"
+                  size={AppFontSize.xs}
+                  color={color?.colorCode || primaryColors.icon}
+                />
+              ) : null}
+            </View>
+          ) : null}
+          {compactMode ? (
+            <Paragraph
+              numberOfLines={1}
+              color={color?.colorCode || primaryColors.heading}
+              size={AppFontSize.sm + 0.5}
+              style={{ flexShrink: 1, flex: 1 }}
+            >
+              {item.title}
+            </Paragraph>
+          ) : (
+            <Heading
+              numberOfLines={1}
+              color={color?.colorCode || primaryColors.heading}
+              size={AppFontSize.sm + 1}
+              style={{ flexShrink: 1, flex: 1 }}
+            >
+              {item.title}
+            </Heading>
+          )}
+        </View>
+
+        {hasExcerptRow ? (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              marginTop: 2,
+              gap: 4
+            }}
+          >
+            {!isTrash && attachmentsCount > 0 ? (
+              <Icon
+                name="attachment"
+                size={AppFontSize.xxs}
+                color={colors.secondary.paragraph}
+                style={{ opacity: 0.85 }}
+              />
             ) : null}
-            {!compactMode && (!isTrash ? (
-              <>
-                {item.conflicted ? (
-                  <Icon
-                    name="alert-circle"
-                    size={AppFontSize.sm}
-                    color={colors.error.accent}
-                  />
-                ) : null}
+            {item.headline ? (
+              <Paragraph
+                color={colors.secondary.paragraph}
+                size={AppFontSize.xxs}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                style={{
+                  flex: 1,
+                  flexShrink: 1,
+                  opacity: 0.85
+                }}
+              >
+                {decode(item.headline, {
+                  level: EntityLevel.HTML
+                }).replace(/\s+/g, " ").trim()}
+              </Paragraph>
+            ) : null}
+          </View>
+        ) : null}
 
-                {item.localOnly ? (
-                  <Icon
-                    testID="sync-off"
-                    name="sync-off"
-                    size={AppFontSize.sm}
-                    color={primaryColors.icon}
-                  />
-                ) : null}
-
-                {item.readonly ? (
-                  <Icon
-                    testID="pencil-lock"
-                    name="pencil-lock"
-                    size={AppFontSize.sm}
-                    color={primaryColors.icon}
-                  />
-                ) : null}
-
-                {attachmentsCount > 0 ? (
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 2
-                    }}
-                  >
-                    <Icon
-                      name="attachment"
-                      size={AppFontSize.sm}
-                      color={primaryColors.icon}
-                    />
-                    <Paragraph
-                      color={colors.secondary.paragraph}
-                      size={AppFontSize.xxs}
-                    >
-                      {attachmentsCount}
-                    </Paragraph>
-                  </View>
-                ) : null}
-
-                {item.pinned ? (
-                  <Icon
-                    testID="icon-pinned"
-                    name="pin-outline"
-                    size={AppFontSize.sm}
-                    color={color?.colorCode || primaryColors.accent}
-                  />
-                ) : null}
-
-                {locked ? (
-                  <Icon
-                    name="lock"
-                    testID="note-locked-icon"
-                    size={AppFontSize.sm}
-                    color={primaryColors.icon}
-                  />
-                ) : null}
-
-                {item.favorite ? (
-                  <Icon
-                    testID="icon-star"
-                    name="star-outline"
-                    size={AppFontSize.sm}
-                    color="orange"
-                  />
-                ) : null}
-
-                {reminder ? (
-                  <ReminderTime
-                    reminder={reminder}
-                    color={color?.colorCode}
-                    textStyle={{
-                      fontSize: AppFontSize.xxs
-                    }}
-                    short
-                    iconSize={AppFontSize.xxs}
-                    style={{
-                      justifyContent: "flex-start",
-                      paddingVertical: DefaultAppStyles.GAP_VERTICAL_SMALL / 2,
-                      alignSelf: "flex-start"
-                    }}
-                  />
-                ) : null}
-
-                {item.expiryDate?.value ? (
-                  <ExpiryDate
-                    note={item as Note}
-                    color={color?.colorCode}
-                    textStyle={{ fontSize: AppFontSize.xxs }}
-                    short
-                    iconSize={AppFontSize.xxs}
-                    style={{
-                      justifyContent: "flex-start",
-                      paddingVertical: DefaultAppStyles.GAP_VERTICAL_SMALL / 2,
-                      alignSelf: "flex-start"
-                    }}
-                  />
-                ) : null}
-
-                {notebooks?.items
-                  ?.filter(
-                    (item) =>
-                      renderedInRoute !== "Notebook" ||
-                      item.id !== useNavigationStore.getState().focusedRouteId
-                  )
-                  .map((item) => (
-                    <View
-                      key={item.id}
-                      style={{
-                        borderRadius: 4,
-                        backgroundColor: colors.secondary.background,
-                        paddingHorizontal: DefaultAppStyles.GAP_SMALL / 2,
-                        borderWidth: 0.5,
-                        borderColor: primaryColors.border,
-                        paddingVertical: 1,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: DefaultAppStyles.GAP_SMALL / 2
-                      }}
-                    >
-                      <AppIcon
-                        name="book-outline"
-                        size={AppFontSize.xxxs}
-                        color={colors.secondary.icon}
-                      />
-                      <Paragraph
-                        size={AppFontSize.xxxs}
-                        color={colors.secondary.paragraph}
-                      >
-                        {item.title}
-                      </Paragraph>
-                    </View>
-                  ))}
-
-                {!isTrash && !compactMode && tags
-                  ? tags.items?.map((item) =>
-                      item.id ? (
-                        <View
-                          key={item.id}
-                          style={{
-                            borderRadius: 4,
-                            backgroundColor: colors.secondary.background,
-                            paddingHorizontal: DefaultAppStyles.GAP_SMALL / 2,
-                            borderWidth: 0.5,
-                            borderColor:
-                              color?.colorCode || primaryColors.border,
-                            paddingVertical: 1
-                          }}
-                        >
-                          <Paragraph
-                            size={AppFontSize.xxxs}
-                            color={colors.secondary.paragraph}
-                          >
-                            #{item.title}
-                          </Paragraph>
-                        </View>
-                      ) : null
-                    )
-                  : null}
-              </>
-            ) : (
-              <>
-                <Paragraph
-                  color={colors.secondary.paragraph}
-                  size={AppFontSize.xxs}
-                  style={{
-                    marginRight: 6
-                  }}
-                >
-                  {item && item.dateDeleted
-                    ? strings.deletedOn(
-                        new Date(item.dateDeleted).toISOString().slice(0, 10)
-                      )
-                    : null}
-                </Paragraph>
-
-                <Paragraph
-                  color={primaryColors.accent}
-                  size={AppFontSize.xxs}
-                  style={{
-                    marginRight: 6
-                  }}
-                >
-                  {strings.note()}
-                </Paragraph>
-              </>
-            ))}
+        {isTrash && !compactMode ? (
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "flex-start",
+              alignItems: "center",
+              width: "100%",
+              marginTop: 4
+            }}
+          >
+            <Paragraph
+              color={primaryColors.accent}
+              size={AppFontSize.xxs}
+              style={{
+                marginRight: 6
+              }}
+            >
+              {strings.note()}
+            </Paragraph>
           </View>
         ) : null}
       </View>
@@ -398,54 +239,6 @@ const NoteItem = ({
           alignItems: "center"
         }}
       >
-        {compactMode ? (
-          <>
-            {item.conflicted ? (
-              <Icon
-                name="alert-circle"
-                style={{
-                  marginRight: 6
-                }}
-                size={AppFontSize.sm}
-                color={colors.error.accent}
-              />
-            ) : null}
-
-            {locked ? (
-              <Icon
-                name="lock"
-                testID="note-locked-icon"
-                size={AppFontSize.sm}
-                style={{
-                  marginRight: 6
-                }}
-                color={primaryColors.icon}
-              />
-            ) : null}
-
-            {item.favorite ? (
-              <Icon
-                testID="icon-star"
-                name="star-outline"
-                size={AppFontSize.sm}
-                style={{
-                  marginRight: 6
-                }}
-                color={colors.static.orange}
-              />
-            ) : null}
-
-            <TimeSince
-              style={{
-                fontSize: AppFontSize.xxs,
-                color: colors.secondary.paragraph,
-                marginRight: 6
-              }}
-              time={date}
-              updateFrequency={Date.now() - date < 60000 ? 2000 : 60000}
-            />
-          </>
-        ) : null}
 
         {selectionMode === "note" || selectionMode === "trash" ? (
           <>

@@ -30,7 +30,12 @@ import { store as settingStore } from "./setting-store";
 import BaseStore from "./index";
 import { showToast } from "../utils/toast";
 import { Notice } from "../common/notices";
-import { EVENTS, SYNC_CHECK_IDS, SyncOptions } from "@notesnook/core";
+import {
+  isSyncServerTimeout,
+  EVENTS,
+  SYNC_CHECK_IDS,
+  SyncOptions
+} from "@notesnook/core";
 import { logger } from "../utils/logger";
 import Config from "../utils/config";
 import {
@@ -318,7 +323,21 @@ class AppStore extends BaseStore<AppStore> {
 
       try {
         options.offlineMode = settingStore.get().isFullOfflineMode;
-        const result = await db.sync(options);
+        const userId = (await db.user.getUser())?.id;
+        const result = await db.sync({
+          ...options,
+          afterFetch: async () => {
+            await options.afterFetch?.();
+            try {
+              await db.notes.recycleLegacyUnfiled(
+                Date.UTC(2026, 10, 26, 16, 12),
+                userId
+              );
+            } catch (error) {
+              logger.error(error);
+            }
+          }
+        });
 
         if (!result) return this.updateSyncStatus("failed");
         this.updateSyncStatus("completed", true);
@@ -346,6 +365,7 @@ class AppStore extends BaseStore<AppStore> {
         }
 
         if (
+          isSyncServerTimeout(err.message) ||
           err?.message?.indexOf("Failed to fetch") > -1 ||
           err?.message?.indexOf("Could not connect to the Sync server.") > -1 ||
           !navigator.onLine ||

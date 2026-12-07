@@ -70,7 +70,6 @@ type ButtonVariant = {
   colorOpacity?: number;
   borderWidth?: number;
   borderColor?: string;
-  borderSelectedColor?: string;
 };
 
 const buttonTypes = (
@@ -85,71 +84,41 @@ const buttonTypes = (
     primary: "transparent",
     text: colors.primary.paragraph,
     selected: colors.primary.hover,
-    borderWidth: 0.8,
-    borderSelectedColor: getColorLinearShade(
-      colors.selected.background,
-      0.05,
-      isDark
-    )
+    borderWidth: 0.8
   },
   transparent: {
     primary: "transparent",
     text: colors.primary.accent,
     selected: colors.secondary.background,
-    borderWidth: 0.8,
-    borderSelectedColor: getColorLinearShade(
-      colors.selected.background,
-      0.05,
-      isDark
-    )
+    borderWidth: 0.8
   },
   secondary: {
     primary: colors.secondary.background,
     text: colors.secondary.paragraph,
     selected: colors.secondary.background,
     borderWidth: 0.8,
-    borderColor: getColorLinearShade(colors.secondary.background, 0.05, isDark),
-    borderSelectedColor: getColorLinearShade(
-      colors.selected.background,
-      0.05,
-      isDark
-    )
+    borderColor: getColorLinearShade(colors.secondary.background, 0.05, isDark)
   },
   selected: {
     primary: colors.selected.background,
     text: colors.selected.paragraph,
     selected: colors.selected.background,
     borderWidth: 0.8,
-    borderColor: getColorLinearShade(colors.selected.background, 0.05, isDark),
-    borderSelectedColor: getColorLinearShade(
-      colors.selected.background,
-      0.05,
-      isDark
-    )
+    borderColor: getColorLinearShade(colors.selected.background, 0.05, isDark)
   },
   selectedAccent: {
     primary: colors.selected.accent,
     text: colors.selected.accentForeground,
     selected: colors.selected.accent,
     borderWidth: 0.8,
-    borderColor: getColorLinearShade(colors.selected.accent, 0.05, isDark),
-    borderSelectedColor: getColorLinearShade(
-      colors.selected.accent,
-      0.05,
-      isDark
-    )
+    borderColor: getColorLinearShade(colors.selected.accent, 0.05, isDark)
   },
   secondaryAccented: {
     primary: colors.secondary.background,
     text: colors.primary.accent,
     selected: colors.secondary.background,
     borderWidth: 0.8,
-    borderColor: getColorLinearShade(colors.secondary.background, 0.05, isDark),
-    borderSelectedColor: getColorLinearShade(
-      colors.secondary.background,
-      0.05,
-      isDark
-    )
+    borderColor: getColorLinearShade(colors.secondary.background, 0.05, isDark)
   },
   accent: {
     primary: accent || colors.primary.accent,
@@ -157,11 +126,6 @@ const buttonTypes = (
     selected: accent || colors.primary.accent,
     borderWidth: 0.8,
     borderColor: getColorLinearShade(
-      accent || colors.primary.accent,
-      0.3,
-      false
-    ),
-    borderSelectedColor: getColorLinearShade(
       accent || colors.primary.accent,
       0.3,
       false
@@ -183,31 +147,20 @@ const buttonTypes = (
     selected: colors.primary.accent,
     colorOpacity: 0.12,
     borderWidth: 0.8,
-    borderColor: getColorLinearShade(colors.primary.shade, 0.3, isDark),
-    borderSelectedColor: getColorLinearShade(colors.primary.shade, 0.3, isDark)
+    borderColor: getColorLinearShade(colors.primary.shade, 0.3, isDark)
   },
   error: {
     primary: colors.error.background,
     text: colors.error.paragraph,
     selected: colors.error.background,
     borderWidth: 0.8,
-    borderColor: getColorLinearShade(colors.error.background, 0.05, isDark),
-    borderSelectedColor: getColorLinearShade(
-      colors.error.background,
-      0.07,
-      isDark
-    )
+    borderColor: getColorLinearShade(colors.error.background, 0.05, isDark)
   },
   errorShade: {
     primary: "transparent",
     text: colors.error.paragraph,
     selected: colors.error.background,
-    borderWidth: 0.8,
-    borderSelectedColor: getColorLinearShade(
-      colors.error.background,
-      0.05,
-      isDark
-    )
+    borderWidth: 0.8
   },
   warn: {
     primary: colors.static.orange,
@@ -251,25 +204,19 @@ export const Pressable = ({
   ...props
 }: PressableProps) => {
   const { isDark } = useThemeColors();
-  const {
-    primary,
-    selected,
-    colorOpacity,
-    borderColor,
-    borderSelectedColor,
-    borderWidth
-  } = useButton({
-    type,
-    accent: accentColor,
-    text: accentText
-  });
+  const { primary, selected, colorOpacity, borderColor, borderWidth } =
+    useButton({
+      type,
+      accent: accentColor,
+      text: accentText
+    });
   const selectedColor = customSelectedColor || selected;
   const primaryColor = customColor || primary;
   const opacity = customOpacity
     ? customOpacity
     : type === "accent"
-      ? 1
-      : colorOpacity;
+    ? 1
+    : colorOpacity;
   const alpha = customAlpha ? customAlpha : isDark ? 0.03 : -0.03;
   const { fontScale } = useWindowDimensions();
   const growFactor = 1 + (fontScale - 1) / 8;
@@ -287,11 +234,7 @@ export const Pressable = ({
         justifyContent: "center",
         alignItems: "center",
         marginBottom: 0,
-        borderColor: pressed
-          ? customSelectedColor
-            ? getColorLinearShade(customSelectedColor, 0.3, false)
-            : borderSelectedColor || borderColor
-          : borderColor || "transparent",
+        borderColor: borderColor || "transparent",
         borderWidth: noborder ? 0 : borderWidth
       },
       style,
@@ -309,7 +252,6 @@ export const Pressable = ({
       primaryColor,
       noborder,
       customSelectedColor,
-      borderSelectedColor,
       borderColor,
       borderWidth,
       style,

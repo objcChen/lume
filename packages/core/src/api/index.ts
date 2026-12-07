@@ -429,6 +429,8 @@ class Database {
     this.remoteReminders.queue();
     if (this.migrations.required()) {
       logger.warn("Database migration is required.");
+    } else if (!(await this.user.getUser())) {
+      await this.notes.backfillHeadlines().catch(logger.error);
     }
   }
 

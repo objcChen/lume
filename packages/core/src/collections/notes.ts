@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 import { getId } from "../utils/id.js";
+import { extractHeadline } from "../utils/html-parser.js";
 import { getContentFromData } from "../content-types/index.js";
 import {
   HEADLINE_REGEX,
@@ -304,6 +305,48 @@ export class Notes implements ICollection {
         )
       )
     );
+  }
+
+  async backfillHeadlines() {
+    return this.db.transaction(async (tx) => {
+      const scope = `full-text-v2:${(await tx.user.getUser())?.id ?? "local"}`;
+      if ((await tx.kv().read("lumeHeadlineBackfill")) === scope) return 0;
+
+      let cursor = "";
+      let repaired = 0;
+      const batchSize = 100;
+      for (;;) {
+        const batch = await tx
+          .sql()
+          .selectFrom("notes")
+          .select(["id", "headline", "contentId"])
+          .where(isFalse("dateDeleted"))
+          .where(isFalse("deleted"))
+          .where("id", ">", cursor)
+          .orderBy("id")
+          .limit(batchSize)
+          .execute();
+        if (!batch.length) break;
+
+        for (const note of batch) {
+          if (!note.contentId) continue;
+
+          const content = await tx.content.collection.get(note.contentId);
+          if (!content || isDeleted(content) || content.locked) continue;
+
+          const headline = extractHeadline(content.data || "", 350);
+          if (headline === (note.headline ?? "")) continue;
+
+          await tx.notes.collection.update([note.id], { headline });
+          repaired++;
+        }
+        cursor = batch[batch.length - 1].id;
+        if (batch.length < batchSize) break;
+      }
+
+      if (cursor) await tx.kv().write("lumeHeadlineBackfill", scope);
+      return repaired;
+    });
   }
 
   async recycleLegacyUnfiled(cutoff: number, expectedUserId?: string) {

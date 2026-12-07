@@ -18,7 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 import { useThemeColors } from "@notesnook/theme";
-import React, { RefObject, useEffect, useMemo, useState } from "react";
+import React, { RefObject, useEffect, useState } from "react";
 import {
   ColorValue,
   TextInput,
@@ -218,7 +218,6 @@ interface FormInputProps extends TextInputProps {
   fwdRef?: RefObject<TextInput | null>;
   loading?: boolean;
   error?: string;
-  customColor?: ColorValue;
   marginBottom?: number;
   marginRight?: number;
   button?: {
@@ -246,7 +245,6 @@ export function FormInput({
   loading,
   error,
   secureTextEntry,
-  customColor,
   marginBottom = 10,
   marginRight,
   button,
@@ -265,7 +263,6 @@ export function FormInput({
   ...restProps
 }: FormInputProps) {
   const { colors, isDark } = useThemeColors();
-  const [focused, setFocused] = useState(false);
   const [secureEntry, setSecureEntry] = useState(true);
   const [, setVersion] = useState(0);
 
@@ -286,11 +283,7 @@ export function FormInput({
   const value = formRef.current.getValue(name);
   const fieldError = error || formRef.current.getError(name);
 
-  const borderColor = useMemo(() => {
-    if (fieldError) return colors.error.accent;
-    if (focused) return customColor || colors.selected.border;
-    return colors.primary.border;
-  }, [colors, customColor, fieldError, focused]);
+  const borderColor = fieldError ? colors.error.accent : colors.primary.border;
 
   const style: ViewStyle = {
     borderWidth: 1,
@@ -344,14 +337,9 @@ export function FormInput({
           ref={fwdRef}
           editable={!loading && restProps.editable !== false}
           onChangeText={handleChangeText}
-          onFocus={(e) => {
-            setFocused(true);
-            onFocus?.(e);
-          }}
-          onBlur={(e) => {
-            setFocused(false);
-            onBlur?.(e);
-          }}
+          underlineColorAndroid="transparent"
+          onFocus={onFocus}
+          onBlur={onBlur}
           keyboardAppearance={isDark ? "dark" : "light"}
           style={textStyle}
           secureTextEntry={secureTextEntry && secureEntry}

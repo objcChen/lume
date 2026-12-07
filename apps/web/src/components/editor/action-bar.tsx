@@ -36,6 +36,7 @@ import {
   Redo,
   Search,
   TableOfContents,
+  Tag,
   Trash,
   Undo,
   Unlock
@@ -70,6 +71,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { AppEventManager, AppEvents } from "../../common/app-events";
 import { useWindowControls } from "../../hooks/use-window-controls";
 import { openNoteAssistant } from "../assistant/note-assistant";
+import { AddTagsDialog } from "../../dialogs/add-tags-dialog";
 import { useStore as useUserStore } from "../../stores/user-store";
 import { db } from "../../common/db";
 import { restrictToHorizontalAxis } from "@dnd-kit/modifiers";
@@ -164,6 +166,19 @@ export function EditorActionBar() {
         activeSession.type !== "diff" &&
         activeSession.type !== "conflicted",
       onClick: () => editorManager?.editor?.startSearch()
+    },
+    {
+      title: strings.addTags(),
+      icon: Tag,
+      enabled:
+        activeSession &&
+        activeSession.type === "default" &&
+        !!noteId,
+      hidden: activeSession?.type === "readonly",
+      onClick: () => {
+        if (!noteId) return;
+        AddTagsDialog.show({ noteIds: [noteId] });
+      }
     },
     {
       title: strings.properties(),

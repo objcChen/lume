@@ -260,7 +260,7 @@ class SettingStore extends BaseStore<SettingStore> {
     this.set(
       (state) => (state.markdownShortcuts = toggleState ?? !markdownShortcuts)
     );
-    Config.set("markdownShortcuts", !markdownShortcuts);
+    Config.set("markdownShortcuts", toggleState ?? !markdownShortcuts);
   };
 
   toggleFontLigatures = (toggleState?: boolean) => {

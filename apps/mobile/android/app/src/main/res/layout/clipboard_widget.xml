@@ -3,15 +3,15 @@
     android:background="@drawable/clipboard_widget_background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:paddingHorizontal="8dp"
-    android:paddingVertical="6dp">
+    android:paddingHorizontal="10dp"
+    android:paddingVertical="8dp">
 
     <LinearLayout
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp">
+        android:layout_marginBottom="5dp">
 
         <TextView
             android:id="@+id/clipboard_preview"
@@ -28,9 +28,9 @@
 
         <ImageView
             android:id="@+id/clipboard_refresh"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
-            android:padding="3dp"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:padding="2dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_clipboard_refresh"
             android:contentDescription="@string/cloud_clipboard_refresh" />
@@ -56,7 +56,7 @@
         <ImageView
             android:id="@+id/clipboard_push"
             style="@style/ClipboardWidgetActionSecondary"
-            android:layout_marginEnd="6dp"
+            android:layout_marginEnd="7dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_clipboard_push"
             android:contentDescription="@string/cloud_clipboard_push" />

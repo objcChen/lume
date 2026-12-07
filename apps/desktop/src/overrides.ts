@@ -38,7 +38,4 @@ if (process.env.CUSTOM_USER_DATA_DIR) {
     "documents",
     path.join(process.env.CUSTOM_USER_DATA_DIR, "Documents")
   );
-} else if (app.name === "Lume") {
-  // Preserve access to the existing profile after changing the display name.
-  app.setPath("userData", path.join(app.getPath("appData"), "Notesnook"));
 }

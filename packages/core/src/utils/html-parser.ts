@@ -218,39 +218,41 @@ export function normalizeToHtmlBody(input: string) {
   return `<html><body>${source}</body></html>`;
 }
 
+const HEADLINE_BOUNDARIES = new Set([
+  "article", "aside", "blockquote", "br", "caption", "dd", "div", "dl", "dt",
+  "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6",
+  "header", "hr", "li", "main", "ol", "p", "pre", "section", "table",
+  "tbody", "td", "tfoot", "th", "thead", "tr", "ul"
+]);
+const HEADLINE_IGNORED_TAGS = new Set(["head", "script", "style", "template"]);
+
 export function extractHeadline(html: string, characterLimit: number) {
   let text = "";
-  let start = false;
+  let ignoredDepth = 0;
+  const separate = () => {
+    if (!ignoredDepth && text && !text.endsWith(" ")) text += " ";
+  };
   const parser = new Parser(
     {
-      onopentag: (name) => {
-        if (name === "p") start = true;
+      onopentag(name) {
+        if (HEADLINE_IGNORED_TAGS.has(name)) ignoredDepth++;
+        if (HEADLINE_BOUNDARIES.has(name)) separate();
       },
-      onclosetag: (name) => {
-        if (name === "p") {
-          start = false;
-          parser.pause();
-          parser.end();
-        }
+      onclosetag(name) {
+        if (HEADLINE_IGNORED_TAGS.has(name)) ignoredDepth--;
+        if (HEADLINE_BOUNDARIES.has(name)) separate();
       },
-      ontext: (data) => {
-        if (start) {
-          text += data;
-          if (text.length > characterLimit) {
-            text = text.slice(0, characterLimit);
-            parser.pause();
-            parser.end();
-          }
-        }
+      ontext(data) {
+        if (ignoredDepth) return;
+        const normalized = data.replace(/\u200B/gu, "").replace(/\s+/gu, " ");
+        text += !text || text.endsWith(" ") ? normalized.trimStart() : normalized;
+        if (text.length >= characterLimit) parser.pause();
       }
     },
-    {
-      lowerCaseTags: false,
-      decodeEntities: true
-    }
+    { decodeEntities: true }
   );
   parser.end(html);
-  return text;
+  return text.slice(0, characterLimit).trimEnd();
 }
 
 const TITLE_SOURCE_TAGS = ["p", "h1", "h2", "h3", "h4", "h5", "h6"];
