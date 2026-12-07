@@ -105,6 +105,41 @@ const KEY_IDS = Object.fromEntries(
   Object.keys(defaultSettings).map((key) => [key, makeId(key)])
 ) as Record<keyof SettingItemMap, string>;
 
+const AI_MODEL_CONFIG_KEY = "lume:models:config:v1";
+const AI_MODEL_CONFIG_ID = makeId(AI_MODEL_CONFIG_KEY);
+
+export type SyncedModelConfig = {
+  version: 1;
+  updatedAt: number;
+  providers: Array<{
+    id: string;
+    name: string;
+    base: string;
+    protocol: "chat" | "responses" | "anthropic" | "gemini";
+    models: Array<{
+      id: string;
+      capabilities?: string[];
+      context?: number;
+      maxOutput?: number;
+    }>;
+    keyCount: number;
+    budget: number;
+    tested?: number;
+  }>;
+  roles: Record<
+    "main" | "vision" | "light",
+    {
+      providerId: string;
+      model: string;
+      effort: "default" | "low" | "medium" | "high";
+      context: number;
+      output: number;
+      compress: boolean;
+    }
+  >;
+  keys: Record<string, string[]>;
+};
+
 export class Settings implements ICollection {
   name = "settings";
   readonly collection: SQLCachedCollection<"settings", SettingItem>;
@@ -183,6 +218,56 @@ export class Settings implements ICollection {
       }),
       type: "settingitem",
       dateCreated: now,
+      dateModified: now
+    });
+  }
+
+  getAssistantModelConfig(): SyncedModelConfig | undefined {
+    const item = this.collection.get(AI_MODEL_CONFIG_ID);
+    if (!item || item.key !== AI_MODEL_CONFIG_KEY || typeof item.value !== "string")
+      return undefined;
+    try {
+      const parsed = JSON.parse(item.value) as Partial<SyncedModelConfig>;
+      if (
+        !parsed ||
+        parsed.version !== 1 ||
+        !Array.isArray(parsed.providers) ||
+        !parsed.roles ||
+        typeof parsed.roles !== "object"
+      )
+        return undefined;
+      return {
+        version: 1,
+        updatedAt:
+          typeof parsed.updatedAt === "number" && Number.isFinite(parsed.updatedAt)
+            ? parsed.updatedAt
+            : item.dateModified || 0,
+        providers: parsed.providers,
+        roles: parsed.roles,
+        keys:
+          parsed.keys && typeof parsed.keys === "object" ? parsed.keys : {}
+      };
+    } catch {
+      return undefined;
+    }
+  }
+
+  async setAssistantModelConfig(config: SyncedModelConfig) {
+    const now = Date.now();
+    const oldItem = this.collection.get(AI_MODEL_CONFIG_ID);
+    const payload: SyncedModelConfig = {
+      version: 1,
+      updatedAt: Math.max(now, config.updatedAt || 0),
+      providers: config.providers,
+      roles: config.roles,
+      keys: config.keys || {}
+    };
+    await this.collection.upsert({
+      id: AI_MODEL_CONFIG_ID,
+      key: AI_MODEL_CONFIG_KEY,
+      value: JSON.stringify(payload),
+      type: "settingitem",
+      dateCreated: oldItem?.dateCreated || now,
       dateModified: now
     });
   }

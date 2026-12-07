@@ -1,4 +1,9 @@
-import { EVENTS, getId, type AssistantSession } from "@notesnook/core";
+import {
+  EVENTS,
+  getId,
+  type AgentProgress,
+  type AssistantSession
+} from "@notesnook/core";
 import { db } from "../../common/database";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -25,6 +30,7 @@ import {
   type ConversationMessage,
   type Proposal
 } from "../../services/models/assistant";
+import { syncModelsFromAccount } from "../../services/models";
 import { AIIcon } from "../../components/ai-icon";
 import { useUserStore } from "../../stores/use-user-store";
 
@@ -139,10 +145,12 @@ function Conversation({
   const [draft, setDraft] = useState("");
   const [proposal, setProposal] = useState<Proposal>();
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<AgentProgress>();
   const [error, setError] = useState("");
   const scroll = useRef<ScrollView>(null);
   const active = useRef(true);
   const pending = useRef(false);
+  const cancelled = useRef(false);
   useEffect(() => {
     active.current = true;
     return () => {
@@ -153,6 +161,21 @@ function Conversation({
   const refreshHistory = React.useCallback(() => {
     if (account && assistantAccount() === account)
       setHistory(db.settings.getAssistantHistory());
+  }, [account]);
+  useEffect(() => {
+    if (!account) return;
+    const syncModels = () => {
+      if (assistantAccount() === account)
+        void syncModelsFromAccount(account);
+    };
+    syncModels();
+    const subscription = db.eventManager.subscribe(
+      EVENTS.syncCompleted,
+      syncModels
+    );
+    return () => {
+      subscription.unsubscribe();
+    };
   }, [account]);
   useEffect(() => {
     if (!historyOpen) return;
@@ -199,9 +222,11 @@ function Conversation({
     )
       return;
     pending.current = true;
+    cancelled.current = false;
     Keyboard.dismiss();
     const prompt: ConversationMessage = { role: "user", text: value };
     setError("");
+    setProgress(undefined);
     setBusy(true);
     try {
       await storeMessage(prompt);
@@ -213,7 +238,10 @@ function Conversation({
       const result = await converse(
         account,
         next,
-        () => active.current && isOpen()
+        () => active.current && isOpen() && !cancelled.current,
+        (nextProgress) => {
+          if (active.current && !cancelled.current) setProgress(nextProgress);
+        }
       );
       const answer: ConversationMessage = {
         role: "assistant",
@@ -225,10 +253,19 @@ function Conversation({
       setProposal(result.proposal);
     } catch (error) {
       if (active.current)
-        setError(error instanceof Error ? error.message : "模型请求失败。");
+        setError(
+          cancelled.current
+            ? "已取消当前任务。"
+            : error instanceof Error
+            ? error.message
+            : "模型请求失败。"
+        );
     } finally {
       pending.current = false;
-      if (active.current) setBusy(false);
+      if (active.current) {
+        setBusy(false);
+        setProgress(undefined);
+      }
     }
   }
 
@@ -451,9 +488,89 @@ function Conversation({
               </View>
             ) : null}
             {busy ? (
-              <View style={styles.working}>
-                <ActivityIndicator size="small" color={accent} />
-                <Text style={{ color: palette.paragraph }}>正在处理…</Text>
+              <View
+                style={[
+                  styles.progressCard,
+                  {
+                    borderColor: palette.border,
+                    backgroundColor: colors.secondary.background
+                  }
+                ]}
+              >
+                <View style={styles.progressHead}>
+                  <View style={styles.working}>
+                    <ActivityIndicator size="small" color={accent} />
+                    <Text
+                      style={{
+                        color: palette.paragraph,
+                        fontSize: 13,
+                        flexShrink: 1
+                      }}
+                    >
+                      {progress?.detail || "正在处理…"}
+                      {progress && progress.step > 1
+                        ? `（第 ${progress.step} 步）`
+                        : ""}
+                    </Text>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="停止当前任务"
+                    onPress={() => {
+                      cancelled.current = true;
+                    }}
+                    style={[styles.cancelBtn, { borderColor: palette.border }]}
+                  >
+                    <Text style={{ color: palette.paragraph, fontSize: 12 }}>
+                      停止
+                    </Text>
+                  </Pressable>
+                </View>
+                {progress?.plan && progress.plan.length > 0 ? (
+                  <View
+                    style={[styles.planList, { borderColor: palette.border }]}
+                  >
+                    {progress.plan.map((item, idx) => (
+                      <View key={idx} style={styles.planRow}>
+                        <Text
+                          style={{
+                            color: accent,
+                            fontSize: 12,
+                            width: 14,
+                            textAlign: "center"
+                          }}
+                        >
+                          {item.status === "completed"
+                            ? "✓"
+                            : item.status === "in_progress"
+                            ? "●"
+                            : item.status === "skipped"
+                            ? "–"
+                            : "○"}
+                        </Text>
+                        <Text
+                          style={{
+                            color:
+                              item.status === "in_progress"
+                                ? palette.heading
+                                : palette.paragraph,
+                            fontWeight:
+                              item.status === "in_progress" ? "600" : "400",
+                            textDecorationLine:
+                              item.status === "completed"
+                                ? "line-through"
+                                : "none",
+                            opacity: item.status === "completed" ? 0.72 : 1,
+                            fontSize: 13,
+                            flexShrink: 1
+                          }}
+                        >
+                          {item.title}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
               </View>
             ) : null}
             {error ? (
@@ -564,7 +681,35 @@ const styles = StyleSheet.create({
   user: { alignSelf: "flex-end", borderBottomRightRadius: 5 },
   assistant: { alignSelf: "flex-start", borderBottomLeftRadius: 5 },
   card: { borderWidth: 1, borderRadius: 17, padding: 14, gap: 10 },
-  working: { flexDirection: "row", alignItems: "center", gap: 8 },
+  progressCard: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 14,
+    padding: 12,
+    gap: 8
+  },
+  progressHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8
+  },
+  cancelBtn: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4
+  },
+  planList: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 8,
+    gap: 5
+  },
+  planRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6
+  },
+  working: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
   composer: {
     width: "92%",
     maxWidth: 684,

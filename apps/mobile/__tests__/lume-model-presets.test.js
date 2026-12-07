@@ -44,6 +44,10 @@ jest.mock("../app/stores/use-setting-store", () => ({
 jest.mock("../app/services/models/protocol", () =>
   require("../../../packages/core/src/assistant/model-protocol")
 );
+jest.mock("../app/services/models/budget", () => ({
+  ...require("../../../packages/core/dist/cjs/assistant/model-budget"),
+  ...require("../../../packages/core/dist/cjs/assistant/agent-context")
+}));
 
 const { loadModels, testModel } = require("../app/services/models");
 beforeEach(() => {

@@ -23,7 +23,11 @@ type Fields = typeof fields;
 export type AssistantAction = {
   [N in keyof Fields]: { name: N } & {
     [K in keyof Fields[N]]: FieldTypes[Fields[N][K] & keyof FieldTypes];
-  } & (N extends "search_notes" ? { offset?: number } : {});
+  } & (N extends "search_notes"
+      ? { offset?: number }
+      : N extends "read_note"
+      ? { offset?: number; limit?: number }
+      : {});
 }[keyof Fields];
 
 export const assistantSchema = JSON.stringify({
@@ -31,13 +35,58 @@ export const assistantSchema = JSON.stringify({
   search_notes: {
     ...fields.search_notes,
     offset: "optional nonnegative integer"
+  },
+  read_note: {
+    ...fields.read_note,
+    offset: "optional nonnegative integer character offset",
+    limit: "optional positive integer character count"
   }
 });
+
+export type PlanStepStatus = "pending" | "in_progress" | "completed" | "skipped";
+export type PlanStep = {
+  title: string;
+  status: PlanStepStatus;
+};
+
+const VALID_PLAN_STATUSES = new Set<PlanStepStatus>([
+  "pending",
+  "in_progress",
+  "completed",
+  "skipped"
+]);
+
+export const planInstructions =
+  "For complex requests requiring 3+ steps (e.g. searching and reading multiple notes, reading a long note in chunks, or gathering details before creating/updating), include an optional \"plan\" array in your JSON reply: [{\"title\":\"concise step\",\"status\":\"pending|in_progress|completed|skipped\"}]. Update it as you progress so the user can see live status. Omit \"plan\" for simple 1-2 step requests.";
 
 export const noteSearchInstructions =
   "For questions about which notes exist or how many, call search_notes in this turn. " +
   "Use an empty query for all accessible notes. Report total as the count. " +
-  "items is a page, and nextOffset is the next page to request. Never infer a total from page length.";
+  "items is a page, and nextOffset is the next page to request. Never infer a total from page length. " +
+  "For long notes, read_note returns offset, totalLength, and nextOffset; pass offset to continue reading subsequent sections.";
+
+export function readNoteChunk(
+  text: string,
+  offset = 0,
+  limit?: number,
+  defaultChunkChars = 12_000
+) {
+  const safeOffset = Math.min(Math.max(0, offset), text.length);
+  const chunkSize = Math.min(
+    Math.max(1_000, limit ?? defaultChunkChars),
+    Math.max(defaultChunkChars, 24_000)
+  );
+  const slice = text.slice(safeOffset, safeOffset + chunkSize);
+  const end = safeOffset + slice.length;
+  return {
+    text: slice,
+    offset: safeOffset,
+    length: slice.length,
+    totalLength: text.length,
+    nextOffset: end < text.length ? end : null,
+    truncated: safeOffset > 0 || end < text.length
+  };
+}
 
 export function noteSearchPage<T>(notes: T[], offset = 0) {
   const items = notes.slice(offset, offset + 8);
@@ -99,25 +148,109 @@ export function formatNoteList(
   return [header, ...lines].join("\n");
 }
 
+function parsePlan(rawPlan: unknown): PlanStep[] | undefined {
+  if (rawPlan == null) return undefined;
+  if (!Array.isArray(rawPlan) || rawPlan.length === 0) return undefined;
+  const steps: PlanStep[] = [];
+  for (const item of rawPlan.slice(0, 12)) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as Record<string, unknown>;
+    const title =
+      typeof record.title === "string" ? record.title.trim().slice(0, 120) : "";
+    const status = record.status as PlanStepStatus;
+    if (!title || !VALID_PLAN_STATUSES.has(status)) continue;
+    steps.push({ title, status });
+  }
+  return steps.length ? steps : undefined;
+}
+
+function extractJsonObject(raw: string): unknown {
+  const cleaned = raw
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .trim();
+  const fenced = cleaned.match(/```(?:json)?\s*([\s\S]+?)\s*```/i);
+  const candidates = [
+    ...(fenced ? [fenced[1].trim()] : []),
+    cleaned
+  ];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    try {
+      return JSON.parse(candidate);
+    } catch {
+      // Try next strategy.
+    }
+  }
+  const firstBrace = cleaned.indexOf("{");
+  const lastBrace = cleaned.lastIndexOf("}");
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+  }
+  throw new Error("模型回复格式不正确。");
+}
+
 export function parseReply(raw: string): {
   reply: string;
   action?: AssistantAction;
+  plan?: PlanStep[];
 } {
-  const value = JSON.parse(
-    raw.trim().replace(/^```(?:json)?\s*([\s\S]+?)\s*```$/i, "$1")
-  );
-  if (typeof value?.reply !== "string") throw new Error("模型回复格式不正确。");
-  const action = value.action;
-  if (action == null) return { reply: value.reply };
+  let value: any;
+  try {
+    value = extractJsonObject(raw);
+  } catch {
+    throw new Error("模型回复格式不正确。");
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error("模型回复格式不正确。");
+  const plan = parsePlan(value.plan);
+  const rawAction = value.action;
+  let reply: string;
+  if (typeof value.reply === "string") {
+    reply = value.reply;
+  } else if (value.reply == null && rawAction != null) {
+    // Models frequently omit `reply` (or send null) during intermediate tool-call turns.
+    reply = "";
+  } else if (typeof value.message === "string") {
+    reply = value.message;
+  } else if (typeof value.response === "string") {
+    reply = value.response;
+  } else {
+    throw new Error("模型回复格式不正确。");
+  }
+  if (rawAction == null)
+    return plan ? { reply, plan } : { reply };
+  if (typeof rawAction !== "object" || Array.isArray(rawAction))
+    throw new Error("模型操作参数不正确。");
+  const action: Record<string, any> = { ...rawAction };
+  if (
+    (action.name === "search_notes" || action.name === "read_note") &&
+    action.offset == null
+  ) {
+    delete action.offset;
+  }
+  if (action.name === "read_note" && action.limit == null) {
+    delete action.limit;
+  }
   if (!Object.prototype.hasOwnProperty.call(fields, action.name))
     throw new Error("模型请求了不可用的操作。");
   const schema = fields[action.name as keyof Fields];
-  const paged = action.name === "search_notes" && "offset" in action;
-  if (paged && (!Number.isSafeInteger(action.offset) || action.offset < 0))
-    throw new Error("无效的笔记分页位置。");
+  const hasOffset =
+    (action.name === "search_notes" || action.name === "read_note") &&
+    "offset" in action;
+  const hasLimit = action.name === "read_note" && "limit" in action;
+  if (hasOffset && (!Number.isSafeInteger(action.offset) || action.offset < 0))
+    throw new Error("无效的分页位置。");
+  if (
+    hasLimit &&
+    (!Number.isSafeInteger(action.limit) ||
+      action.limit < 1 ||
+      action.limit > 100_000)
+  )
+    throw new Error("无效的读取长度。");
+  const optionalCount = (hasOffset ? 1 : 0) + (hasLimit ? 1 : 0);
   if (
     Object.keys(action).length !==
-      Object.keys(schema).length + (paged ? 2 : 1) ||
+      Object.keys(schema).length + 1 + optionalCount ||
     Object.entries(schema).some(([key, type]) => typeof action[key] !== type)
   )
     throw new Error("模型操作参数不正确。");
@@ -142,7 +275,10 @@ export function parseReply(raw: string): {
       !Number.isFinite(Date.parse(action.date)))
   )
     throw new Error("提醒时间需要包含完整日期、时间和时区。");
-  return { reply: value.reply, action };
+  const typedAction = action as AssistantAction;
+  return plan
+    ? { reply, action: typedAction, plan }
+    : { reply, action: typedAction };
 }
 
 export function matchTerms(text: string, query: string) {

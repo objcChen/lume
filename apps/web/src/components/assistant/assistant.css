@@ -5,58 +5,193 @@
   pointer-events: none;
   background: var(--background);
   color: var(--paragraph);
-  transition: transform 240ms ease-out;
+  box-sizing: border-box;
+  overflow: hidden;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .lume-assistant-panel.open {
   pointer-events: auto;
 }
+
+.lume-assistant,
+.lume-assistant *,
+.lume-assistant *::before,
+.lume-assistant *::after {
+  box-sizing: border-box;
+}
+
 .lume-assistant {
   display: flex;
   flex-direction: column;
   height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
   padding-top: env(titlebar-area-height, 0px);
+  font-size: 13.5px;
+  line-height: 1.55;
 }
+
+/* Header */
 .lume-assistant header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 12px clamp(12px, 4vw, 40px);
+  gap: 6px;
+  padding: 10px clamp(14px, 3vw, 28px);
   border-bottom: 1px solid var(--separator);
+  background: var(--background);
+  flex-shrink: 0;
 }
 .lume-assistant header strong {
   margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--heading);
+  min-width: 0;
 }
+.lume-ai-title-group {
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.lume-ai-title-group strong {
+  margin-right: 0;
+}
+.lume-ai-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--paragraph-secondary);
+  background: var(--background-secondary);
+  border: 1px solid var(--separator);
+  white-space: nowrap;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lume-ai-badge.clickable {
+  cursor: pointer;
+}
+.lume-ai-badge.clickable:hover {
+  background: var(--hover);
+  color: var(--heading);
+}
+.lume-ai-badge.accent {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--separator));
+  background: color-mix(in srgb, var(--accent) 8%, var(--background));
+}
+
+/* Base Controls */
 .lume-assistant button,
 .lume-assistant input,
-.lume-assistant select {
+.lume-assistant select,
+.lume-assistant textarea {
   font: inherit;
   color: inherit;
   border: 1px solid var(--separator);
   border-radius: 8px;
-  padding: 8px 10px;
+  padding: 7px 11px;
   background: var(--background);
+  transition: background-color 140ms ease, border-color 140ms ease,
+    color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
 }
 .lume-assistant button {
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 500;
 }
 .lume-assistant button:disabled {
-  opacity: 0.45;
+  opacity: 0.42;
   cursor: default;
 }
 .lume-assistant button:hover:enabled {
   background: var(--hover);
 }
+
+/* Header Ghost / Active / Close Buttons */
+.lume-assistant header button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--paragraph-secondary);
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+.lume-assistant header button:hover:enabled {
+  background: var(--hover);
+  color: var(--heading);
+}
+.lume-assistant header button.active {
+  background: var(--background-selected);
+  color: var(--heading);
+}
+.lume-assistant header button.lume-ai-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: var(--background-secondary);
+  border: 1px solid var(--separator);
+  color: var(--paragraph-secondary);
+}
+.lume-assistant header button.lume-ai-badge:hover:enabled {
+  background: var(--hover);
+  color: var(--heading);
+}
+.lume-assistant header button.lume-ai-badge.accent {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--separator));
+  background: color-mix(in srgb, var(--accent) 8%, var(--background));
+}
+.lume-assistant header button.lume-ai-icon-btn {
+  padding: 6px;
+  width: 30px;
+  height: 30px;
+}
+
+/* Primary & Danger Button Variants */
+.lume-assistant button.lume-ai-btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accentForeground, #ffffff);
+}
+.lume-assistant button.lume-ai-btn-primary:hover:enabled {
+  filter: brightness(0.94);
+  background: var(--accent);
+}
+.lume-assistant button.lume-ai-btn-danger {
+  color: var(--error, #d93025);
+  border-color: color-mix(in srgb, var(--error, #d93025) 35%, var(--separator));
+}
+.lume-assistant button.lume-ai-btn-danger:hover:enabled {
+  background: color-mix(in srgb, var(--error, #d93025) 10%, var(--background));
+}
+
+/* Content Containers */
 .lume-ai-content,
-.lume-ai-composer,
+.lume-ai-composer-wrap,
 .lume-ai-error {
-  width: min(100%, 840px);
+  width: min(100%, 800px);
   margin-inline: auto;
-  padding: 16px;
+  padding-inline: 20px;
 }
 .lume-ai-content {
   min-height: 0;
-  overflow: auto;
+  overflow-y: auto;
   flex: 1;
+  padding-block: 20px;
 }
 .lume-ai-settings,
 .lume-ai-history,
@@ -64,72 +199,733 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 12px;
+  gap: 14px;
 }
-.lume-ai-settings label,
+
+/* Welcome / Empty State */
+.lume-ai-empty {
+  margin: auto;
+  padding: 20px 0 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  max-width: 560px;
+  width: 100%;
+  flex-shrink: 0;
+}
+.lume-ai-empty-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--accent) 12%, var(--background));
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--separator));
+  margin-bottom: 4px;
+}
+.lume-ai-empty h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--heading);
+}
+.lume-ai-empty-sub {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--paragraph-secondary);
+}
+.lume-ai-prompts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  margin-top: 12px;
+}
+.lume-assistant button.lume-ai-prompt-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 3px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--separator);
+  background: var(--background-secondary);
+  font-weight: 400;
+}
+.lume-assistant button.lume-ai-prompt-card:hover:enabled {
+  background: var(--hover);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--separator));
+}
+.lume-ai-prompt-card strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--heading);
+}
+.lume-ai-prompt-card span {
+  font-size: 11.5px;
+  color: var(--paragraph-secondary);
+  line-height: 1.4;
+}
+
+/* Quick Chips (Note AI) */
+.lume-ai-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.lume-assistant button.lume-ai-chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--paragraph);
+  background: var(--background-secondary);
+  border: 1px solid var(--separator);
+}
+.lume-assistant button.lume-ai-chip:hover:enabled {
+  background: var(--hover);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--separator));
+  color: var(--heading);
+}
+
+/* Messages */
+.lume-ai-msg-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  flex-shrink: 0;
+}
+.lume-ai-msg-row.user {
+  justify-content: flex-end;
+}
+.lume-ai-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--background));
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--separator));
+}
+.lume-ai-msg-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: min(85%, 680px);
+  min-width: 0;
+}
+.lume-ai-msg-row.user .lume-ai-msg-body {
+  align-items: flex-end;
+}
+.lume-ai-message {
+  padding: 10px 14px;
+  margin: 0;
+  border-radius: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  font-size: 13.5px;
+  color: var(--paragraph);
+  background: var(--background-secondary);
+  border: 1px solid color-mix(in srgb, var(--separator) 70%, transparent);
+}
+.lume-ai-message.assistant {
+  border-top-left-radius: 4px;
+}
+.lume-ai-message.user {
+  border-top-right-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 13%, var(--background));
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--separator));
+  color: var(--heading);
+}
+.lume-ai-msg-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.lume-ai-msg-row:hover .lume-ai-msg-actions,
+.lume-ai-msg-actions.visible {
+  opacity: 1;
+}
+.lume-assistant button.lume-ai-copy-btn {
+  padding: 3px 7px;
+  font-size: 11px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--paragraph-secondary);
+  border-radius: 6px;
+}
+.lume-assistant button.lume-ai-copy-btn:hover:enabled {
+  background: var(--hover);
+  color: var(--heading);
+}
+
+/* Thinking Indicator */
+.lume-ai-thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border-top-left-radius: 4px;
+  background: var(--background-secondary);
+  color: var(--paragraph-secondary);
+  font-size: 12.5px;
+}
+.lume-ai-dots {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.lume-ai-dots span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.35;
+  animation: lume-dot-pulse 1.2s infinite ease-in-out;
+}
+.lume-ai-dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.lume-ai-dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes lume-dot-pulse {
+  0%, 80%, 100% {
+    opacity: 0.28;
+    transform: scale(0.85);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+/* Proposal / Preview Card */
+.lume-ai-proposal {
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--separator));
+  border-radius: 12px;
+  background: var(--background);
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+  flex-shrink: 0;
+}
+.lume-ai-proposal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--background-secondary));
+  border-bottom: 1px solid var(--separator);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--heading);
+}
+.lume-ai-proposal-body {
+  padding: 12px 14px;
+  white-space: pre-wrap;
+  max-height: 220px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.lume-ai-proposal-body.rich {
+  white-space: normal;
+}
+.lume-ai-proposal-body.rich > :first-child {
+  margin-top: 0;
+}
+.lume-ai-proposal-body.rich > :last-child {
+  margin-bottom: 0;
+}
+.lume-ai-proposal-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--separator);
+  background: var(--background-secondary);
+}
+
+/* Composer */
+.lume-ai-composer-wrap {
+  padding-block: 10px 14px;
+  flex-shrink: 0;
+  width: min(100%, 800px);
+  max-width: 100%;
+}
+.lume-ai-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--separator);
+  border-radius: 14px;
+  background: var(--background-secondary);
+  transition: border-color 150ms ease, box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+.lume-ai-composer:focus-within {
+  border-color: var(--accent);
+  background: var(--background);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.lume-ai-composer textarea {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 24px;
+  border: 0;
+  background: transparent;
+  padding: 4px 0;
+  resize: none;
+  max-height: 120px;
+  overflow-y: auto;
+  line-height: 1.5;
+  font-size: 13.5px;
+  outline: none;
+}
+.lume-ai-composer textarea:focus {
+  outline: none;
+}
+.lume-ai-composer textarea::placeholder {
+  color: var(--paragraph-secondary);
+  opacity: 0.8;
+}
+.lume-assistant button.lume-ai-send-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.lume-ai-composer-hint {
+  margin-top: 6px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--paragraph-secondary);
+  opacity: 0.75;
+}
+
+/* Error Banner */
+.lume-ai-error {
+  color: var(--error, #c62828);
+  padding-block: 4px 12px;
+  font-size: 12.5px;
+  margin-block: 0;
+}
+
+/* Live Progress & Plan Checklist */
+.lume-ai-progress-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--separator);
+  background: var(--background-secondary);
+}
+.lume-ai-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--paragraph);
+}
+.lume-ai-progress-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.lume-ai-cancel-btn {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  border: 1px solid var(--separator);
+  background: var(--background);
+  color: var(--paragraph-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.lume-ai-cancel-btn:hover {
+  color: var(--error, #c62828);
+  border-color: color-mix(in srgb, var(--error, #c62828) 45%, var(--separator));
+}
+.lume-ai-plan-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--separator);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.lume-ai-plan-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--paragraph-secondary);
+}
+.lume-ai-plan-item.in_progress {
+  color: var(--heading);
+  font-weight: 500;
+}
+.lume-ai-plan-item.completed {
+  color: var(--paragraph-secondary);
+  text-decoration: line-through;
+  opacity: 0.78;
+}
+.lume-ai-plan-icon {
+  width: 14px;
+  text-align: center;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.lume-ai-progress-timer {
+  font-size: 11px;
+  color: var(--paragraph-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lume-ai-trace-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--separator);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+.lume-ai-trace-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--paragraph-secondary);
+  line-height: 1.45;
+}
+.lume-ai-trace-item.running {
+  color: var(--heading);
+  font-weight: 500;
+}
+.lume-ai-trace-dot {
+  width: 12px;
+  text-align: center;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.lume-ai-trace-detail {
+  color: var(--paragraph-secondary);
+  font-weight: 400;
+  margin-left: 4px;
+}
+.lume-ai-trace-summary {
+  width: 100%;
+  border: 1px solid var(--separator);
+  border-radius: 10px;
+  background: var(--background-secondary);
+  padding: 6px 10px;
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  color: var(--paragraph-secondary);
+}
+.lume-ai-trace-summary summary {
+  cursor: pointer;
+  user-select: none;
+  font-weight: 500;
+  color: var(--paragraph-secondary);
+}
+.lume-ai-trace-summary[open] summary {
+  color: var(--heading);
+  margin-bottom: 4px;
+}
+
+/* History View (also used by shared-notes dialog) */
+.lume-ai-history h2 {
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--heading);
+}
 .lume-ai-history button {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
+  gap: 4px;
   text-align: start;
-}
-.lume-ai-message {
-  max-width: 92%;
-  padding: 12px 16px;
-  margin: 0;
-  border-radius: 12px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: var(--background-secondary);
   border: 1px solid var(--separator);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  align-self: flex-start;
 }
-.lume-ai-message.user {
-  align-self: flex-end;
-  background: var(--background-selected);
+.lume-ai-history button:hover:enabled {
+  background: var(--hover);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--separator));
 }
-.lume-ai-proposal {
-  padding: 12px;
-  border: 1px solid var(--separator);
-  border-radius: 12px;
-  white-space: pre-wrap;
+.lume-ai-history button.current {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--separator));
+  background: color-mix(in srgb, var(--accent) 7%, var(--background));
 }
-.lume-ai-proposal button {
-  margin-inline-end: 8px;
-}
-.lume-ai-composer {
+.lume-ai-history-head {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
 }
-.lume-ai-composer input {
+.lume-ai-history button strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--heading);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lume-ai-history button small {
+  font-size: 11.5px;
+  color: var(--paragraph-secondary);
+}
+
+/* Settings View */
+.lume-ai-settings fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.lume-ai-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--separator);
+  background: var(--background-secondary);
+}
+.lume-ai-card-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--heading);
+}
+.lume-ai-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.lume-ai-settings label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  text-align: start;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--paragraph-secondary);
+}
+.lume-ai-settings input,
+.lume-ai-settings select {
+  color: var(--heading);
+  font-size: 13px;
+}
+.lume-ai-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lume-model-fallback {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+.lume-model-fallback label {
   flex: 1;
   min-width: 0;
 }
-.lume-ai-error {
-  color: var(--error, #b53236);
-  padding-block: 4px 12px;
+
+/* Model Settings Subpages */
+.lume-ms-nav {
+  display: flex;
+  align-items: center;
 }
-@media (prefers-reduced-motion: reduce) {
-  .lume-assistant-panel {
-    transition-duration: 0ms;
-  }
+.lume-ms-heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--heading);
+}
+.lume-ms-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: var(--background);
+  text-align: left;
+}
+.lume-ms-row.static {
+  background: transparent;
+  padding-inline: 4px;
+}
+.lume-assistant button.lume-ms-row {
+  justify-content: space-between;
+  border-color: color-mix(in srgb, var(--separator) 70%, transparent);
+  background: var(--background);
+}
+.lume-assistant button.lume-ms-row:hover:enabled {
+  background: var(--hover);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--separator));
+}
+.lume-assistant button.lume-ms-row.selected {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--separator));
+  background: color-mix(in srgb, var(--accent) 8%, var(--background));
+}
+.lume-assistant button.lume-ms-row.danger strong {
+  color: var(--error, #d93025);
+}
+.lume-ms-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.lume-ms-row-text strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--heading);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lume-ms-row-text span {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--paragraph-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lume-ms-chevron {
+  font-size: 16px;
+  color: var(--paragraph-secondary);
+  flex-shrink: 0;
+}
+.lume-assistant button.lume-ms-row.selected .lume-ms-chevron {
+  color: var(--accent);
+  font-weight: 700;
+}
+.lume-ms-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lume-assistant button.lume-ai-chip.selected {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--separator));
+  background: color-mix(in srgb, var(--accent) 12%, var(--background));
+}
+.lume-ms-model-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.lume-ms-model-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lume-ms-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lume-ms-chart-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lume-ms-chart-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--paragraph-secondary);
+}
+.lume-ms-chart-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--background);
+  overflow: hidden;
+}
+.lume-ms-chart-bar {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+  min-width: 3px;
 }
 
+/* Note AI Floating Dialog */
 .lume-assistant:not([open]):is(dialog) {
   display: none;
 }
-
 .lume-note-ai {
-  width: min(640px, calc(100% - 32px));
-  height: min(540px, calc(100% - 48px));
+  width: min(620px, calc(100% - 32px));
+  height: min(560px, calc(100% - 48px));
   padding: 0;
   border: 1px solid var(--separator);
   border-radius: 16px;
   background: var(--background);
   color: var(--paragraph);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2), 0 4px 16px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+  animation: lume-dialog-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.lume-note-ai:not([open]) { display: none; }
-.lume-note-ai::backdrop { background: rgb(0 0 0 / 35%); }
+.lume-note-ai:not([open]) {
+  display: none;
+}
+.lume-note-ai::backdrop {
+  background: rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(2px);
+}
+.lume-note-ai header {
+  padding: 10px 14px;
+}
+.lume-note-ai .lume-ai-content {
+  padding: 16px;
+}
+.lume-note-ai .lume-ai-composer-wrap {
+  padding: 8px 14px 12px;
+}
 .lume-note-ai-trigger {
   align-self: center;
   margin: 0 4px;
@@ -142,10 +938,24 @@
   font-weight: 600;
   cursor: pointer;
 }
-.lume-note-ai-trigger:hover { background: var(--background-secondary); }
+.lume-note-ai-trigger:hover {
+  background: var(--background-secondary);
+}
 
-.lume-assistant :is(input, button, select):focus {
-  outline: 1px solid var(--separator);
+@keyframes lume-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.lume-assistant :is(input, button, select):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 1px;
 }
 
 .lume-shared-preview {
@@ -156,19 +966,18 @@
   color: var(--paragraph-secondary);
 }
 
-.lume-ai-settings fieldset {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
+@media (max-width: 600px) {
+  .lume-ai-prompts,
+  .lume-ai-grid-2 {
+    grid-template-columns: 1fr;
+  }
 }
 
-.lume-model-fallback {
-  display: flex;
-  gap: 8px;
-  align-items: end;
-}
-.lume-model-fallback label {
-  flex: 1;
-  min-width: 0;
+@media (prefers-reduced-motion: reduce) {
+  .lume-assistant-panel,
+  .lume-note-ai,
+  .lume-ai-dots span {
+    transition-duration: 0ms;
+    animation: none;
+  }
 }

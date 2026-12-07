@@ -15,6 +15,10 @@ PROVIDERS = {
     "lume-ds1z": ("http://103.236.73.81:23002/v1", "Workbuddy-deepseek-v4.1-flash", "LUME_DS1Z_KEY"),
 }
 INLINE_IMAGE = re.compile(r"data:image/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}")
+MAX_MESSAGE_CHARS = 400_000
+MAX_OUTPUT_TOKENS = 65_536
+MAX_RESPONSE_BYTES = 4 * 1024 * 1024
+UPSTREAM_TIMEOUT_SECONDS = 150
 
 
 def chat_payload(body, provider, model):
@@ -29,11 +33,11 @@ def chat_payload(body, provider, model):
             abort(400)
         content = message.get("content")
         if isinstance(content, str):
-            if len(content) > 64000:
+            if len(content) > MAX_MESSAGE_CHARS:
                 abort(413)
         elif role == "user" and provider == "lume-magpie" and isinstance(content, list) and len(content) == 2:
             text, image = content
-            if not isinstance(text, dict) or text.get("type") != "text" or not isinstance(text.get("text"), str) or len(text["text"]) > 64000:
+            if not isinstance(text, dict) or text.get("type") != "text" or not isinstance(text.get("text"), str) or len(text["text"]) > MAX_MESSAGE_CHARS:
                 abort(400)
             if not isinstance(image, dict) or image.get("type") != "image_url" or not isinstance(image.get("image_url"), dict):
                 abort(400)
@@ -51,8 +55,8 @@ def chat_payload(body, provider, model):
     if effort:
         payload["reasoning_effort"] = effort
     field = "max_completion_tokens" if effort else "max_tokens"
-    maximum = body.get(field, 4096)
-    if type(maximum) is not int or not 1 <= maximum <= 32000:
+    maximum = body.get(field, 8192)
+    if type(maximum) is not int or not 1 <= maximum <= MAX_OUTPUT_TOKENS:
         abort(400)
     payload[field] = maximum
     return payload
@@ -85,9 +89,9 @@ def register_models(app, config):
         if not slots.acquire(blocking=False):
             abort(429)
         try:
-            with client.open(upstream, timeout=35) as response:
-                data = response.read(1024 * 1024 + 1)
-                if len(data) > 1024 * 1024:
+            with client.open(upstream, timeout=UPSTREAM_TIMEOUT_SECONDS) as response:
+                data = response.read(MAX_RESPONSE_BYTES + 1)
+                if len(data) > MAX_RESPONSE_BYTES:
                     abort(502)
                 reply = json.loads(data)
                 if not isinstance(reply, dict) or not isinstance(reply.get("choices"), list):

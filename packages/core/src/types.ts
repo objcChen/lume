@@ -493,6 +493,7 @@ export type SettingItemMap = {
   profile: Profile | undefined;
   "vault:lockAfter": number;
 } & Record<`lume:assistant:${string}`, string> &
+  Record<`lume:models:${string}`, string> &
   Record<`groupOptions:${GroupingKey}`, GroupOptions> &
   Record<
     | `groupOptions:notes:notebooks`

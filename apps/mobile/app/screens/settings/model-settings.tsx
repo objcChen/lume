@@ -22,8 +22,11 @@ import {
   View
 } from "react-native";
 import { useUserStore } from "../../stores/use-user-store";
+import { EVENTS } from "@notesnook/core";
+import { db } from "../../common/database";
 import {
   isManagedProvider,
+  limitsForModel,
   listModels,
   loadModels,
   localDay,
@@ -32,6 +35,7 @@ import {
   readUsage,
   saveModels,
   saveProviderKeys,
+  syncModelsFromAccount,
   testModel,
   selectedModel,
   runVisionModel,
@@ -47,6 +51,13 @@ import {
   type Effort,
   type Protocol
 } from "../../services/models/protocol";
+import {
+  inferModelLimits,
+  MAX_MODEL_CONTEXT,
+  MAX_MODEL_OUTPUT,
+  MIN_MODEL_CONTEXT,
+  MIN_MODEL_OUTPUT
+} from "../../services/models/budget";
 
 const roles: Record<Role, string> = {
   main: "主模型",
@@ -258,6 +269,20 @@ function AccountSettings({ account }: { account: string }) {
   const [message, setMessage] = useState("");
   const [filter, setFilter] = useState("");
   const [manual, setManual] = useState("");
+  useEffect(() => {
+    let alive = true;
+    const sync = () => {
+      void syncModelsFromAccount(account).then((next) => {
+        if (alive) setSettings(next);
+      });
+    };
+    sync();
+    const sub = db.eventManager.subscribe(EVENTS.syncCompleted, sync);
+    return () => {
+      alive = false;
+      sub.unsubscribe();
+    };
+  }, [account]);
   const go = useCallback((next: Page) => {
     setFilter("");
     setManual("");
@@ -419,6 +444,9 @@ function AccountSettings({ account }: { account: string }) {
               />
               <Row
                 title="上下文与压缩"
+                detail={`上下文窗口 ${number(
+                  selected.context
+                )} Token · 输出上限 ${number(selected.output)} Token`}
                 onPress={() => go({ screen: "context", role })}
               />
               {role === "vision" && selected.model ? (
@@ -446,7 +474,9 @@ function AccountSettings({ account }: { account: string }) {
           ))}
           <Row title="＋ 添加服务商" onPress={() => go({ screen: "add" })} />
         </Card>
-        <Label secondary>API 密钥保存在本机系统钥匙串。</Label>
+        <Label secondary>
+          模型配置与 API 密钥通过账号端到端加密同步到你的其他设备。
+        </Label>
       </>
     );
   } else if (page.screen === "add") {
@@ -526,7 +556,13 @@ function AccountSettings({ account }: { account: string }) {
           ])
         }
         select={(role, model) => {
-          updateRole(role, { providerId: provider.id, model });
+          const limits = limitsForModel(provider, model);
+          updateRole(role, {
+            providerId: provider.id,
+            model,
+            context: limits.context,
+            output: limits.output
+          });
           setMessage(`已设为${roles[role]}。`);
         }}
       />
@@ -568,9 +604,12 @@ function AccountSettings({ account }: { account: string }) {
                       current.model === model.id
                     }
                     onPress={() => {
+                      const limits = limitsForModel(item, model.id);
                       updateRole(role, {
                         providerId: item.id,
-                        model: model.id
+                        model: model.id,
+                        context: limits.context,
+                        output: limits.output
                       });
                       back();
                     }}
@@ -591,6 +630,7 @@ function AccountSettings({ account }: { account: string }) {
               disabled={!manual.trim()}
               onPress={() => {
                 const model = manual.trim();
+                const limits = limitsForModel(item, model);
                 if (!item.models.some((entry) => entry.id === model)) {
                   update({
                     providers: settings.providers.map((entry) =>
@@ -600,10 +640,23 @@ function AccountSettings({ account }: { account: string }) {
                     ),
                     roles: {
                       ...settings.roles,
-                      [role]: { ...current, providerId: item.id, model }
+                      [role]: {
+                        ...current,
+                        providerId: item.id,
+                        model,
+                        context: limits.context,
+                        output: limits.output
+                      }
                     }
                   });
-                } else updateRole(role, { providerId: item.id, model });
+                } else {
+                  updateRole(role, {
+                    providerId: item.id,
+                    model,
+                    context: limits.context,
+                    output: limits.output
+                  });
+                }
                 back();
               }}
             />
@@ -645,11 +698,19 @@ function AccountSettings({ account }: { account: string }) {
       </>
     );
   } else if (page.screen === "context" && role) {
+    const roleSettings = settings.roles[role];
+    const boundProvider = settings.providers.find(
+      (item) => item.id === roleSettings.providerId
+    );
+    const recommended = roleSettings.model
+      ? limitsForModel(boundProvider, roleSettings.model)
+      : inferModelLimits("");
     content = (
       <ContextForm
         key={role}
         role={role}
-        value={settings.roles[role]}
+        value={roleSettings}
+        recommended={recommended}
         onSave={(value) => {
           updateRole(role, value);
           back();
@@ -1108,47 +1169,66 @@ function ProviderDetail({
 function ContextForm({
   role,
   value,
+  recommended,
   onSave
 }: {
   role: Role;
   value: RoleSettings;
+  recommended: { context: number; output: number };
   onSave: (value: Partial<RoleSettings>) => void;
 }) {
   const [context, setContext] = useState(String(value.context));
   const [output, setOutput] = useState(String(value.output));
   const [compress, setCompress] = useState(value.compress);
+  const ctxNum = +context;
+  const outNum = +output;
   const valid =
-    Number.isInteger(+context) &&
-    +context >= 100 &&
-    +context <= 8000 &&
-    Number.isInteger(+output) &&
-    +output >= 128 &&
-    +output <= 32000;
+    Number.isInteger(ctxNum) &&
+    ctxNum >= MIN_MODEL_CONTEXT &&
+    ctxNum <= MAX_MODEL_CONTEXT &&
+    Number.isInteger(outNum) &&
+    outNum >= MIN_MODEL_OUTPUT &&
+    outNum <= MAX_MODEL_OUTPUT &&
+    outNum < ctxNum;
   return (
     <>
       <Heading>{roles[role]} · 上下文与压缩</Heading>
       <Card>
+        <Row
+          title="按当前模型恢复推荐值"
+          detail={`上下文窗口 ${number(
+            recommended.context
+          )} Token · 输出上限 ${number(recommended.output)} Token`}
+          onPress={() => {
+            setContext(String(recommended.context));
+            setOutput(String(recommended.output));
+          }}
+        />
         <Field
-          title="输入字符上限（100–8,000）"
+          title={`上下文窗口（${number(MIN_MODEL_CONTEXT)}–${number(
+            MAX_MODEL_CONTEXT
+          )} Token）`}
           value={context}
           change={setContext}
           numeric
         />
         <Field
-          title="输出 Token 上限（128–32,000）"
+          title={`输出上限（${number(MIN_MODEL_OUTPUT)}–${number(
+            MAX_MODEL_OUTPUT
+          )} Token）`}
           value={output}
           change={setOutput}
           numeric
         />
         <Row
-          title={`超长标签摘录 ${compress ? "截短" : "提示重新选取"}`}
+          title={`长内容处理：${compress ? "优先截短" : "按上下文自动压缩"}`}
           onPress={() => setCompress(!compress)}
         />
         <Row
           title="保存"
           disabled={!valid}
           onPress={() =>
-            onSave({ context: +context, output: +output, compress })
+            onSave({ context: ctxNum, output: outNum, compress })
           }
         />
       </Card>

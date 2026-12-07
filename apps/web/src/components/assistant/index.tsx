@@ -1,36 +1,54 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent
+} from "react";
 import {
   EVENTS,
   getId,
+  type AgentProgress,
+  type AgentTraceEntry,
   type AssistantMessage,
-  type AssistantSession
+  type AssistantSession,
+  type PlanStep
 } from "@notesnook/core";
 import { db } from "../../common/db";
 import { useStore as useUserStore } from "../../stores/user-store";
-import {
-  converse,
-  listModels,
-  testModel,
-  type Model,
-  type Proposal
-} from "./service";
+import { converse, type Proposal } from "./service";
 import {
   getModelProfile,
   loadModelSettings,
   modelFromProfile,
-  modelRoles,
-  protectModelProfile,
-  saveModelSettings,
-  type ModelRole
+  syncModelSettingsFromAccount
 } from "./model-settings";
+import { ModelSettingsView } from "./model-settings-view";
+import { ArrowUp, Check, Close, Copy, LumeAI, Plus, Settings } from "../icons";
 import "./assistant.css";
 
-const emptyModel = (): Model => ({
-  base: "",
-  model: "",
-  protocol: "chat",
-  key: ""
-});
+const QUICK_PROMPTS = [
+  {
+    title: "总结最近笔记",
+    desc: "梳理近期更新的重点与关键信息",
+    prompt: "帮我总结一下最近更新的几篇笔记的核心内容。"
+  },
+  {
+    title: "查找待办事项",
+    desc: "从笔记中提取未完成的任务清单",
+    prompt: "帮我查找笔记中还没有完成的待办事项并按优先级整理。"
+  },
+  {
+    title: "梳理知识主题",
+    desc: "按主题归纳并发现相关笔记",
+    prompt: "帮我看看最近记了哪些主题的内容，做个简要分类梳理。"
+  },
+  {
+    title: "新建会议纪要",
+    desc: "快速生成结构化的会议记录模板",
+    prompt: "帮我新建一篇今天日期的会议纪要笔记，包含议题、结论和待办。"
+  }
+];
 
 export const openAssistant = () =>
   window.dispatchEvent(new Event("lume:assistant"));
@@ -177,6 +195,14 @@ function Conversation({
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<AgentProgress>();
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [tracesByIndex, setTracesByIndex] = useState<
+    Record<
+      number,
+      { trace: AgentTraceEntry[]; plan?: PlanStep[]; durationSec: number }
+    >
+  >({});
   const [proposal, setProposal] = useState<Proposal>();
   const [showSettings, setShowSettings] = useState(settings);
   useEffect(() => {
@@ -186,16 +212,15 @@ function Conversation({
   const [modelSettings, setModelSettings] = useState(() =>
     loadModelSettings(account ?? "")
   );
-  const [profileId, setProfileId] = useState(
-    () => modelSettings.roles.main ?? ""
-  );
-  const [profileName, setProfileName] = useState("");
-  const [config, setConfig] = useState<Model>(emptyModel);
-  const [testResult, setTestResult] = useState("");
-  const [modelIds, setModelIds] = useState<string[]>([]);
   const active = useRef(false);
   const running = useRef(false);
+  const cancelled = useRef(false);
   const thread = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const [copiedIndex, setCopiedIndex] = useState<number>();
+  const mainProfile = account
+    ? getModelProfile(modelSettings, "main", account)
+    : undefined;
   useEffect(() => {
     active.current = true;
     return () => {
@@ -205,8 +230,12 @@ function Conversation({
   useEffect(() => {
     if (!account) return;
     const refresh = () => {
-      if (useUserStore.getState().user?.id === account && db.isInitialized)
+      if (useUserStore.getState().user?.id === account && db.isInitialized) {
         setHistory(db.settings.getAssistantHistory());
+        void syncModelSettingsFromAccount(account).then((synced) => {
+          if (active.current) setModelSettings(synced);
+        });
+      }
     };
     const sync = db.eventManager.subscribe(EVENTS.syncCompleted, refresh);
     const updates = db.eventManager.subscribe(
@@ -223,21 +252,45 @@ function Conversation({
   }, [account]);
   useEffect(() => {
     if (!showSettings || !account) return;
-    const saved = loadModelSettings(account);
-    setModelSettings(saved);
-    void loadProfile(saved.roles.main ?? "", saved);
+    setModelSettings(loadModelSettings(account));
   }, [account, showSettings]);
   useEffect(() => {
-    thread.current?.scrollTo({ top: thread.current.scrollHeight });
-  }, [messages]);
+    if (!busy) {
+      setElapsedSec(0);
+      return;
+    }
+    const startedAt = Date.now();
+    const timer = setInterval(() => {
+      setElapsedSec(Math.max(1, Math.floor((Date.now() - startedAt) / 1000)));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [busy]);
+  useEffect(() => {
+    thread.current?.scrollTo({
+      top: thread.current.scrollHeight,
+      behavior: "smooth"
+    });
+  }, [messages, busy, progress, proposal]);
+  useEffect(() => {
+    const el = composer.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+  }, [draft]);
+  useEffect(() => {
+    if (account && !showSettings && !showHistory) {
+      composer.current?.focus();
+    }
+  }, [account, showSettings, showHistory, id]);
 
   function guard() {
     if (
+      cancelled.current ||
       !active.current ||
       !account ||
       useUserStore.getState().user?.id !== account
     )
-      throw new Error("AI 会话已结束。");
+      throw new Error(cancelled.current ? "已取消当前任务。" : "AI 会话已结束。");
   }
   async function append(message: AssistantMessage) {
     guard();
@@ -255,6 +308,7 @@ function Conversation({
   function activate(session?: AssistantSession) {
     setId(session?.id ?? getId());
     setMessages(session?.messages ?? []);
+    setTracesByIndex({});
     setShowHistory(false);
     setShowSettings(false);
     setProposal(undefined);
@@ -264,7 +318,9 @@ function Conversation({
   async function run(job: () => Promise<void>) {
     if (running.current) return;
     running.current = true;
+    cancelled.current = false;
     setBusy(true);
+    setProgress(undefined);
     setError("");
     try {
       await job();
@@ -273,109 +329,102 @@ function Conversation({
         setError(error instanceof Error ? error.message : "请求失败。");
     } finally {
       running.current = false;
-      if (active.current) setBusy(false);
+      if (active.current) {
+        setBusy(false);
+        setProgress(undefined);
+      }
     }
   }
-  function send(event: FormEvent) {
-    event.preventDefault();
-    const text = draft.trim();
+  function submitMessage(rawText: string) {
+    const text = rawText.trim();
     if (!text || proposal || !account) return;
-    const profile = getModelProfile(loadModelSettings(account), "main");
+    const profile = getModelProfile(loadModelSettings(account), "main", account);
     if (!profile) {
       setError("请先配置主模型。");
       setShowSettings(true);
       return;
     }
     void run(async () => {
+      const startedAt = Date.now();
       const config = await modelFromProfile(profile);
       guard();
       const next = await append({ role: "user", text });
       setDraft("");
-      const result = await converse(config, next, guard);
-      await append({ role: "assistant", text: result.reply });
+      const result = await converse(config, next, guard, (nextProgress) => {
+        if (active.current && !cancelled.current) setProgress(nextProgress);
+      });
+      const updated = await append({ role: "assistant", text: result.reply });
+      const traceList =
+        "trace" in result && Array.isArray(result.trace) ? result.trace : [];
+      if (traceList.length > 0 && active.current) {
+        const replyIndex = updated.length - 1;
+        setTracesByIndex((prev) => ({
+          ...prev,
+          [replyIndex]: {
+            trace: traceList,
+            plan: "plan" in result ? result.plan : undefined,
+            durationSec: Math.max(1, Math.round((Date.now() - startedAt) / 1000))
+          }
+        }));
+      }
       setProposal(result.proposal);
     });
   }
-  async function loadProfile(id: string, saved = modelSettings) {
-    setModelIds([]);
-    setTestResult("");
-    await run(async () => {
-      const profile = saved.profiles.find((entry) => entry.id === id);
-      const model = profile ? await modelFromProfile(profile) : emptyModel();
-      guard();
-      setProfileId(id);
-      setProfileName(profile?.name ?? "");
-      setConfig(model);
-    });
-  }
-  function assignRole(role: ModelRole, id: string) {
-    guard();
-    if (!account) return;
-    const next = {
-      ...modelSettings,
-      roles: { ...modelSettings.roles, [role]: id || undefined }
-    };
-    saveModelSettings(account, next);
-    setModelSettings(next);
-  }
-  function saveConfig(event: FormEvent) {
+  function send(event: FormEvent) {
     event.preventDefault();
-    void run(async () => {
-      if (!account) return;
-      guard();
-      const id = profileId || getId();
-      const profile = await protectModelProfile(
-        id,
-        profileName.trim() || config.model,
-        config
-      );
-      guard();
-      const profiles = [...modelSettings.profiles];
-      const index = profiles.findIndex((entry) => entry.id === id);
-      if (index === -1) profiles.push(profile);
-      else profiles[index] = profile;
-      const roles = {
-        ...modelSettings.roles,
-        main: modelSettings.roles.main ?? id
-      };
-      const next = { profiles, roles };
-      saveModelSettings(account, next);
-      setModelSettings(next);
-      setProfileId(id);
-      setProfileName(profile.name);
-      setTestResult("已保存");
-    });
+    submitMessage(draft);
   }
-  function removeProfile() {
-    if (!account || !profileId) return;
-    guard();
-    const roles = { ...modelSettings.roles };
-    for (const role of Object.keys(modelRoles) as ModelRole[]) {
-      if (roles[role] === profileId) delete roles[role];
+  function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (
+      event.key === "Enter" &&
+      !event.shiftKey &&
+      !event.nativeEvent.isComposing
+    ) {
+      event.preventDefault();
+      submitMessage(draft);
     }
-    const next = {
-      profiles: modelSettings.profiles.filter(
-        (profile) => profile.id !== profileId
-      ),
-      roles
-    };
-    saveModelSettings(account, next);
-    setModelSettings(next);
-    void loadProfile(roles.main ?? "", next);
+  }
+  function copyReply(text: string, index: number) {
+    void navigator.clipboard?.writeText(text).then(() => {
+      setCopiedIndex(index);
+      setTimeout(() => {
+        setCopiedIndex((cur) => (cur === index ? undefined : cur));
+      }, 1500);
+    });
   }
   return (
     <div className="lume-assistant">
       <header>
-        <strong>Lume AI</strong>
+        <div className="lume-ai-title-group">
+          <LumeAI size={18} color="accent" />
+          <strong>Lume AI</strong>
+          {account && (
+            <button
+              type="button"
+              className={`lume-ai-badge clickable${
+                mainProfile ? "" : " accent"
+              }`}
+              disabled={busy}
+              onClick={() => {
+                setShowHistory(false);
+                setShowSettings(true);
+              }}
+              title="点击配置模型 API"
+            >
+              {mainProfile ? mainProfile.name : "未配置模型"}
+            </button>
+          )}
+        </div>
         <button
           type="button"
           onClick={() => activate()}
           disabled={busy || !account}
         >
-          新会话
+          <Plus size={14} /> 新会话
         </button>
         <button
           type="button"
+          className={showHistory ? "active" : undefined}
           onClick={() => {
             setShowSettings(false);
             setShowHistory(!showHistory);
@@ -386,337 +435,63 @@ function Conversation({
         </button>
         <button
           type="button"
+          className={showSettings ? "active" : undefined}
           onClick={() => {
             setShowHistory(false);
             setShowSettings(!showSettings);
           }}
           disabled={busy || !account}
         >
-          配置模型 API
+          <Settings size={14} /> 配置模型 API
         </button>
-        <button type="button" onClick={close} aria-label="关闭 AI">
-          ×
+        <button
+          type="button"
+          className="lume-ai-icon-btn"
+          onClick={close}
+          title="关闭 AI (Esc)"
+          aria-label="关闭 AI"
+        >
+          <Close size={16} />
         </button>
       </header>
       {!account ? (
-        <div className="lume-ai-content">请先登录 Lume</div>
+        <div className="lume-ai-content">
+          <div className="lume-ai-empty">
+            <div className="lume-ai-empty-icon">
+              <LumeAI size={24} color="accent" />
+            </div>
+            <h2>请先登录 Lume</h2>
+            <p className="lume-ai-empty-sub">登录后即可使用 Lume AI 对话与笔记检索能力。</p>
+          </div>
+        </div>
       ) : showSettings ? (
-        <form
-          className="lume-ai-content lume-ai-settings"
-          onSubmit={saveConfig}
-        >
-          <fieldset disabled={busy} className="lume-ai-settings">
-            {(Object.keys(modelRoles) as ModelRole[]).map((role) => (
-              <label key={role}>
-                {modelRoles[role]}
-                <select
-                  value={modelSettings.roles[role] ?? ""}
-                  onChange={(event) => assignRole(role, event.target.value)}
-                >
-                  <option value="">
-                    {role === "light" ? "跟随主模型" : "未配置"}
-                  </option>
-                  {modelSettings.profiles.map((profile) => (
-                    <option key={profile.id} value={profile.id}>
-                      {profile.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-            <label>
-              服务商配置
-              <select
-                value={profileId}
-                onChange={(event) => void loadProfile(event.target.value)}
-              >
-                <option value="">添加服务商</option>
-                {modelSettings.profiles.map((profile) => (
-                  <option key={profile.id} value={profile.id}>
-                    {profile.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              配置名称
-              <input
-                value={profileName}
-                onChange={(e) => setProfileName(e.target.value)}
-                placeholder="默认使用模型 ID"
-              />
-            </label>
-            <label>
-              接口地址
-              <input
-                required
-                type="url"
-                value={config.base}
-                onChange={(e) => {
-                  setConfig({
-                    ...config,
-                    base: e.target.value,
-                    key: "",
-                    fallbackKeys: [],
-                    model: ""
-                  });
-                  setModelIds([]);
-                }}
-                placeholder="https://example.com/v1"
-              />
-            </label>
-            <label>
-              协议
-              <select
-                value={config.protocol}
-                onChange={(e) => {
-                  setConfig({
-                    ...config,
-                    protocol: e.target.value as Model["protocol"],
-                    model: "",
-                    key: "",
-                    fallbackKeys: []
-                  });
-                  setModelIds([]);
-                }}
-              >
-                <option value="chat">OpenAI Chat Completions</option>
-                <option value="responses">OpenAI Responses</option>
-                <option value="anthropic">Anthropic</option>
-                <option value="gemini">Gemini</option>
-              </select>
-            </label>
-            <label>
-              API 密钥
-              <input
-                type="password"
-                value={config.key}
-                onChange={(e) => {
-                  setConfig({ ...config, key: e.target.value });
-                  setModelIds([]);
-                }}
-              />
-            </label>
-            {(config.fallbackKeys ?? []).map((key, index) => (
-              <div className="lume-model-fallback" key={index}>
-                <label>
-                  备用密钥 {index + 1}
-                  <input
-                    type="password"
-                    value={key}
-                    onChange={(event) => {
-                      const fallbackKeys = [...(config.fallbackKeys ?? [])];
-                      fallbackKeys[index] = event.target.value;
-                      setConfig({ ...config, fallbackKeys });
-                      setModelIds([]);
-                    }}
-                  />
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfig({
-                      ...config,
-                      fallbackKeys: config.fallbackKeys?.filter(
-                        (_, position) => position !== index
-                      )
-                    });
-                    setModelIds([]);
-                  }}
-                >
-                  移除备用密钥 {index + 1}
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              disabled={(config.fallbackKeys?.length ?? 0) >= 5}
-              onClick={() =>
-                setConfig({
-                  ...config,
-                  fallbackKeys: [...(config.fallbackKeys ?? []), ""]
-                })
-              }
-            >
-              添加备用密钥
-            </button>
-            <button
-              type="button"
-              disabled={busy || !config.base}
-              onClick={() =>
-                void run(async () => {
-                  const ids = await listModels(config);
-                  guard();
-                  if (!ids.length) throw new Error("服务商未返回可用模型。");
-                  setModelIds(ids);
-                  setConfig((current) => ({
-                    ...current,
-                    model: ids.includes(current.model) ? current.model : ""
-                  }));
-                })
-              }
-            >
-              获取模型列表
-            </button>
-            <label>
-              模型 ID
-              {modelIds.length ? (
-                <select
-                  id="lume-models"
-                  value={config.model}
-                  required
-                  onChange={(event) =>
-                    setConfig({ ...config, model: event.target.value })
-                  }
-                >
-                  <option value="" disabled>
-                    选择模型
-                  </option>
-                  {modelIds.map((model) => (
-                    <option key={model} value={model}>
-                      {model}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  value={config.model}
-                  readOnly
-                  placeholder="先获取模型列表"
-                />
-              )}
-            </label>
-            <label>
-              推理强度
-              <select
-                value={config.effort ?? "default"}
-                onChange={(event) =>
-                  setConfig({
-                    ...config,
-                    effort: event.target.value as Model["effort"]
-                  })
-                }
-              >
-                <option value="default">默认</option>
-                <option value="low">低</option>
-                <option value="medium">中</option>
-                <option value="high">高</option>
-              </select>
-            </label>
-            <label>
-              上下文上限
-              <input
-                type="number"
-                min={1024}
-                step={1}
-                placeholder="默认"
-                value={config.context ?? ""}
-                onChange={(event) =>
-                  setConfig({
-                    ...config,
-                    context: event.target.valueAsNumber || undefined
-                  })
-                }
-              />
-            </label>
-            <label>
-              输出上限
-              <input
-                type="number"
-                min={256}
-                step={1}
-                placeholder="默认"
-                value={config.output ?? ""}
-                onChange={(event) =>
-                  setConfig({
-                    ...config,
-                    output: event.target.valueAsNumber || undefined
-                  })
-                }
-              />
-            </label>
-            <button
-              type="button"
-              disabled={!config.model}
-              onClick={() =>
-                void run(async () => {
-                  setTestResult("");
-                  const reply = await testModel(config);
-                  guard();
-                  setTestResult(reply);
-                })
-              }
-            >
-              测试模型
-            </button>
-            {modelSettings.roles.vision && (
-              <label>
-                测试看图（PNG、JPEG 或 WebP，最大 170 KB）
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    if (!file || !account) return;
-                    void run(async () => {
-                      setTestResult("");
-                      if (
-                        !/^image\/(png|jpeg|webp)$/.test(file.type) ||
-                        file.size > 170_000
-                      )
-                        throw new Error(
-                          "请选择 170 KB 以内的 PNG、JPEG 或 WebP 图片。"
-                        );
-                      const profile = getModelProfile(
-                        loadModelSettings(account),
-                        "vision"
-                      );
-                      if (!profile) throw new Error("请先配置看图模型。");
-                      const model = await modelFromProfile(profile);
-                      const bytes = new Uint8Array(await file.arrayBuffer());
-                      let binary = "";
-                      for (const byte of bytes)
-                        binary += String.fromCharCode(byte);
-                      guard();
-                      const reply = await testModel(model, {
-                        mime: file.type,
-                        base64: btoa(binary)
-                      });
-                      guard();
-                      setTestResult(reply);
-                    });
-                  }}
-                />
-              </label>
-            )}
-            {testResult && (
-              <output className="lume-ai-message" role="status">
-                {testResult}
-              </output>
-            )}
-            <button type="submit" disabled={!config.model}>
-              保存服务商配置
-            </button>
-            {profileId && (
-              <button type="button" onClick={removeProfile}>
-                移除当前配置
-              </button>
-            )}
-          </fieldset>
-        </form>
+        <ModelSettingsView
+          account={account}
+          onSettingsChange={setModelSettings}
+        />
       ) : showHistory ? (
         <div className="lume-ai-content lume-ai-history">
           <h2>历史会话</h2>
-          {!history.length && <p>暂无会话</p>}
+          {!history.length && (
+            <p className="lume-ai-empty-sub">暂无历史会话记录</p>
+          )}
           {history.map((session) => (
             <button
               key={session.id}
               type="button"
+              className={session.id === id ? "current" : undefined}
               onClick={() => activate(session)}
             >
-              <strong>{session.title}</strong>
-              <small>{new Date(session.updatedAt).toLocaleString()}</small>
+              <div className="lume-ai-history-head">
+                <strong>{session.title}</strong>
+                {session.id === id && (
+                  <span className="lume-ai-badge accent">当前</span>
+                )}
+              </div>
+              <small>
+                {session.messages.length} 条消息 ·{" "}
+                {new Date(session.updatedAt).toLocaleString()}
+              </small>
             </button>
           ))}
         </div>
@@ -728,57 +503,229 @@ function Conversation({
             aria-live="polite"
           >
             {!messages.length && (
-              <>
+              <div className="lume-ai-empty">
+                <div className="lume-ai-empty-icon">
+                  <LumeAI size={24} color="accent" />
+                </div>
                 <h2>今天想做什么？</h2>
-                <p>查询涉及的内容会发送给你配置的主模型服务。</p>
-              </>
+                <p className="lume-ai-empty-sub">
+                  查询涉及的内容会发送给你配置的主模型服务。
+                </p>
+                <div className="lume-ai-prompts">
+                  {QUICK_PROMPTS.map((item) => (
+                    <button
+                      key={item.title}
+                      type="button"
+                      className="lume-ai-prompt-card"
+                      disabled={busy || !!proposal}
+                      onClick={() => submitMessage(item.prompt)}
+                    >
+                      <strong>{item.title}</strong>
+                      <span>{item.desc}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
             {messages.map((message, index) => (
-              <p key={index} className={`lume-ai-message ${message.role}`}>
-                {message.text}
-              </p>
+              <div key={index} className={`lume-ai-msg-row ${message.role}`}>
+                {message.role === "assistant" && (
+                  <div className="lume-ai-avatar" aria-hidden="true">
+                    <LumeAI size={14} color="accent" />
+                  </div>
+                )}
+                <div className="lume-ai-msg-body">
+                  {message.role === "assistant" && tracesByIndex[index] && (
+                    <details className="lume-ai-trace-summary">
+                      <summary>
+                        执行过程（{tracesByIndex[index].trace.length} 步 ·{" "}
+                        {tracesByIndex[index].durationSec}s）
+                      </summary>
+                      <ul className="lume-ai-trace-list">
+                        {tracesByIndex[index].trace.map((item) => (
+                          <li key={item.id} className="lume-ai-trace-item">
+                            <span className="lume-ai-trace-dot">✓</span>
+                            <span>
+                              {item.label}
+                              {item.detail ? (
+                                <span className="lume-ai-trace-detail">
+                                  · {item.detail}
+                                </span>
+                              ) : null}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                  <p className={`lume-ai-message ${message.role}`}>
+                    {message.text}
+                  </p>
+                  {message.role === "assistant" && (
+                    <div
+                      className={`lume-ai-msg-actions${
+                        copiedIndex === index ? " visible" : ""
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        className="lume-ai-copy-btn"
+                        onClick={() => copyReply(message.text, index)}
+                      >
+                        {copiedIndex === index ? (
+                          <>
+                            <Check size={12} /> 已复制
+                          </>
+                        ) : (
+                          <>
+                            <Copy size={12} /> 复制
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
             ))}
-            {busy && <p>处理中…</p>}
+            {busy && (
+              <div className="lume-ai-msg-row assistant">
+                <div className="lume-ai-avatar" aria-hidden="true">
+                  <LumeAI size={14} color="accent" />
+                </div>
+                <div className="lume-ai-progress-card" role="status">
+                  <div className="lume-ai-progress-head">
+                    <span className="lume-ai-progress-status">
+                      <span className="lume-ai-dots">
+                        <span />
+                        <span />
+                        <span />
+                      </span>
+                      <span>
+                        {progress?.detail || "正在连接模型…"}
+                        {progress && progress.step > 1
+                          ? `（第 ${progress.step} 步）`
+                          : ""}
+                      </span>
+                    </span>
+                    <span className="lume-ai-progress-timer">
+                      {elapsedSec > 0 ? `${elapsedSec}s` : ""}
+                    </span>
+                    <button
+                      type="button"
+                      className="lume-ai-cancel-btn"
+                      onClick={() => {
+                        cancelled.current = true;
+                      }}
+                    >
+                      停止
+                    </button>
+                  </div>
+                  {progress?.plan && progress.plan.length > 0 && (
+                    <ul className="lume-ai-plan-list">
+                      {progress.plan.map((item, idx) => (
+                        <li
+                          key={idx}
+                          className={`lume-ai-plan-item ${item.status}`}
+                        >
+                          <span className="lume-ai-plan-icon" aria-hidden="true">
+                            {item.status === "completed"
+                              ? "✓"
+                              : item.status === "in_progress"
+                              ? "●"
+                              : item.status === "skipped"
+                              ? "–"
+                              : "○"}
+                          </span>
+                          <span>{item.title}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {progress?.trace && progress.trace.length > 0 && (
+                    <ul className="lume-ai-trace-list">
+                      {progress.trace.map((item) => (
+                        <li
+                          key={item.id}
+                          className={`lume-ai-trace-item ${item.status}`}
+                        >
+                          <span className="lume-ai-trace-dot" aria-hidden="true">
+                            {item.status === "done" ? "✓" : "▸"}
+                          </span>
+                          <span>
+                            {item.label}
+                            {item.detail ? (
+                              <span className="lume-ai-trace-detail">
+                                · {item.detail}
+                              </span>
+                            ) : null}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            )}
             {proposal && (
               <div className="lume-ai-proposal">
-                <p>{proposal.text}</p>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      setProposal(undefined);
-                      await proposal.apply();
-                      await append({ role: "assistant", text: "已完成变更。" });
-                    })
-                  }
-                >
-                  确认变更
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => setProposal(undefined)}
-                >
-                  取消
-                </button>
+                <div className="lume-ai-proposal-header">
+                  <span>待确认的变更</span>
+                </div>
+                <div className="lume-ai-proposal-body">{proposal.text}</div>
+                <div className="lume-ai-proposal-actions">
+                  <button
+                    type="button"
+                    className="lume-ai-btn-primary"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        setProposal(undefined);
+                        await proposal.apply();
+                        await append({
+                          role: "assistant",
+                          text: "已完成变更。"
+                        });
+                      })
+                    }
+                  >
+                    确认变更
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setProposal(undefined)}
+                  >
+                    取消
+                  </button>
+                </div>
               </div>
             )}
           </div>
-          <form className="lume-ai-composer" onSubmit={send}>
-            <input
-              aria-label="输入消息"
-              placeholder="问问 Lume AI…"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-            <button
-              type="submit"
-              disabled={busy || !!proposal || !draft.trim()}
-            >
-              发送
-            </button>
-          </form>
+          <div className="lume-ai-composer-wrap">
+            <form className="lume-ai-composer" onSubmit={send}>
+              <textarea
+                ref={composer}
+                rows={1}
+                aria-label="输入消息"
+                placeholder="问问 Lume AI…"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={handleComposerKeyDown}
+              />
+              <button
+                type="submit"
+                className="lume-ai-btn-primary lume-ai-send-btn"
+                disabled={busy || !!proposal || !draft.trim()}
+                title="发送"
+                aria-label="发送"
+              >
+                <ArrowUp size={16} color="accentForeground" />
+              </button>
+            </form>
+            <div className="lume-ai-composer-hint">
+              Enter 发送 · Shift+Enter 换行 · Esc 关闭
+            </div>
+          </div>
         </>
       )}
       {error && (

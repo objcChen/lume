@@ -49,6 +49,9 @@ export { default as DataURL } from "./utils/dataurl.js";
 export { type ResolveInternalLink } from "./content-types/tiptap.js";
 
 export type { AssistantMessage, AssistantSession } from "./assistant-history.js";
+export type { SyncedModelConfig } from "./collections/settings.js";
 export * from "./assistant/actions.js";
+export * from "./assistant/agent-context.js";
 export * from "./sidebar.js";
+export * from "./assistant/model-budget.js";
 export * from "./assistant/model-protocol.js";

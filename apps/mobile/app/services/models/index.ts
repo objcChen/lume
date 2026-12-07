@@ -15,9 +15,30 @@ import {
   type Protocol,
   type Tokens
 } from "./protocol";
+import {
+  clampOutputTokens,
+  computeContextBudget,
+  computeRequestTimeoutMs,
+  DEFAULT_MODEL_CONTEXT,
+  DEFAULT_MODEL_OUTPUT,
+  estimateTextTokens,
+  extractErrorMessage,
+  inferModelLimits,
+  isContextOverflowError,
+  isTransientHttpStatus,
+  LEGACY_CHAR_CONTEXT_THRESHOLD,
+  parseOutputTokenCeiling,
+  resolveRoleLimits,
+  retryDelayMs
+} from "./budget";
 
 export type Role = "main" | "vision" | "light";
-export type Model = { id: string; capabilities?: string[]; context?: number };
+export type Model = {
+  id: string;
+  capabilities?: string[];
+  context?: number;
+  maxOutput?: number;
+};
 export type Provider = {
   id: string;
   name: string;
@@ -39,6 +60,7 @@ export type RoleSettings = {
 export type ModelSettings = {
   providers: Provider[];
   roles: Record<Role, RoleSettings>;
+  updatedAt?: number;
 };
 export type UsageRow = Tokens & {
   day: string;
@@ -60,10 +82,15 @@ const roleDefaults = (): RoleSettings => ({
   providerId: "",
   model: "",
   effort: "default",
-  context: 8000,
-  output: 4096,
+  context: DEFAULT_MODEL_CONTEXT,
+  output: DEFAULT_MODEL_OUTPUT,
   compress: false
 });
+
+export function limitsForModel(provider: Provider | undefined, modelId: string) {
+  const meta = provider?.models.find((item) => item.id === modelId);
+  return inferModelLimits(modelId, meta);
+}
 const prefix = (account: string) => `lume-models:${account}`;
 const keychainOptions = (account: string, id: string) => ({
   service: `${prefix(account)}:${id}`,
@@ -114,7 +141,37 @@ export function isManagedProvider(provider: Connection) {
 
 export function loadModels(account: string): ModelSettings {
   const saved = storage.getMap<ModelSettings>(prefix(account));
-  if (saved) return saved;
+  if (saved) {
+    const needsUpgrade = (["main", "vision", "light"] as const).some((role) => {
+      const entry = saved.roles?.[role];
+      return (
+        entry &&
+        entry.model &&
+        (!entry.context || entry.context <= LEGACY_CHAR_CONTEXT_THRESHOLD)
+      );
+    });
+    if (!needsUpgrade) return saved;
+    const nextRoles = { ...saved.roles };
+    for (const role of ["main", "vision", "light"] as const) {
+      const entry = saved.roles?.[role];
+      if (!entry?.model) continue;
+      const provider = saved.providers?.find(
+        (item) => item.id === entry.providerId
+      );
+      const limits = resolveRoleLimits(
+        entry.context,
+        entry.output,
+        entry.model,
+        provider?.models.find((item) => item.id === entry.model)
+      );
+      nextRoles[role] = {
+        ...entry,
+        context: limits.context,
+        output: limits.output
+      };
+    }
+    return { ...saved, roles: nextRoles };
+  }
   const settings: ModelSettings = {
     providers: [],
     roles: {
@@ -124,30 +181,53 @@ export function loadModels(account: string): ModelSettings {
     }
   };
   if (Platform.OS === "android" && usesLumeIdentity()) {
-    settings.providers = managedProviders.map((preset) => ({
-      id: preset.id,
-      name: preset.name,
-      base: preset.base,
-      protocol: "chat",
-      models: [{ id: preset.model }],
-      keyCount: 0,
-      budget: 0
-    }));
+    settings.providers = managedProviders.map((preset) => {
+      const limits = inferModelLimits(preset.model);
+      return {
+        id: preset.id,
+        name: preset.name,
+        base: preset.base,
+        protocol: "chat",
+        models: [
+          {
+            id: preset.model,
+            context: limits.context,
+            maxOutput: limits.output
+          }
+        ],
+        keyCount: 0,
+        budget: 0
+      };
+    });
     for (const role of ["main", "vision", "light"] as const) {
       const preset = managedProviders[role === "light" ? 1 : 0];
+      const limits = inferModelLimits(preset.model);
       settings.roles[role] = {
         ...roleDefaults(),
         providerId: preset.id,
-        model: preset.model
+        model: preset.model,
+        context: limits.context,
+        output: limits.output
       };
     }
   }
   return settings;
 }
 
-export function saveModels(account: string, value: ModelSettings) {
+export function saveModels(
+  account: string,
+  value: ModelSettings,
+  options?: { sync?: boolean }
+) {
   if (account !== activeAccount()) throw new Error("当前账号已切换。");
-  storage.setMap(prefix(account), value);
+  const next: ModelSettings = {
+    ...value,
+    updatedAt: options?.sync === false ? value.updatedAt ?? Date.now() : Date.now()
+  };
+  storage.setMap(prefix(account), next);
+  if (options?.sync !== false) {
+    void pushModelsToAccount(account, next).catch(() => undefined);
+  }
 }
 
 export async function providerKeys(
@@ -156,26 +236,165 @@ export async function providerKeys(
 ): Promise<string[]> {
   if (account !== activeAccount()) throw new Error("当前账号已切换。");
   const entry = await Keychain.getGenericPassword(keychainOptions(account, id));
-  return entry ? JSON.parse(entry.password) : [];
+  if (entry?.password) {
+    try {
+      const parsed = JSON.parse(entry.password);
+      if (Array.isArray(parsed) && parsed.length) return parsed;
+    } catch {
+      // Fall through to synced config.
+    }
+  }
+  try {
+    if (db.isInitialized && typeof db.settings?.getAssistantModelConfig === "function") {
+      const user = await db.user?.getUser?.();
+      if (user?.id === account) {
+        const cloudKeys = db.settings.getAssistantModelConfig()?.keys?.[id];
+        if (Array.isArray(cloudKeys) && cloudKeys.length) {
+          return cloudKeys.filter(
+            (v): v is string => typeof v === "string" && !!v.trim()
+          );
+        }
+      }
+    }
+  } catch {
+    // Ignore if DB is locked or unavailable.
+  }
+  return [];
 }
 
 export async function saveProviderKeys(
   account: string,
   id: string,
-  keys: string[]
+  keys: string[],
+  options?: { sync?: boolean }
 ) {
   if (account !== activeAccount()) throw new Error("当前账号已切换。");
-  const options = keychainOptions(account, id);
+  const optionsObj = keychainOptions(account, id);
   if (!keys.length) {
-    await Keychain.resetGenericPassword(options);
+    await Keychain.resetGenericPassword(optionsObj);
   } else if (
     !(await Keychain.setGenericPassword(
       "lume-models",
       JSON.stringify(keys),
-      options
+      optionsObj
     ))
   ) {
     throw new Error("无法保存 API 密钥。");
+  }
+  if (options?.sync !== false) {
+    void pushModelsToAccount(account).catch(() => undefined);
+  }
+}
+
+export async function pushModelsToAccount(
+  account: string,
+  settings?: ModelSettings
+): Promise<void> {
+  if (
+    !account ||
+    account !== activeAccount() ||
+    !db.isInitialized ||
+    typeof db.settings?.setAssistantModelConfig !== "function"
+  )
+    return;
+  const user = await db.user?.getUser?.();
+  if (user?.id !== account) return;
+  const current = settings ?? loadModels(account);
+  const keys: Record<string, string[]> = {};
+  for (const provider of current.providers) {
+    if (isManagedProvider(provider)) continue;
+    const list = await providerKeys(account, provider.id);
+    if (list.length) keys[provider.id] = list;
+  }
+  await db.settings.setAssistantModelConfig({
+    version: 1,
+    updatedAt: current.updatedAt || Date.now(),
+    providers: current.providers,
+    roles: current.roles,
+    keys
+  });
+}
+
+export async function syncModelsFromAccount(
+  account: string
+): Promise<ModelSettings> {
+  const local = loadModels(account);
+  if (
+    !account ||
+    account !== activeAccount() ||
+    !db.isInitialized ||
+    typeof db.settings?.getAssistantModelConfig !== "function"
+  )
+    return local;
+  try {
+    const user = await db.user?.getUser?.();
+    if (user?.id !== account) return local;
+    const cloud = db.settings.getAssistantModelConfig();
+    const hasCustomLocal = local.providers.some((p) => !isManagedProvider(p));
+    if (!cloud) {
+      if (hasCustomLocal) {
+        await pushModelsToAccount(account, local);
+      }
+      return local;
+    }
+    const localUpdated = local.updatedAt ?? 0;
+    const shouldApplyCloud =
+      cloud.updatedAt > localUpdated ||
+      (!hasCustomLocal && cloud.providers.length > 0);
+    if (!shouldApplyCloud) {
+      if (localUpdated > cloud.updatedAt && hasCustomLocal) {
+        await pushModelsToAccount(account, local);
+      }
+      return local;
+    }
+    const hydratedProviders: Provider[] = [];
+    for (const provider of cloud.providers ?? []) {
+      const cloudKeys = Array.isArray(cloud.keys?.[provider.id])
+        ? cloud.keys[provider.id].filter(
+            (v): v is string => typeof v === "string" && !!v.trim()
+          )
+        : [];
+      if (cloudKeys.length > 0 && !isManagedProvider(provider)) {
+        try {
+          await saveProviderKeys(account, provider.id, cloudKeys, {
+            sync: false
+          });
+        } catch {
+          // providerKeys will still fall back to synced config.
+        }
+      }
+      hydratedProviders.push({
+        ...provider,
+        keyCount: isManagedProvider(provider)
+          ? 0
+          : cloudKeys.length || provider.keyCount
+      });
+    }
+    const normalizeRole = (role: Partial<RoleSettings> | undefined): RoleSettings => {
+      const merged = { ...roleDefaults(), ...role };
+      if (!merged.model) return merged;
+      const provider = hydratedProviders.find((p) => p.id === merged.providerId);
+      const limits = resolveRoleLimits(
+        merged.context,
+        merged.output,
+        merged.model,
+        provider?.models.find((m) => m.id === merged.model)
+      );
+      return { ...merged, context: limits.context, output: limits.output };
+    };
+    const next: ModelSettings = {
+      providers: hydratedProviders,
+      roles: {
+        main: normalizeRole(cloud.roles?.main),
+        vision: normalizeRole(cloud.roles?.vision),
+        light: normalizeRole(cloud.roles?.light)
+      },
+      updatedAt: cloud.updatedAt
+    };
+    saveModels(account, next, { sync: false });
+    return next;
+  } catch {
+    return local;
   }
 }
 
@@ -247,13 +466,32 @@ function headers(protocol: Protocol, key: string): Record<string, string> {
   return values;
 }
 
+export class MobileModelHttpError extends Error {
+  status: number;
+  errorText: string;
+  contextOverflow: boolean;
+
+  constructor(status: number, errorText: string) {
+    const detail = errorText ? `：${errorText.slice(0, 180)}` : "";
+    super(`模型服务返回 HTTP ${status}${detail}`);
+    this.status = status;
+    this.errorText = errorText;
+    this.contextOverflow = isContextOverflowError(status, errorText);
+  }
+}
+
+function sleep(ms: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
 async function request(
   provider: Connection,
   keys: string[],
   path: string,
   body?: Record<string, unknown>,
   authorize?: () => Promise<boolean>,
-  owner = activeAccount()
+  owner = activeAccount(),
+  options?: { timeoutMs?: number; maxRetries?: number }
 ) {
   const managed = isManagedProvider(provider);
   const base = managed
@@ -270,54 +508,96 @@ async function request(
     )
       throw new Error("请先解锁并登录 Lume 账号。");
   };
-  const deadline = Date.now() + 38000;
-  return withKeys(managed ? [] : keys, async (key) => {
-    if (managed) {
-      checkManagedSession();
-      key = (await db.tokenManager.getAccessToken(["notesnook.sync"])) || "";
-      checkManagedSession();
-      if (!key) throw new Error("请重新登录 Lume。");
-    }
-    if (authorize && !(await authorize()))
-      throw new Error("笔记或账号已切换。");
-    if (managed) checkManagedSession();
-    const timeout = deadline - Date.now();
-    if (timeout <= 0) throw new Error("模型服务请求超时。");
-    const task = BlobUtil.config({
-      timeout,
-      followRedirect: false,
-      IOSBackgroundTask: false
-    }).fetch(
-      body ? "POST" : "GET",
-      `${base}${path}`,
-      headers(provider.protocol, key),
-      body ? JSON.stringify(body) : undefined
-    );
-    const timer = setTimeout(() => {
-      task.cancel();
-    }, timeout);
+  const timeoutMs = options?.timeoutMs ?? 120_000;
+  const maxRetries = options?.maxRetries ?? 2;
+
+  for (let attempt = 0; ; attempt++) {
+    const deadline = Date.now() + timeoutMs;
     try {
-      const response = await task;
-      return { status: response.info().status, json: () => response.json() };
-    } catch {
-      throw new Error(
-        Date.now() >= deadline
-          ? "模型服务请求超时。"
-          : "无法连接模型服务，请检查地址和网络。"
-      );
-    } finally {
-      clearTimeout(timer);
+      const response = await withKeys(managed ? [] : keys, async (key) => {
+        if (managed) {
+          checkManagedSession();
+          key = (await db.tokenManager.getAccessToken(["notesnook.sync"])) || "";
+          checkManagedSession();
+          if (!key) throw new Error("请重新登录 Lume。");
+        }
+        if (authorize && !(await authorize()))
+          throw new Error("笔记或账号已切换。");
+        if (managed) checkManagedSession();
+        const timeout = deadline - Date.now();
+        if (timeout <= 0) throw new Error("模型服务请求超时。");
+        const task = BlobUtil.config({
+          timeout,
+          followRedirect: false,
+          IOSBackgroundTask: false
+        }).fetch(
+          body ? "POST" : "GET",
+          `${base}${path}`,
+          headers(provider.protocol, key),
+          body ? JSON.stringify(body) : undefined
+        );
+        const timer = setTimeout(() => {
+          task.cancel();
+        }, timeout);
+        try {
+          const res = await task;
+          const info = res.info();
+          const retryAfter =
+            info.headers?.["retry-after"] ?? info.headers?.["Retry-After"];
+          return {
+            status: info.status,
+            retryAfter,
+            json: () => res.json(),
+            text: () => (typeof res.text === "function" ? res.text() : "")
+          };
+        } catch {
+          throw new Error(
+            Date.now() >= deadline
+              ? "模型服务请求超时。"
+              : "无法连接模型服务，请检查地址和网络。"
+          );
+        } finally {
+          clearTimeout(timer);
+        }
+      });
+      if (managed) checkManagedSession();
+      if (response.status < 200 || response.status >= 300) {
+        let errorText = "";
+        try {
+          const raw = await response.text();
+          if (raw) {
+            try {
+              errorText = extractErrorMessage(JSON.parse(raw)) || raw.slice(0, 500);
+            } catch {
+              errorText = raw.slice(0, 500);
+            }
+          }
+        } catch {
+          // Ignore unreadable error bodies.
+        }
+        if (attempt < maxRetries && isTransientHttpStatus(response.status)) {
+          await sleep(retryDelayMs(attempt + 1, response.retryAfter));
+          continue;
+        }
+        throw new MobileModelHttpError(response.status, errorText);
+      }
+      try {
+        return await response.json();
+      } catch {
+        throw new Error("模型服务未返回可读的 JSON。");
+      }
+    } catch (error) {
+      if (error instanceof MobileModelHttpError) throw error;
+      const message = error instanceof Error ? error.message : "";
+      const isTimeoutOrAuth =
+        /超时|切换|重新登录|解锁/.test(message);
+      if (attempt < maxRetries && !isTimeoutOrAuth) {
+        await sleep(retryDelayMs(attempt + 1));
+        continue;
+      }
+      throw error;
     }
-  }).then(async (response) => {
-    if (managed) checkManagedSession();
-    if (response.status < 200 || response.status >= 300)
-      throw new Error(`模型服务返回 HTTP ${response.status}。`);
-    try {
-      return await response.json();
-    } catch {
-      throw new Error("模型服务未返回可读的 JSON。");
-    }
-  });
+  }
 }
 
 export async function listModels(provider: Connection, keys: string[]) {
@@ -347,11 +627,20 @@ export async function listModels(provider: Connection, keys: string[]) {
         ...(item.supported_parameters?.includes("reasoning") ? ["推理"] : [])
       ];
       const context = item.context_length ?? item.inputTokenLimit;
+      const maxOutput =
+        item.top_provider?.max_completion_tokens ??
+        item.max_completion_tokens ??
+        item.max_output_tokens ??
+        item.outputTokenLimit;
       models.set(id, {
         id,
         capabilities,
         context:
-          Number.isSafeInteger(context) && context > 0 ? context : undefined
+          Number.isSafeInteger(context) && context > 0 ? context : undefined,
+        maxOutput:
+          Number.isSafeInteger(maxOutput) && maxOutput > 0
+            ? maxOutput
+            : undefined
       });
     }
     if (typeof data.nextPageToken === "string" && data.nextPageToken)
@@ -400,11 +689,14 @@ const running = new Set<string>();
 async function generate(
   account: string,
   provider: Provider,
-  role: Pick<RoleSettings, "model" | "effort" | "output">,
+  role: Pick<RoleSettings, "model" | "effort" | "output"> & {
+    context?: number;
+  },
   prompt: string,
   input: string,
   authorize?: () => Promise<boolean>,
-  image?: VisionImage
+  image?: VisionImage,
+  options?: { isTest?: boolean }
 ) {
   const job = `${account}:${provider.id}`;
   if (running.has(job)) throw new Error("该服务商有请求正在处理。");
@@ -433,28 +725,69 @@ async function generate(
             responses: "/responses",
             anthropic: "/messages"
           }[provider.protocol];
-    const result = parseGeneration(
-      provider.protocol,
-      await request(
-        provider,
-        keys,
-        path,
-        generation(
-          provider.protocol,
-          role.model,
-          prompt,
-          input,
-          role.effort,
-          role.output,
-          image
-        ),
-        authorize,
-        account
-      )
+    const meta = provider.models.find((item) => item.id === role.model);
+    const limits = resolveRoleLimits(
+      role.context,
+      role.output,
+      role.model,
+      meta
     );
+    const estimatedInputTokens =
+      estimateTextTokens(prompt) + estimateTextTokens(input);
+    let outputTokens = clampOutputTokens(
+      limits.context,
+      estimatedInputTokens,
+      role.output || limits.output
+    );
+    const timeoutMs = computeRequestTimeoutMs({
+      effort: role.effort,
+      estimatedInputTokens,
+      requestedOutputTokens: outputTokens,
+      isTest: options?.isTest
+    });
+    let result: { text: string; tokens?: Tokens } | undefined;
+    for (let repair = 0; repair < 2; repair++) {
+      try {
+        result = parseGeneration(
+          provider.protocol,
+          await request(
+            provider,
+            keys,
+            path,
+            generation(
+              provider.protocol,
+              role.model,
+              prompt,
+              input,
+              role.effort,
+              outputTokens,
+              image
+            ),
+            authorize,
+            account,
+            { timeoutMs, maxRetries: options?.isTest ? 0 : 2 }
+          )
+        );
+        break;
+      } catch (error) {
+        if (
+          repair === 0 &&
+          error instanceof MobileModelHttpError &&
+          (error.status === 400 || error.status === 422)
+        ) {
+          const ceiling = parseOutputTokenCeiling(error.errorText);
+          if (ceiling !== undefined && ceiling < outputTokens) {
+            outputTokens = ceiling;
+            continue;
+          }
+        }
+        throw error;
+      }
+    }
+    if (!result) throw new Error("模型请求未能完成。");
     recordUsage(account, provider, role.model, result.tokens);
-    if (!result.text || result.text.length > 16000)
-      throw new Error("模型没有返回可用文本，或返回内容过长。");
+    if (!result.text)
+      throw new Error("模型没有返回可用文本。");
     return result.text;
   } finally {
     running.delete(job);
@@ -467,7 +800,10 @@ export function testModel(account: string, provider: Provider, model: string) {
     provider,
     { model, effort: "default", output: 1024 },
     "Reply briefly with OK.",
-    "Connection test"
+    "Connection test",
+    undefined,
+    undefined,
+    { isTest: true }
   );
 }
 
@@ -490,12 +826,21 @@ export async function runNoteModel(
     selected.provider.base !== expected.base
   )
     throw new Error("模型设置已变化，请重新打开 AI 面板。");
-  if (!input.trim() || input.length > 8000)
-    throw new Error("请发送最多 8,000 字符的文本。");
-  if (input.length > selected.context) {
-    if (!selected.compress || action === "rewrite")
-      throw new Error("文本超过设置中的上下文上限。");
-    input = input.slice(0, selected.context);
+  if (!input.trim()) throw new Error("请先选择或输入文本。");
+  const limits = resolveRoleLimits(
+    selected.context,
+    selected.output,
+    selected.model,
+    selected.provider.models.find((item) => item.id === selected.model)
+  );
+  const budget = computeContextBudget(limits.context, limits.output);
+  const estimated =
+    estimateTextTokens(instructions[action]) + estimateTextTokens(input);
+  if (estimated > budget.hardLimit) {
+    if (!selected.compress && action === "rewrite")
+      throw new Error("所选文本超过当前模型上下文上限，请分段选择后改写。");
+    const maxChars = Math.max(2_000, Math.floor(budget.hardLimit * 1.1));
+    input = input.slice(0, maxChars);
   }
   return generate(
     account,
@@ -525,12 +870,25 @@ export async function runVisionModel(
   );
 }
 
+export function assistantBudget(account: string) {
+  const selected = selectedModel(account, "main");
+  if (!selected) return computeContextBudget(DEFAULT_MODEL_CONTEXT, DEFAULT_MODEL_OUTPUT);
+  const limits = resolveRoleLimits(
+    selected.context,
+    selected.output,
+    selected.model,
+    selected.provider.models.find((item) => item.id === selected.model)
+  );
+  return computeContextBudget(limits.context, limits.output);
+}
+
 export async function runAssistantModel(
   account: string,
   instructions: string,
   input: string,
   authorize: () => Promise<boolean>,
-  expected?: { provider: string; model: string; base: string }
+  expected?: { provider: string; model: string; base: string },
+  options?: { output?: number; effort?: Effort }
 ) {
   const selected = selectedModel(account, "main");
   if (!selected) throw new Error("请先在设置 → 模型中选择主模型。");
@@ -541,13 +899,15 @@ export async function runAssistantModel(
       selected.provider.base !== expected.base)
   )
     throw new Error("模型设置已变化，请重新打开 AI 对话。");
-  if (input.length > selected.context * 2)
-    throw new Error("上下文超过模型设置的上限，请缩短问题或提高上下文上限。");
   if (!(await authorize())) throw new Error("当前页面或账号已切换。");
   const text = await generate(
     account,
     selected.provider,
-    selected,
+    {
+      ...selected,
+      ...(options?.output ? { output: options.output } : {}),
+      ...(options?.effort ? { effort: options.effort } : {})
+    },
     instructions,
     input,
     authorize
