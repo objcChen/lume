@@ -33,6 +33,7 @@ import AppLocked from "./components/app-lock";
 import DialogProvider from "./components/dialog-provider";
 import { withErrorBoundry } from "./components/exception-handler";
 import GlobalSafeAreaProvider from "./components/globalsafearea";
+import { LumeOtaBanner } from "./components/lume-ota-banner";
 import { LumeUpdateDialog } from "./components/lume-update-dialog";
 import { Toast } from "./components/toast";
 import { useAppEvents } from "./hooks/use-app-events";
@@ -42,8 +43,10 @@ import {
   registerAppShortcuts
 } from "./hooks/use-shortcut-manager";
 import { RootNavigation } from "./navigation/navigation-stack";
+import { hydrateEditorSourceFromNative } from "./screens/editor/source";
 import { NotePreviewConfigure } from "./screens/note-preview-configure";
 import { themeTrpcClient } from "./screens/settings/theme-selector";
+import { confirmOtaBoot, refreshLumeOtaStatus } from "./services/lume-update";
 import Notifications from "./services/notifications";
 import SettingsService from "./services/settings";
 import { TipManager } from "./services/tip-manager";
@@ -82,7 +85,13 @@ const App = (props: { configureMode?: "note-preview" }) => {
     SettingsService.setPrivacyScreen(
       SettingsService.getProperty("privacyScreen")
     );
+    let otaConfirmTimer: ReturnType<typeof setTimeout> | undefined;
     if (!props.configureMode) {
+      void hydrateEditorSourceFromNative();
+      void refreshLumeOtaStatus();
+      otaConfirmTimer = setTimeout(() => {
+        void confirmOtaBoot();
+      }, 1500);
       setTimeout(async () => {
         await Notifications.get();
         if (SettingsService.get().notifNotes) {
@@ -91,6 +100,9 @@ const App = (props: { configureMode?: "note-preview" }) => {
         TipManager.init();
       }, 100);
     }
+    return () => {
+      if (otaConfirmTimer) clearTimeout(otaConfirmTimer);
+    };
   }, [props.configureMode]);
 
   return (
@@ -113,6 +125,7 @@ const App = (props: { configureMode?: "note-preview" }) => {
         </ScopedThemeProvider>
         <DialogProvider />
         <AppLocked />
+        {!props.configureMode && <LumeOtaBanner />}
         {!props.configureMode && <LumeUpdateDialog />}
       </GestureHandlerRootView>
     </SafeAreaProvider>

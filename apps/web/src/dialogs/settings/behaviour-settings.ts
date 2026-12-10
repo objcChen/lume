@@ -33,7 +33,7 @@ import {
 import { desktop } from "../../common/desktop-bridge";
 import { ConfirmDialog } from "../confirm";
 import { checkFeature } from "../../common";
-import { isMac } from "../../utils/platform";
+import { isMacStoreApp } from "../../utils/platform";
 
 export const BehaviourSettings: SettingsGroup[] = [
   {
@@ -305,7 +305,7 @@ export const BehaviourSettings: SettingsGroup[] = [
     key: "desktop-app",
     section: "behaviour",
     header: strings.desktopApp(),
-    isHidden: () => !IS_DESKTOP_APP || isMac(),
+    isHidden: () => !IS_DESKTOP_APP || isMacStoreApp(),
     settings: [
       {
         key: "auto-updates",
@@ -313,10 +313,6 @@ export const BehaviourSettings: SettingsGroup[] = [
         description: strings.automaticUpdatesDesc(),
         onStateChange: (listener) =>
           useSettingStore.subscribe((s) => s.autoUpdates, listener),
-        isHidden: () =>
-          useSettingStore.getState().isFlatpak ||
-          useSettingStore.getState().isSnap ||
-          useSettingStore.getState().isPortable,
         components: [
           {
             type: "toggle",

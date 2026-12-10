@@ -30,10 +30,21 @@ await cp(path.join("build.bundle", "static", "js"), "sourcemaps", {
   recursive: true
 });
 
-for (const dirent of await readdir(path.join("build.bundle", "static", "js"), {
-  withFileTypes: true
-})) {
-  if (dirent.isFile() && dirent.name.endsWith(".map")) {
-    await rm(path.join("build.bundle", "static", "js", dirent.name));
+for (const dir of [
+  path.join("build.bundle", "static", "js"),
+  path.join("build.bundle", "static", "css")
+]) {
+  for (const dirent of await readdir(dir, {
+    withFileTypes: true
+  })) {
+    if (dirent.isFile() && dirent.name.endsWith(".map")) {
+      if (dir.endsWith(path.join("static", "css"))) {
+        await cp(
+          path.join(dir, dirent.name),
+          path.join("sourcemaps", dirent.name)
+        );
+      }
+      await rm(path.join(dir, dirent.name));
+    }
   }
 }

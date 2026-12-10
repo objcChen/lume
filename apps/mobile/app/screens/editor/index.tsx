@@ -48,7 +48,10 @@ import {
 } from "../../utils/events";
 import { openLinkInBrowser } from "../../utils/functions";
 import EditorOverlay from "./loading";
-import { EDITOR_URI } from "./source";
+import {
+  fallbackToBuiltinEditor,
+  useEditorSourceStore
+} from "./source";
 import { EditorProps, useEditorType } from "./tiptap/types";
 import { useEditor } from "./tiptap/use-editor";
 import { useEditorEvents } from "./tiptap/use-editor-events";
@@ -110,6 +113,9 @@ const Editor = React.memo(
         noToolbar,
         noHeader
       });
+      const editorSource = useEditorSourceStore((s) => s.source);
+      const editorSourceRef = useRef(editorSource);
+      editorSourceRef.current = editorSource;
       const [renderKey, setRenderKey] = useState(
         randId("editor-id") + editorId
       );
@@ -118,19 +124,54 @@ const Editor = React.memo(
       }));
       useLockedNoteHandler();
 
-      const onError = useCallback(() => {
+      const resetWebView = useCallback(() => {
         setRenderKey(randId("editor-id") + editorId);
         editor.state.current.ready = false;
         editor.state.current.initialLoadCalled = false;
         editor.setLoading(true);
-      }, [editor]);
+      }, [editor, editorId]);
+
+      const onError = useCallback(() => {
+        if (editorSourceRef.current.isOta) {
+          void fallbackToBuiltinEditor("editor-webview-error").finally(() => {
+            resetWebView();
+          });
+          return;
+        }
+        resetWebView();
+      }, [resetWebView]);
 
       useEffect(() => {
-        const sub = [eSubscribeEvent(eEditorReset, onError)];
+        if (!editorSource.isOta || editor.loading) return;
+        const otaId = editorSource.otaId;
+        const timer = setTimeout(() => {
+          if (
+            !editor.state.current.ready &&
+            editorSourceRef.current.isOta &&
+            editorSourceRef.current.otaId === otaId
+          ) {
+            void fallbackToBuiltinEditor("editor-boot-timeout").finally(() => {
+              resetWebView();
+            });
+          }
+        }, 10000);
+        return () => clearTimeout(timer);
+      }, [
+        editor,
+        editor.loading,
+        editorSource.isOta,
+        editorSource.otaId,
+        editorSource.revision,
+        renderKey,
+        resetWebView
+      ]);
+
+      useEffect(() => {
+        const sub = [eSubscribeEvent(eEditorReset, resetWebView)];
         return () => {
           sub.forEach((s) => s?.unsubscribe());
         };
-      }, [onError]);
+      }, [resetWebView]);
 
       useLayoutEffect(() => {
         setImmediate(() => {
@@ -148,10 +189,15 @@ const Editor = React.memo(
           <WebView
             testID={notesnook.editor.id}
             ref={editor.ref}
-            key={renderKey}
+            key={`${renderKey}:${editorSource.revision}`}
             onRenderProcessGone={onError}
             nestedScrollEnabled
             onError={onError}
+            onHttpError={(event) => {
+              if (event.nativeEvent.statusCode >= 400) {
+                onError();
+              }
+            }}
             injectedJavaScript={`
               globalThis.__DEV__ = ${__DEV__}
               globalThis.readonly=${readonly};
@@ -176,7 +222,7 @@ const Editor = React.memo(
             allowsBackForwardNavigationGestures={false}
             keyboardDisplayRequiresUserAction={false}
             onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
-            cacheMode="LOAD_DEFAULT"
+            cacheMode={editorSource.isOta ? "LOAD_NO_CACHE" : "LOAD_DEFAULT"}
             cacheEnabled={true}
             domStorageEnabled={true}
             bounces={false}
@@ -189,9 +235,14 @@ const Editor = React.memo(
             allowFileAccessFromFileURLs={true}
             allowsInlineMediaPlayback
             allowUniversalAccessFromFileURLs={true}
+            allowingReadAccessToURL={
+              Platform.OS === "ios"
+                ? editorSource.allowingReadAccessToURL
+                : undefined
+            }
             originWhitelist={["*"]}
             source={{
-              uri: EDITOR_URI
+              uri: editorSource.uri
             }}
             style={style}
             autoManageStatusBarEnabled={false}

@@ -30,6 +30,8 @@ declare global {
   var window: BrowserWindow | null;
   var RELEASE: boolean;
   var MAC_APP_STORE: boolean;
+  var DESKTOP_BUILD_NUMBER: number;
+  var DESKTOP_IPC_VERSION: number;
 
   // Re-export undici fetch function and various classes to global scope.
   // These are classes and functions expected to be at global scope according to Node.js v18 API

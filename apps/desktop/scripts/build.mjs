@@ -25,7 +25,15 @@ import yargs from "yargs-parser";
 import os from "os";
 import * as childProcess from "child_process";
 import { fileURLToPath } from "url";
+import { createRequire } from "module";
 import { patchBetterSQLite3 } from "./patch-better-sqlite3.mjs";
+
+const require = createRequire(import.meta.url);
+const builderConfig = require("../electron-builder.config.js");
+const desktopBuildNumber = Number.parseInt(
+  process.env.LUME_DESKTOP_BUILD || builderConfig?.mac?.bundleVersion || "241",
+  10
+);
 
 console.log("imports done...");
 const args = yargs(process.argv);
@@ -69,9 +77,13 @@ await fs.cp(path.join(webAppPath, "build"), path.join(root, "build"), {
 });
 
 if (args.variant === "mas") {
-  await exec(`yarn run bundle:mas --outdir=${path.join(root, "build")}`);
+  await exec(
+    `yarn run bundle:mas --outdir=${path.join(root, "build")} --define:DESKTOP_BUILD_NUMBER=${desktopBuildNumber}`
+  );
 } else {
-  await exec(`yarn run bundle --outdir=${path.join(root, "build")}`);
+  await exec(
+    `yarn run bundle --outdir=${path.join(root, "build")} --define:DESKTOP_BUILD_NUMBER=${desktopBuildNumber}`
+  );
 }
 
 if (!skipTscBuild) {

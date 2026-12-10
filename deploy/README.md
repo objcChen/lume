@@ -108,3 +108,52 @@ python3 site/publish.py --directory /data/lume/downloads \
 从 Apple 芯片 Mac 构建 `apps/desktop` 的 Electron 客户端，按该目录的构建说明生成 ARM64 DMG。将安装包命名为 `Lume-<CFBundleVersion>-macOS-arm64.dmg` 并上传到 QQG。使用当前线上 Android 和 iOS 的包路径、版本号及 Android `versionCode` 调用 `site/publish.py`，再加上 `--macos /path/to/Lume-241-macOS-arm64.dmg`。后续只发布手机端时，可以省略 `--macos`，发布脚本会继续保留当前的 Mac 安装包。Mac 客户端通过官网下载新版。
 
 部署官网时运行 `python3 site/configure_web.py /data/lume/web`。该脚本将网页版的 PWA 启动地址和快捷方式迁到 `/notes`，并设置 Service Worker 直接从网络读取官网和发布资源。每次替换 Web 构建后重新运行。
+
+## 发布热更新（OTA）
+
+热更新复用 `/data/lume/downloads/ota` 目录，通过 `https://lume.objchen.cn/downloads/ota/<channel>/latest.json`（默认 `stable`，另有 `/downloads/ota/latest.json` 别名和 `canary` 通道）以及不可变压缩包路径 `/downloads/ota/bundles/*.zip` 分发。所有清单和热更包均使用 Ed25519 双层签名校验：
+
+- **私钥仅保存在本地构建机**（默认 `~/.config/lume-ota/ed25519.pem`，权限 `0600`），严禁上传到 QQG 或提交到 Git 仓库。
+- **公钥映射**保存在 `deploy/site/ota-keys.json`（按 `keyId` 索引 32 字节 raw base64 公钥，支持后续轮换），部署到 QQG 的 `/opt/lume/site/ota-keys.json`。
+
+### 构建与发布
+
+在本地 Mac 运行 `scripts/build-ota.mjs`，按需选择目标（`android-rn`、`ios-rn`、`editor`、`desktop`），自动编译 Hermes 字节码、生成确定性 zip、签名并推送至 QQG 原子切换：
+
+```sh
+node scripts/build-ota.mjs build \
+    --targets android-rn,ios-rn,editor,desktop \
+    --channel stable \
+    --ota-version 3.4.16-ota.1 \
+    --key ~/.config/lume-ota/ed25519.pem \
+    --base-manifest https://lume.objchen.cn/downloads/ota/stable/latest.json \
+    --notes "优化编辑器交互与修复同步问题" \
+    --deploy qqg
+```
+
+在 QQG 服务端手动发布已上传的签名清单与热更包时运行：
+
+```sh
+python3 /opt/lume/site/publish_ota.py publish \
+    --directory /data/lume/downloads/ota \
+    --manifest /tmp/staging/latest.json \
+    --bundles-dir /tmp/staging/bundles \
+    --keys /opt/lume/site/ota-keys.json
+```
+
+`publish_ota.py` 仅依赖 Python 标准库与 `openssl` CLI，在文件锁下校验清单与每个包的 Ed25519 签名、`revision` 严格递增以及 `bundles/` 不可变性，然后通过原子符号链接切换通道 `current`。
+
+### 紧急撤回与回滚
+
+若线上热更包出现异常，无需重新构建，在本地拉取当前清单、将异常包加入 `disabledIds` 并设置 `rollbackTo`（`builtin` 或上一已知正常包 ID），签名后直接发布即可完成远程撤回：
+
+```sh
+node scripts/build-ota.mjs rollback \
+    --channel stable \
+    --base-manifest https://lume.objchen.cn/downloads/ota/stable/latest.json \
+    --platform android --kind rnBundle \
+    --disable android-rn-3.4.16-ota.2 \
+    --rollback-to builtin \
+    --key ~/.config/lume-ota/ed25519.pem \
+    --deploy qqg
+```

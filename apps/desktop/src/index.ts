@@ -21,3 +21,9 @@ export { PATHS } from "./constants";
 export type { AppRouter } from "./api";
 export { type UpdateInfo } from "builder-util-runtime";
 export { type DesktopIntegration } from "./utils/config";
+export {
+  type DesktopUpdateInfo,
+  type DesktopUpdateKind,
+  type DesktopUpdateProgress
+} from "./api/updater";
+export { type RendererOtaPublicStatus } from "./utils/renderer-ota";

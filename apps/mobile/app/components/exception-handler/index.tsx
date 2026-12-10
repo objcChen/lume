@@ -18,10 +18,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 import React from "react";
+import { View } from "react-native";
 import RNBootSplash from "react-native-bootsplash";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { defaultReloadMode, isLumeOtaSupported, LumeOtaNative } from "../../utils/lume-ota-native";
 import { Dialog } from "../dialog";
 import { Issue } from "../sheets/github/issue";
+import { Button } from "../ui/button";
 
 const error = (stack: string, component: string) => `
 
@@ -35,16 +38,27 @@ class ExceptionHandler extends React.Component<{
   state: {
     error: Error | null;
     hasError: boolean;
+    canRollbackOta: boolean;
+    rollingBackOta: boolean;
   } = {
     hasError: false,
-    error: null
+    error: null,
+    canRollbackOta: false,
+    rollingBackOta: false
   };
   static getDerivedStateFromError(error: Error) {
     return { hasError: true, error: error };
   }
 
   componentDidCatch(_error: Error) {
-    // A custom error logging function
+    if (!isLumeOtaSupported) return;
+    void LumeOtaNative.getStatus()
+      .then((status) => {
+        if (status.rn.status === "pending" || Boolean(status.rn.activeBundleId)) {
+          this.setState({ canRollbackOta: true });
+        }
+      })
+      .catch(() => {});
   }
 
   componentDidMount() {
@@ -60,6 +74,24 @@ class ExceptionHandler extends React.Component<{
             paddingTop: 10
           }}
         >
+          {this.state.canRollbackOta ? (
+            <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+              <Button
+                type="error"
+                loading={this.state.rollingBackOta}
+                title="检测到热更新异常，回退内置版本并重启"
+                onPress={() => {
+                  if (this.state.rollingBackOta) return;
+                  this.setState({ rollingBackOta: true });
+                  void LumeOtaNative.rollback("rn", "react-error-boundary")
+                    .then(() => LumeOtaNative.reloadApp(defaultReloadMode()))
+                    .catch(() => {
+                      this.setState({ rollingBackOta: false });
+                    });
+                }}
+              />
+            </View>
+          ) : null}
           <Issue
             defaultBody={error(
               this.state.error?.stack || "",

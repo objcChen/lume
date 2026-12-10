@@ -201,7 +201,11 @@ function statusToInfoText(status: UpdateStatus) {
     : type === "downloading"
     ? strings.updating(Math.round(status.progress))
     : type === "completed"
-    ? strings.updateCompleted(status.version)
+    ? status.kind === "ota"
+      ? `热更新 ${status.version} 已就绪，点击生效`
+      : status.kind === "native-mac"
+      ? `安装包 ${status.version} 已就绪，点击打开`
+      : strings.updateCompleted(status.version)
     : type === "available"
     ? strings.updateNewVersionAvailable(status.version)
     : "";

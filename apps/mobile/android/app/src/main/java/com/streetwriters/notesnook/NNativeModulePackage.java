@@ -14,6 +14,7 @@ import com.facebook.react.bridge.JavaScriptModule;
 import com.facebook.react.bridge.NativeModule;
 import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.uimanager.ViewManager;
+import com.streetwriters.notesnook.ota.LumeOtaModule;
 
 
 public class NNativeModulePackage implements ReactPackage {
@@ -22,7 +23,8 @@ public class NNativeModulePackage implements ReactPackage {
     public List<NativeModule> createNativeModules(ReactApplicationContext reactContext) {
 
         return Arrays.<NativeModule>asList(
-                new RCTNNativeModule(reactContext)
+                new RCTNNativeModule(reactContext),
+                new LumeOtaModule(reactContext)
         );
     }
 
