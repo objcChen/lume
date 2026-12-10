@@ -22,12 +22,17 @@ import {
   app,
   BrowserWindow,
   nativeTheme,
+  powerMonitor,
   shell,
   dialog,
   ipcMain
 } from "electron";
 import { isDevelopment } from "./utils";
-import { registerProtocol, PROTOCOL_URL } from "./utils/protocol";
+import {
+  registerProtocol,
+  PROTOCOL_URL,
+  setActiveRendererRoot
+} from "./utils/protocol";
 import {
   configureAutoUpdater,
   reloadRendererWithRoot
@@ -45,6 +50,7 @@ import { CLIOptions, parseArguments } from "./cli";
 import { AssetManager } from "./utils/asset-manager";
 import { createIPCHandler } from "electron-trpc/main";
 import { router, api } from "./api";
+import { checkForUpdatesNow } from "./api/updater";
 import { config } from "./utils/config";
 import path from "path";
 import { bringToFront } from "./utils/bring-to-front";
@@ -61,6 +67,13 @@ const appHostnames = isDevelopment()
   : [new URL(PROTOCOL_URL).hostname];
 // Pending nn:// link to open once the window is ready (used on Windows/Linux
 // when the app is launched via the nn:// protocol for the first time).
+function scheduleAutoUpdateCheck(reason: "cold-start" | "warm-start") {
+  if (isDevelopment()) return;
+  void checkForUpdatesNow({ automatic: true, reason }).catch((err) => {
+    console.error(`[AutoUpdater] ${reason} check failed:`, err);
+  });
+}
+
 let pendingNNLink: string | undefined = findNNLink(process.argv);
 
 // only run a single instance
@@ -198,14 +211,18 @@ async function createWindow() {
   );
   mainWindow.webContents.session.setProxy({ proxyRules: config.proxyRules });
 
-  mainWindow.on("show", () =>
+  mainWindow.on("show", () => {
     /**
      * We may set `skipTaskbar` to true at startup.
      * This also removes the window from the Alt-Tab switcher.
      * To fix that, whenever the app is shown, we set `skipTaskbar` to false.
      */
-    mainWindow.setSkipTaskbar(false)
-  );
+    mainWindow.setSkipTaskbar(false);
+    scheduleAutoUpdateCheck("warm-start");
+  });
+  mainWindow.on("focus", () => {
+    scheduleAutoUpdateCheck("warm-start");
+  });
   mainWindow.once("closed", () => {
     globalThis.window = null;
   });
@@ -279,6 +296,10 @@ app.once("ready", async () => {
   await createWindow();
   await migrateBackupDirectory();
   await configureAutoUpdater();
+  scheduleAutoUpdateCheck("cold-start");
+  powerMonitor.on("resume", () => {
+    scheduleAutoUpdateCheck("warm-start");
+  });
 });
 
 app.once("window-all-closed", () => {
@@ -289,6 +310,7 @@ app.once("window-all-closed", () => {
 
 app.on("second-instance", async (_ev, argv) => {
   if (!globalThis.window) return;
+  scheduleAutoUpdateCheck("warm-start");
   const nnLink = findNNLink(argv);
   if (nnLink) {
     bridge.onOpenLink(nnLink);
@@ -317,7 +339,20 @@ app.on("open-url", (event, url) => {
 
 app.on("activate", () => {
   if (globalThis.window === null) {
-    createWindow();
+    if (!isDevelopment() && !MAC_APP_STORE) {
+      const ota = getRendererOtaManager({
+        userDataDir: app.getPath("userData"),
+        nativeVersion: app.getVersion(),
+        nativeBuild: getDesktopBuildNumber()
+      });
+      const promoted = ota.init();
+      setActiveRendererRoot(promoted);
+    }
+    void createWindow().then(() => {
+      scheduleAutoUpdateCheck("cold-start");
+    });
+  } else {
+    scheduleAutoUpdateCheck("warm-start");
   }
 });
 

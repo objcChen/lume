@@ -18,7 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 import { useEffect } from "react";
-import { checkForUpdate } from "../utils/updater";
+import { checkForUpdate, installUpdate } from "../utils/updater";
 import { AppEventManager, AppEvents } from "../common/app-events";
 import BaseStore from "../stores";
 import createStore from "../common/store";
@@ -30,6 +30,22 @@ import type {
   DesktopUpdateProgress,
   RendererOtaPublicStatus
 } from "@notesnook/desktop";
+
+export function isActivelyEditingDom(
+  activeElement: Element | null | undefined
+): boolean {
+  if (!activeElement) return false;
+  const tag = activeElement.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA") return true;
+  if ((activeElement as HTMLElement).isContentEditable) return true;
+  if (typeof activeElement.closest === "function") {
+    return Boolean(activeElement.closest(".ProseMirror"));
+  }
+  return false;
+}
+
+const autoAppliedOtaIds = new Set<string>();
+let pendingAutoApplyOtaId: string | null = null;
 
 type CompletedUpdateStatus = {
   type: "completed";
@@ -82,6 +98,10 @@ const [useAutoUpdateStore] = createStore<AutoUpdateStore>(
   (set, get) => new AutoUpdateStore(set, get)
 );
 
+type DesktopUpdateInfoWithAutoApply = DesktopUpdateInfo & {
+  autoApply?: boolean;
+};
+
 let checkingForUpdateTimeout = 0;
 export function useAutoUpdater() {
   const { status, setStatus, refreshOtaStatus } = useAutoUpdateStore();
@@ -118,7 +138,7 @@ export function useAutoUpdater() {
       void refreshOtaStatus();
     }
 
-    function updateDownloadCompleted(info: DesktopUpdateInfo) {
+    function updateDownloadCompleted(info: DesktopUpdateInfoWithAutoApply) {
       changeStatus({
         type: "completed",
         version: info.version,
@@ -128,6 +148,22 @@ export function useAutoUpdater() {
         build: info.build
       });
       void refreshOtaStatus();
+
+      if (
+        IS_DESKTOP_APP &&
+        info.kind === "ota" &&
+        info.otaId &&
+        info.autoApply &&
+        !autoAppliedOtaIds.has(info.otaId)
+      ) {
+        if (!isActivelyEditingDom(document.activeElement)) {
+          autoAppliedOtaIds.add(info.otaId);
+          pendingAutoApplyOtaId = null;
+          void installUpdate().catch(console.error);
+        } else {
+          pendingAutoApplyOtaId = info.otaId;
+        }
+      }
     }
 
     function updateDownloadProgress(progressInfo: DesktopUpdateProgress) {
@@ -167,7 +203,33 @@ export function useAutoUpdater() {
       }
     );
 
+    const flushDeferredAutoApply = () => {
+      if (!pendingAutoApplyOtaId) return;
+      if (
+        document.visibilityState === "hidden" ||
+        !isActivelyEditingDom(document.activeElement)
+      ) {
+        const otaId = pendingAutoApplyOtaId;
+        if (autoAppliedOtaIds.has(otaId)) {
+          pendingAutoApplyOtaId = null;
+          return;
+        }
+        autoAppliedOtaIds.add(otaId);
+        pendingAutoApplyOtaId = null;
+        void installUpdate().catch(console.error);
+      }
+    };
+
+    const onFocusOut = () => {
+      setTimeout(flushDeferredAutoApply, 0);
+    };
+
+    document.addEventListener("focusout", onFocusOut);
+    document.addEventListener("visibilitychange", flushDeferredAutoApply);
+
     return () => {
+      document.removeEventListener("focusout", onFocusOut);
+      document.removeEventListener("visibilitychange", flushDeferredAutoApply);
       checkingForUpdateEvent.unsubscribe();
       updateAvailableEvent.unsubscribe();
       updateNotAvailableEvent.unsubscribe();

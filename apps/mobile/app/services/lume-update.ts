@@ -9,17 +9,22 @@ import {
   syncEditorSourceFromTrack,
   useEditorSourceStore
 } from "../screens/editor/source";
+import { editorState } from "../screens/editor/tiptap/utils";
+import { useUserStore } from "../stores/use-user-store";
 import { ToastManager } from "./event-manager";
 import {
   buildBundleSignaturePayload,
   buildManifestSignaturePayload,
+  canAutoApplyStagedRnOta,
   LUME_OTA_CHANNEL,
   LumeOtaStatus,
   OtaBundleEntry,
   OtaTrackName,
   parseOtaEnvelope,
-  planOtaActions
+  planOtaActions,
+  shouldAutoCheckOta
 } from "../utils/lume-ota";
+import SettingsService from "./settings";
 import {
   defaultReloadMode,
   isLumeOtaSupported,
@@ -43,13 +48,14 @@ export const isLumeBuild =
   (Platform.OS === "ios" && DeviceInfo.getApplicationName() === "Lume");
 
 const android = Platform.OS === "android";
-const NATIVE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
-const OTA_CHECK_INTERVAL_MS = 30 * 60 * 1000;
+const NATIVE_CHECK_INTERVAL_MS = 60 * 1000;
+const OTA_RECHECK_DEBOUNCE_MS = 5 * 1000;
 
 let lastNativeCheck = 0;
 let lastOtaCheck = 0;
 let promptedBuild: number | undefined;
 let bootConfirmed = false;
+const autoAppliedRnIds = new Set<string>();
 const checkMutex = new Mutex();
 
 export type PendingNativeUpdate = {
@@ -137,6 +143,36 @@ export function dismissOtaBanner() {
 export async function applyStagedRnOta() {
   useLumeUpdate.setState({ pending: null });
   await LumeOtaNative.reloadApp(defaultReloadMode());
+}
+
+export async function maybeAutoApplyStagedRnOta(): Promise<boolean> {
+  if (
+    __DEV__ ||
+    !isLumeBuild ||
+    !isLumeOtaSupported ||
+    !SettingsService.getProperty("checkForUpdates")
+  ) {
+    return false;
+  }
+
+  let stagedBundleId = useLumeOta.getState().status?.rn.stagedBundleId;
+  if (!stagedBundleId) {
+    const refreshed = await refreshLumeOtaStatus();
+    stagedBundleId = refreshed?.rn.stagedBundleId ?? null;
+  }
+
+  const allowed = canAutoApplyStagedRnOta({
+    stagedBundleId,
+    appLocked: useUserStore.getState().appLocked,
+    currentlyEditing: Boolean(editorState().currentlyEditing),
+    hasPendingNative: useLumeUpdate.getState().pending?.kind === "native",
+    alreadyAttemptedIds: autoAppliedRnIds
+  });
+  if (!allowed || !stagedBundleId) return false;
+
+  autoAppliedRnIds.add(stagedBundleId);
+  await applyStagedRnOta();
+  return true;
 }
 
 function updateOtaStoreFromStatus(
@@ -433,7 +469,10 @@ async function downloadAndInstallOtaBundle(
 
 async function checkLumeOtaUpdates(manual: boolean): Promise<boolean> {
   if (!isLumeOtaSupported) return false;
-  if (!manual && Date.now() - lastOtaCheck < OTA_CHECK_INTERVAL_MS) {
+  if (
+    !manual &&
+    !shouldAutoCheckOta(Date.now(), lastOtaCheck, OTA_RECHECK_DEBOUNCE_MS)
+  ) {
     return false;
   }
 
@@ -554,6 +593,9 @@ async function checkLumeOtaUpdates(manual: boolean): Promise<boolean> {
 
     if (!anyChange) {
       updateOtaStoreFromStatus(deviceStatus);
+      if (!manual && deviceStatus.rn.stagedBundleId) {
+        await maybeAutoApplyStagedRnOta();
+      }
       return false;
     }
 
@@ -570,6 +612,9 @@ async function checkLumeOtaUpdates(manual: boolean): Promise<boolean> {
             phase: "ready"
           }
         });
+      }
+      if (!manual && deviceStatus.rn.stagedBundleId) {
+        await maybeAutoApplyStagedRnOta();
       }
     } else if (editorUpdatedVersion) {
       if (manual) {

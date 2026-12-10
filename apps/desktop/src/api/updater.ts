@@ -46,6 +46,7 @@ export type DesktopUpdateInfo = {
   otaId?: string;
   notes?: string;
   build?: number;
+  autoApply?: boolean;
 };
 export type DesktopUpdateProgress = {
   percent: number;
@@ -69,9 +70,12 @@ type PendingUpdate =
 const t = initTRPC.create();
 const updaterEvents = new EventEmitter();
 
+const AUTO_CHECK_DEBOUNCE_MS = 5_000;
+
 let cancellationToken: CancellationToken | undefined = undefined;
 let downloadTimeout: NodeJS.Timeout | undefined = undefined;
 let checkInFlight = false;
+let lastAutoCheckAt = 0;
 let activeDownloadKind: DesktopUpdateKind | null = null;
 let pendingUpdate: PendingUpdate | null = null;
 let downloadedMacDmgPath: string | null = null;
@@ -144,7 +148,8 @@ async function runOtaDownload(bundle: OtaRendererBundle) {
       version: staged.version,
       kind: "ota",
       otaId: staged.otaId,
-      notes: staged.notes
+      notes: staged.notes,
+      autoApply: config.automaticUpdates
     });
   } catch (err) {
     console.error("[RendererOTA] Download/stage failed:", err);
@@ -194,6 +199,145 @@ async function runMacDmgDownload(release: MacNativeRelease) {
     );
   } finally {
     activeDownloadKind = null;
+  }
+}
+
+export async function applyStagedOtaIfReady(): Promise<boolean> {
+  if (!otaSupported() || !config.automaticUpdates) return false;
+  if (pendingUpdate?.kind === "native") return false;
+  const ota = getOtaManager();
+  const status = ota.getStatus();
+  if (!status.stagedOtaId) return false;
+  const newRoot = ota.applyStaged();
+  await reloadRendererWithRoot(newRoot, true);
+  return true;
+}
+
+export function resetUpdaterStateForTests() {
+  lastAutoCheckAt = 0;
+  checkInFlight = false;
+  activeDownloadKind = null;
+  pendingUpdate = null;
+  downloadedMacDmgPath = null;
+}
+
+export async function checkForUpdatesNow(options?: {
+  automatic?: boolean;
+  reason?: "cold-start" | "warm-start" | "manual";
+}): Promise<void> {
+  const automatic = Boolean(options?.automatic);
+  const reason = options?.reason ?? (automatic ? "warm-start" : "manual");
+  if (automatic) {
+    if (!autoUpdatesSupported() || !config.automaticUpdates) return;
+    if (
+      reason === "warm-start" &&
+      lastAutoCheckAt > 0 &&
+      Date.now() - lastAutoCheckAt < AUTO_CHECK_DEBOUNCE_MS
+    ) {
+      return;
+    }
+  }
+  if (checkInFlight || activeDownloadKind || cancellationToken) return;
+  if (automatic) {
+    lastAutoCheckAt = Date.now();
+  }
+  wireElectronUpdaterBridge();
+  checkInFlight = true;
+  if (!automatic) {
+    updaterEvents.emit("checking-for-update");
+  }
+
+  try {
+    let nativeMacUpdate: MacNativeRelease | null = null;
+    let nativeElectronUpdateFound = false;
+
+    // Step 1: Check native full-app updates first.
+    if (process.platform === "darwin" && !MAC_APP_STORE) {
+      try {
+        nativeMacUpdate = await checkMacNativeRelease({
+          currentVersion: app.getVersion(),
+          currentBuild: getDesktopBuildNumber()
+        });
+      } catch (err) {
+        console.error("[MacUpdater] Native release check failed:", err);
+      }
+    } else if (nativeElectronUpdaterSupported) {
+      try {
+        const result = await autoUpdater.checkForUpdates();
+        if (
+          result?.updateInfo?.version &&
+          result.updateInfo.version !== app.getVersion()
+        ) {
+          nativeElectronUpdateFound = true;
+        }
+      } catch (err) {
+        console.error("[AutoUpdater] Native check failed:", err);
+      }
+    }
+
+    // Step 2: Check renderer OTA manifest (always enforces kill-switch first).
+    if (otaSupported()) {
+      const ota = getOtaManager();
+      try {
+        const outcome = await ota.checkForUpdate();
+        if (outcome.rolledBack) {
+          await reloadRendererWithRoot(outcome.activeRoot, false);
+          return;
+        }
+
+        if (!nativeMacUpdate && !nativeElectronUpdateFound) {
+          if (outcome.decision.action === "update") {
+            const bundle = outcome.decision.bundle;
+            pendingUpdate = { kind: "ota", bundle };
+            if (config.automaticUpdates || bundle.mandatory) {
+              await runOtaDownload(bundle);
+            } else {
+              updaterEvents.emit("update-available", {
+                version: bundle.version,
+                kind: "ota",
+                otaId: bundle.id,
+                notes: bundle.notes
+              });
+            }
+            return;
+          }
+
+          const status = ota.getStatus();
+          if (status.stagedOtaId && status.stagedVersion) {
+            updaterEvents.emit("update-downloaded", {
+              version: status.stagedVersion,
+              kind: "ota",
+              otaId: status.stagedOtaId,
+              notes: status.stagedNotes ?? "",
+              autoApply: config.automaticUpdates
+            });
+            return;
+          }
+        }
+      } catch (err) {
+        console.error("[RendererOTA] Manifest check failed:", err);
+      }
+    }
+
+    // Step 3: Surface macOS native DMG update if newer native build exists.
+    if (nativeMacUpdate) {
+      pendingUpdate = { kind: "native-mac", release: nativeMacUpdate };
+      updaterEvents.emit("update-available", {
+        version: `${nativeMacUpdate.version} (${nativeMacUpdate.build})`,
+        kind: "native-mac",
+        build: nativeMacUpdate.build,
+        notes: `Lume ${nativeMacUpdate.version}（构建 ${nativeMacUpdate.build}）原生客户端已发布，点击下载并打开 DMG 安装包。`
+      });
+      return;
+    }
+
+    if (!automatic && !nativeElectronUpdateFound) {
+      updaterEvents.emit("update-not-available", {
+        version: app.getVersion()
+      });
+    }
+  } finally {
+    checkInFlight = false;
   }
 }
 
@@ -308,104 +452,9 @@ export const updaterRouter = t.router({
     });
   }),
 
-  check: t.procedure.query(async () => {
-    if (checkInFlight || activeDownloadKind || cancellationToken) return;
-    wireElectronUpdaterBridge();
-    checkInFlight = true;
-    updaterEvents.emit("checking-for-update");
-
-    try {
-      let nativeMacUpdate: MacNativeRelease | null = null;
-      let nativeElectronUpdateFound = false;
-
-      // Step 1: Check native full-app updates first.
-      if (process.platform === "darwin" && !MAC_APP_STORE) {
-        try {
-          nativeMacUpdate = await checkMacNativeRelease({
-            currentVersion: app.getVersion(),
-            currentBuild: getDesktopBuildNumber()
-          });
-        } catch (err) {
-          console.error("[MacUpdater] Native release check failed:", err);
-        }
-      } else if (nativeElectronUpdaterSupported) {
-        try {
-          const result = await autoUpdater.checkForUpdates();
-          if (
-            result?.updateInfo?.version &&
-            result.updateInfo.version !== app.getVersion()
-          ) {
-            nativeElectronUpdateFound = true;
-          }
-        } catch (err) {
-          console.error("[AutoUpdater] Native check failed:", err);
-        }
-      }
-
-      // Step 2: Check renderer OTA manifest (always enforces kill-switch first).
-      if (otaSupported()) {
-        const ota = getOtaManager();
-        try {
-          const outcome = await ota.checkForUpdate();
-          if (outcome.rolledBack) {
-            await reloadRendererWithRoot(outcome.activeRoot, false);
-            return;
-          }
-
-          if (!nativeMacUpdate && !nativeElectronUpdateFound) {
-            if (outcome.decision.action === "update") {
-              const bundle = outcome.decision.bundle;
-              pendingUpdate = { kind: "ota", bundle };
-              if (config.automaticUpdates || bundle.mandatory) {
-                await runOtaDownload(bundle);
-              } else {
-                updaterEvents.emit("update-available", {
-                  version: bundle.version,
-                  kind: "ota",
-                  otaId: bundle.id,
-                  notes: bundle.notes
-                });
-              }
-              return;
-            }
-
-            const status = ota.getStatus();
-            if (status.stagedOtaId && status.stagedVersion) {
-              updaterEvents.emit("update-downloaded", {
-                version: status.stagedVersion,
-                kind: "ota",
-                otaId: status.stagedOtaId,
-                notes: status.stagedNotes ?? ""
-              });
-              return;
-            }
-          }
-        } catch (err) {
-          console.error("[RendererOTA] Manifest check failed:", err);
-        }
-      }
-
-      // Step 3: Surface macOS native DMG update if newer native build exists.
-      if (nativeMacUpdate) {
-        pendingUpdate = { kind: "native-mac", release: nativeMacUpdate };
-        updaterEvents.emit("update-available", {
-          version: `${nativeMacUpdate.version} (${nativeMacUpdate.build})`,
-          kind: "native-mac",
-          build: nativeMacUpdate.build,
-          notes: `Lume ${nativeMacUpdate.version}（构建 ${nativeMacUpdate.build}）原生客户端已发布，点击下载并打开 DMG 安装包。`
-        });
-        return;
-      }
-
-      if (!nativeElectronUpdateFound) {
-        updaterEvents.emit("update-not-available", {
-          version: app.getVersion()
-        });
-      }
-    } finally {
-      checkInFlight = false;
-    }
-  }),
+  check: t.procedure.query(() =>
+    checkForUpdatesNow({ automatic: false, reason: "manual" })
+  ),
 
   toggleAutoUpdates: t.procedure
     .input(z.object({ enabled: z.boolean() }))

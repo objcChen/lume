@@ -837,3 +837,34 @@ export function applyEditorSourceTransition(
     }
   }
 }
+
+export function shouldAutoCheckOta(
+  now: number,
+  lastCheckedAt: number,
+  debounceMs = 5000
+): boolean {
+  if (lastCheckedAt <= 0) return true;
+  return now - lastCheckedAt >= debounceMs;
+}
+
+export function canAutoApplyStagedRnOta(params: {
+  stagedBundleId: string | null | undefined;
+  appLocked: boolean;
+  currentlyEditing: boolean;
+  hasPendingNative: boolean;
+  alreadyAttemptedIds: ReadonlySet<string> | readonly string[];
+}): boolean {
+  const {
+    stagedBundleId,
+    appLocked,
+    currentlyEditing,
+    hasPendingNative,
+    alreadyAttemptedIds
+  } = params;
+  if (!stagedBundleId) return false;
+  if (appLocked || currentlyEditing || hasPendingNative) return false;
+  if (Array.isArray(alreadyAttemptedIds)) {
+    return !alreadyAttemptedIds.includes(stagedBundleId);
+  }
+  return !(alreadyAttemptedIds as ReadonlySet<string>).has(stagedBundleId);
+}

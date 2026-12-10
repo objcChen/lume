@@ -86,7 +86,11 @@ import {
   setUpdateAvailableMessage
 } from "../services/message";
 import { clearLumeSharing, syncLumeSharing } from "../services/lume-sharing";
-import { checkLumeUpdate, isLumeBuild } from "../services/lume-update";
+import {
+  checkLumeUpdate,
+  isLumeBuild,
+  maybeAutoApplyStagedRnOta
+} from "../services/lume-update";
 import Navigation from "../services/navigation";
 import { NotePreviewWidget } from "../services/note-preview-widget";
 import { PinnedNotesWidget } from "../services/pinned-notes-widget";
@@ -889,13 +893,20 @@ export const useAppEvents = () => {
     };
 
     const checkForLumeUpdates = () => {
-      if (!__DEV__ && SettingsService.getProperty("checkForUpdates"))
+      if (!__DEV__ && SettingsService.getProperty("checkForUpdates")) {
         void checkLumeUpdate();
+      }
     };
 
+    let prevAppState: AppStateStatus = AppState.currentState;
     const onAppStateChanged = async (state: AppStateStatus) => {
+      const returnedToForeground = prevAppState !== "active" && state === "active";
+      prevAppState = state;
       if (state === "active") {
-        checkForLumeUpdates();
+        if (returnedToForeground) {
+          void maybeAutoApplyStagedRnOta();
+          checkForLumeUpdates();
+        }
         dismissAndResetKeyboard();
         notifee.setBadgeCount(0);
         updateStatusBarColor();

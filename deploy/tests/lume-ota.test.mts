@@ -9,6 +9,8 @@ import {
   LUME_OTA_PUBLIC_KEYS,
   parseOtaEnvelope,
   planOtaActions,
+  shouldAutoCheckOta,
+  canAutoApplyStagedRnOta,
   type LumeOtaStatus,
   type OtaBundleEntry,
   type OtaEnvelope,
@@ -530,4 +532,71 @@ test("enforces coordinated requiresRnId and native-first release precedence", ()
     3131
   );
   assert.equal(readLumeRelease(nativeManifest, "android", "3148859"), undefined);
+});
+
+test("auto-check debounce and staged RN auto-apply gating for cold/warm starts", () => {
+  assert.equal(shouldAutoCheckOta(1000, 0), true);
+  assert.equal(shouldAutoCheckOta(4000, 1000, 5000), false);
+  assert.equal(shouldAutoCheckOta(6000, 1000, 5000), true);
+
+  assert.equal(
+    canAutoApplyStagedRnOta({
+      stagedBundleId: "android-rn-3.4.16-ota.5",
+      appLocked: false,
+      currentlyEditing: false,
+      hasPendingNative: false,
+      alreadyAttemptedIds: new Set()
+    }),
+    true
+  );
+  assert.equal(
+    canAutoApplyStagedRnOta({
+      stagedBundleId: null,
+      appLocked: false,
+      currentlyEditing: false,
+      hasPendingNative: false,
+      alreadyAttemptedIds: new Set()
+    }),
+    false
+  );
+  assert.equal(
+    canAutoApplyStagedRnOta({
+      stagedBundleId: "android-rn-3.4.16-ota.5",
+      appLocked: true,
+      currentlyEditing: false,
+      hasPendingNative: false,
+      alreadyAttemptedIds: new Set()
+    }),
+    false
+  );
+  assert.equal(
+    canAutoApplyStagedRnOta({
+      stagedBundleId: "android-rn-3.4.16-ota.5",
+      appLocked: false,
+      currentlyEditing: true,
+      hasPendingNative: false,
+      alreadyAttemptedIds: new Set()
+    }),
+    false
+  );
+  assert.equal(
+    canAutoApplyStagedRnOta({
+      stagedBundleId: "android-rn-3.4.16-ota.5",
+      appLocked: false,
+      currentlyEditing: false,
+      hasPendingNative: true,
+      alreadyAttemptedIds: new Set()
+    }),
+    false
+  );
+  assert.equal(
+    canAutoApplyStagedRnOta({
+      stagedBundleId: "android-rn-3.4.16-ota.5",
+      appLocked: false,
+      currentlyEditing: false,
+      hasPendingNative: false,
+      alreadyAttemptedIds: new Set(["android-rn-3.4.16-ota.5"])
+    }),
+    false
+  );
 });

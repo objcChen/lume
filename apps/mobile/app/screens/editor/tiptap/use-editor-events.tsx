@@ -94,6 +94,7 @@ import {
   confirmActiveEditorBoot,
   flushPendingEditorSwap
 } from "../source";
+import { maybeAutoApplyStagedRnOta } from "../../../services/lume-update";
 
 const showActionsheet = async () => {
   const noteId = useTabStore
@@ -331,6 +332,7 @@ export const useEditorEvents = (
         handleBack.current.remove();
       }
       flushPendingEditorSwap();
+      void maybeAutoApplyStagedRnOta();
     };
 
     eSubscribeEvent(eOnEnterEditor, onEnterEditor);
