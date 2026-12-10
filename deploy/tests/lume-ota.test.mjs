@@ -356,7 +356,7 @@ test("qqg.nginx.conf routes OTA manifests (no-store) and bundles (immutable) bef
   const conf = fs.readFileSync(path.join(REPO_ROOT, "deploy/server/qqg.nginx.conf"), "utf8");
   const idxLatest = conf.indexOf("location = /downloads/ota/latest.json");
   const idxChannel = conf.indexOf("location ~ ^/downloads/ota/(stable|canary)/latest\\.json$");
-  const idxBundles = conf.indexOf("location ~ ^/downloads/ota/bundles/");
+  const idxBundles = conf.indexOf('location ~ "^/downloads/ota/bundles/');
   const idxFallback = conf.indexOf("location /downloads/ { return 404; }");
 
   assert.ok(idxLatest > 0, "Missing /downloads/ota/latest.json location");
