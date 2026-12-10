@@ -101,7 +101,7 @@ module.exports = {
   afterPack: "./scripts/removeLocales.js",
   protocols: [{ name: productName, schemes: ["nn"] }],
   mac: {
-    bundleVersion: "241",
+    bundleVersion: process.env.LUME_DESKTOP_BUILD || "258",
     minimumSystemVersion: "12.0.0",
     target: [
       {
