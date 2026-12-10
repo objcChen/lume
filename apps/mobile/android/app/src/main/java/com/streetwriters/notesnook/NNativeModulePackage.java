@@ -24,6 +24,7 @@ public class NNativeModulePackage implements ReactPackage {
 
         return Arrays.<NativeModule>asList(
                 new RCTNNativeModule(reactContext),
+                new LumeCalendar(reactContext),
                 new LumeOtaModule(reactContext)
         );
     }

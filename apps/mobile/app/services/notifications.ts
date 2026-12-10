@@ -58,6 +58,7 @@ import { DDS } from "./device-detection";
 import { eSendEvent } from "./event-manager";
 import Navigation from "./navigation";
 import { isReminderTrigger, singleLinkedNote } from "./note-reminders";
+import { hasCalendarAlarm } from "./system-calendar";
 import { registerRemoteReminders, usesRemoteReminder } from "./remote-reminders";
 import SettingsService from "./settings";
 
@@ -396,7 +397,7 @@ async function scheduleNotification(
   try {
     const { title, description, priority } = reminder;
     await clearAllPendingTriggersForId(reminder.id);
-    if (await usesRemoteReminder(reminder)) return;
+    if (hasCalendarAlarm(reminder.id) || await usesRemoteReminder(reminder)) return;
     if (reminder.disabled) {
       remove(reminder.id);
       return;

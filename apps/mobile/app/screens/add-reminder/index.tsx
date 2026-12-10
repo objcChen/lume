@@ -23,6 +23,8 @@ import { useThemeColors } from "@notesnook/theme";
 import dayjs from "dayjs";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Alert,
+  Linking,
   BackHandler,
   KeyboardAvoidingView,
   Platform,
@@ -42,7 +44,8 @@ import { DDS } from "../../services/device-detection";
 import { eSendEvent, ToastManager } from "../../services/event-manager";
 import Navigation, { NavigationProps } from "../../services/navigation";
 import Notifications from "../../services/notifications";
-import { usesRemoteReminder } from "../../services/remote-reminders";
+import { syncSystemCalendar } from "../../services/system-calendar";
+import { reminderFormDefaults } from "../../services/note-reminders";
 import SettingsService from "../../services/settings";
 import { useRelationStore } from "../../stores/use-relation-store";
 import { useSettingStore } from "../../stores/use-setting-store";
@@ -89,12 +92,6 @@ const WeekDays = [0, 1, 2, 3, 4, 5, 6];
 const WeekDaysMon = [1, 2, 3, 4, 5, 6, 0];
 const MonthDays = new Array(31).fill(true);
 
-const ReminderNotificationModes = {
-  Silent: "silent",
-  Vibrate: "vibrate",
-  Urgent: "urgent"
-};
-
 export default function AddReminder(props: NavigationProps<"AddReminder">) {
   const { reminder, reference } = props.route.params ?? {};
   useNavigationFocus(props.navigation, {
@@ -136,28 +133,21 @@ export default function AddReminder(props: NavigationProps<"AddReminder">) {
   const [selectedDays, setSelectedDays] = useState<number[]>(
     reminder?.selectedDays || []
   );
-  const [date, setDate] = useState<Date>(
-    new Date(reminder?.date || (reference ? dayjs().add(1, "hour").startOf("minute").valueOf() : Date.now()))
-  );
-  const [reminderNotificationMode, setReminderNotificatioMode] = useState<
-    Reminder["priority"]
-  >(reminder?.priority || (reference ? "urgent" : SettingsService.get().reminderNotificationMode));
+  const [defaults] = useState(() => reminderFormDefaults(reminder, reference));
+  const [date, setDate] = useState(() => new Date(defaults.date));
+  const zh = i18n.locale === "zh-CN";
+  const [durationMinutes, setDuration] = useState(reminder?.durationMinutes ?? 30);
+  const [alarmMinutes, setAlarm] = useState(reminder?.alarmMinutes ?? 0);
+  const [editingEnd, setEditingEnd] = useState(false);
   const [isDatePickerVisible, setDatePickerVisibility] = useState(false);
   const [repeatFrequency, setRepeatFrequency] = useState(1);
-  const referencedItem = reference ? (reference as Note) : null;
   const recurringReminderFeature = useIsFeatureAvailable("recurringReminders");
   const activeReminderFeature = useIsFeatureAvailable("activeReminders");
   const formRef = useRef(
     createFormRef({
-      title: reminder?.title || referencedItem?.title || "",
-      description: reminder?.description || referencedItem?.headline || ""
+      title: defaults.title,
+      description: defaults.description
     })
-  );
-  const title = useRef<string | undefined>(
-    !reminder ? referencedItem?.title : reminder?.title
-  );
-  const details = useRef<string | undefined>(
-    !reminder ? referencedItem?.headline : reminder?.description
   );
   const titleRef = useRef<TextInput>(null);
   const descriptionRef = useRef<TextInput>(null);
@@ -234,11 +224,12 @@ export default function AddReminder(props: NavigationProps<"AddReminder">) {
   }
 
   const saving = useRef(false);
+  const savedId = useRef(reminder?.id);
   async function saveReminder() {
     if (saving.current) return;
     saving.current = true;
     try {
-      if (!reference && !formRef.current.validate()) return;
+      if (!formRef.current.validate()) return;
       const scheduledDate = dayjs(date).startOf("minute").valueOf();
       if (scheduledDate <= Date.now() && reminderMode === "once") {
         setDateError(strings.dateError());
@@ -257,15 +248,16 @@ export default function AddReminder(props: NavigationProps<"AddReminder">) {
 
       if (!date && reminderMode !== ReminderModes.Permanent) return;
 
-      const hasPermission = await Notifications.checkAndRequestPermissions(true);
-      if (reference && !hasPermission) return;
+
 
       const reminderId = await db.reminders?.add({
-        id: reminder?.id,
+        id: savedId.current,
         date: scheduledDate,
-        priority: reminderNotificationMode,
-        title: title.current || strings.remindMe(),
-        description: reference ? undefined : details.current,
+        durationMinutes,
+        alarmMinutes,
+        priority: reminder?.priority ?? (reference ? "urgent" : SettingsService.get().reminderNotificationMode),
+        title: formRef.current.getValue("title"),
+        description: formRef.current.getValue("description"),
         recurringMode: recurringMode,
         selectedDays: selectedDays,
         mode: reminderMode,
@@ -275,6 +267,7 @@ export default function AddReminder(props: NavigationProps<"AddReminder">) {
         disabled: false
       });
       if (!reminderId) return;
+      savedId.current = reminderId;
       const _reminder = await db.reminders?.reminder(reminderId);
 
       if (reference && _reminder && !reminder) {
@@ -284,11 +277,16 @@ export default function AddReminder(props: NavigationProps<"AddReminder">) {
         });
       }
 
-      if (hasPermission) {
-        await Notifications.scheduleNotification(_reminder as Reminder);
-        if (reference && _reminder && !(await usesRemoteReminder(_reminder)) && !(await Notifications.getScheduledNotificationIds()).includes(reminderId)) {
-          throw new Error("The device did not schedule this reminder. Check notification settings and try again.");
+      const inCalendar = await syncSystemCalendar(true);
+      if (!inCalendar) {
+        if (await Notifications.checkAndRequestPermissions(true)) {
+          await Notifications.scheduleNotification(_reminder);
         }
+        Alert.alert(zh ? "提醒已保存" : "Reminder saved",
+          zh ? "允许 Lume 访问系统日历后，将自动补入日程。" : "Allow calendar access to add this event automatically.",
+          [{ text: strings.ok() }, {
+            text: zh ? "打开设置" : "Open settings", onPress: () => { void Linking.openSettings(); }
+          }]);
       }
 
       Navigation.queueRoutesForUpdate();
@@ -299,51 +297,6 @@ export default function AddReminder(props: NavigationProps<"AddReminder">) {
     } finally {
       saving.current = false;
     }
-  }
-
-  if (reference) {
-    return (
-      <SafeAreaView style={{ backgroundColor: colors.primary.background, flex: 1 }}>
-        <Header
-          title={strings.remindMe()}
-          canGoBack
-          onLeftMenuButtonPress={handleBackNavigation}
-          rightButton={{ name: "check", onPress: saveReminder }}
-        />
-        <View style={{ alignItems: "center", gap: DefaultAppStyles.GAP_VERTICAL }}>
-          <Heading size={AppFontSize.md}>{reference.title}</Heading>
-          <DatePicker
-            date={date}
-            mode="datetime"
-            locale={i18n.locale === "zh-CN" ? "zh-CN" : undefined}
-            minimumDate={new Date()}
-            onDateChange={(value) => {
-              setDateError(undefined);
-              setDate(value);
-            }}
-            theme={isDark ? "dark" : "light"}
-          />
-          {dateError ? <Paragraph>{dateError}</Paragraph> : null}
-          {reminder ? (
-            <Button
-              title={strings.delete()}
-              type="plain"
-              onPress={async () => {
-                try {
-                  await db.reminders.remove(reminder.id);
-                  await Notifications.clearAllPendingTriggersForId(reminder.id);
-                  useRelationStore.getState().update();
-                  Navigation.queueRoutesForUpdate();
-                  handleBackNavigation();
-                } catch (error) {
-                  ToastManager.error(error as Error, undefined);
-                }
-              }}
-            />
-          ) : null}
-        </View>
-      </SafeAreaView>
-    );
   }
 
   const KeyboardViewIOS = Platform.OS === "ios" ? KeyboardAvoidingView : View;
@@ -386,9 +339,8 @@ export default function AddReminder(props: NavigationProps<"AddReminder">) {
             validators={[validators.required(strings.titleIsRequired())]}
             formRef={formRef}
             fwdRef={titleRef}
-            defaultValue={reminder?.title || referencedItem?.title}
+            defaultValue={defaults.title}
             placeholder={strings.remindeMeOf()}
-            onChangeText={(text) => (title.current = text)}
             wrapperStyle={{
               marginTop: DefaultAppStyles.GAP_VERTICAL
             }}
@@ -401,12 +353,9 @@ export default function AddReminder(props: NavigationProps<"AddReminder">) {
             name="description"
             validators={[]}
             formRef={formRef}
-            defaultValue={
-              reminder ? reminder?.description : referencedItem?.headline
-            }
+            defaultValue={defaults.description}
             fwdRef={descriptionRef}
             placeholder={strings.addShortNote()}
-            onChangeText={(text) => (details.current = text)}
             containerStyle={{
               maxHeight: 80
             }}
@@ -425,7 +374,7 @@ export default function AddReminder(props: NavigationProps<"AddReminder">) {
             }}
             horizontal
           >
-            {Object.keys(ReminderModes).map((mode) => (
+            {Object.keys(ReminderModes).filter((mode) => mode !== "Permanent" || reminder?.mode === "permanent").map((mode) => (
               <Button
                 key={mode}
                 title={strings.reminderModes(
@@ -444,8 +393,9 @@ export default function AddReminder(props: NavigationProps<"AddReminder">) {
                 }
                 onPress={() => {
                   if (
+                    mode === "Repeat" &&
                     recurringReminderFeature &&
-                    !recurringReminderFeature?.isAllowed
+                    !recurringReminderFeature.isAllowed
                   ) {
                     showFeatureUnavailable(recurringReminderFeature);
                     return;
@@ -638,9 +588,7 @@ export default function AddReminder(props: NavigationProps<"AddReminder">) {
                 onDateChange={handleConfirm}
                 theme={isDark ? "dark" : "light"}
                 is24hourSource="locale"
-                locale={
-                  db.settings?.getTimeFormat() === "24-hour" ? "en_GB" : "en_US"
-                }
+                locale={i18n.locale === "zh-CN" ? "zh-CN" : db.settings?.getTimeFormat() === "24-hour" ? "en_GB" : "en_US"}
                 mode={
                   reminderMode === ReminderModes.Repeat &&
                   recurringMode !== "year"
@@ -730,54 +678,43 @@ export default function AddReminder(props: NavigationProps<"AddReminder">) {
             </View>
           )}
 
-          {reminderMode === ReminderModes.Permanent ? null : (
-            <ScrollView
-              style={{
-                flexDirection: "row",
-                height: 50
+          <Paragraph>{zh ? "开始时间" : "Start"} · {getFormattedDate(date, "date-time")}</Paragraph>
+          <Button type="secondary" title={(zh ? "结束时间" : "End") + " · " +
+            getFormattedDate(new Date(date.getTime() + durationMinutes * 60000), "date-time")}
+            onPress={() => setEditingEnd(true)} />
+          <DateTimePickerModal isVisible={editingEnd} mode="datetime"
+            date={new Date(date.getTime() + durationMinutes * 60000)}
+            minimumDate={new Date(date.getTime() + 60000)}
+            onCancel={() => setEditingEnd(false)}
+            onConfirm={(end) => {
+              setEditingEnd(false);
+              setDuration(Math.max(1, Math.round((end.getTime() - date.getTime()) / 60000)));
+            }} />
+          <Paragraph>{zh ? "日历提醒" : "Calendar alert"}</Paragraph>
+          <ScrollView horizontal>
+            {[0, 5, 15, 30].map((min) => (
+              <Button key={min} type={alarmMinutes === min ? "selected" : "plain"}
+                title={min ? (zh ? `提前 ${min} 分钟` : `${min} min before`) : (zh ? "日程开始时" : "At start")}
+                onPress={() => setAlarm(min)} />
+            ))}
+          </ScrollView>
+          {reference && reminder ? (
+            <Button
+              title={strings.delete()}
+              type="plain"
+              onPress={async () => {
+                try {
+                  await db.reminders.remove(reminder.id);
+                  await Notifications.clearAllPendingTriggersForId(reminder.id);
+                  useRelationStore.getState().update();
+                  Navigation.queueRoutesForUpdate();
+                  handleBackNavigation();
+                } catch (error) {
+                  ToastManager.error(error as Error, undefined);
+                }
               }}
-              horizontal
-            >
-              {Object.keys(ReminderNotificationModes).map((mode) => (
-                <Button
-                  key={mode}
-                  title={strings.reminderNotificationModes(
-                    mode as keyof typeof ReminderNotificationModes
-                  )}
-                  style={{
-                    marginRight: 12,
-                    paddingVertical: DefaultAppStyles.GAP_VERTICAL_SMALL
-                  }}
-                  icon={
-                    mode === "Silent"
-                      ? "minus-circle"
-                      : mode === "Vibrate"
-                        ? "vibrate"
-                        : "volume-high"
-                  }
-                  fontSize={AppFontSize.xs}
-                  height={35}
-                  type={
-                    reminderNotificationMode ===
-                    ReminderNotificationModes[
-                      mode as keyof typeof ReminderNotificationModes
-                    ]
-                      ? "selectedAccent"
-                      : "plain"
-                  }
-                  onPress={() => {
-                    const _mode = ReminderNotificationModes[
-                      mode as keyof typeof ReminderNotificationModes
-                    ] as Reminder["priority"];
-                    SettingsService.set({
-                      reminderNotificationMode: _mode
-                    });
-                    setReminderNotificatioMode(_mode);
-                  }}
-                />
-              ))}
-            </ScrollView>
-          )}
+            />
+          ) : null}
 
           <ReminderTime
             reminder={reminder}
@@ -849,7 +786,7 @@ AddReminder.present = (reminder?: Reminder, reference?: Note) => {
 AddReminder.forNote = async (note: Note) => {
   try {
     const reminders = await db.relations.from(note, "reminder").resolve();
-    const existing = reminders.find((item) => item.mode === "once");
+    const existing = reminders.find((item) => item.mode === "once") ?? reminders.find((item) => item.mode === "repeat");
     AddReminder.present(existing, note);
   } catch (error) {
     ToastManager.error(error as Error, undefined);

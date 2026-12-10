@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCalendarsUsageDescription</key>
+	<string>将 Lume 提醒保存为带提醒的日历日程，并同步改期和删除。</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>将 Lume 提醒保存为带提醒的日历日程，并更新已有日程，避免重复添加。</string>
 	<key>LumeClipboardGroup</key>
 	<string>group.$(IOS_MAIN_BUNDLE_ID)</string>
 	<key>LumeOtaRuntimeFingerprint</key>

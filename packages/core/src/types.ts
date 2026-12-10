@@ -392,6 +392,8 @@ export interface Reminder extends BaseItem<"reminder"> {
   localOnly?: boolean;
   disabled?: boolean;
   snoozeUntil?: number;
+  durationMinutes?: number;
+  alarmMinutes?: number;
 }
 
 export type ContentType = "tiptap" | "tiny";

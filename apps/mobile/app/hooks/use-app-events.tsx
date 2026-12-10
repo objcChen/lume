@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { syncSystemCalendar } from "../services/system-calendar";
 import { showFeatureUnavailable } from "../services/feature-restriction";
 import {
   forgetClipboardCredentials,
@@ -572,6 +573,30 @@ export const useAppEvents = () => {
       appState.remove();
       removeNetworkListener();
       clearLumeSharing();
+    };
+  }, [shareAccount, isAppLoading, appLocked]);
+  useEffect(() => {
+    if (isAppLoading || appLocked) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        void syncSystemCalendar().catch((error) => DatabaseLogger.error(error, "Calendar sync"));
+      }, 350);
+    };
+    refresh();
+    const changed = db.eventManager.subscribe(EVENTS.databaseUpdated, (event: { collection?: string }) => {
+      if (event.collection === "reminders") refresh();
+    });
+    const synced = db.eventManager.subscribe(EVENTS.syncCompleted, refresh);
+    const foreground = AppState.addEventListener("change", (state) => {
+      if (state === "active") refresh();
+    });
+    return () => {
+      clearTimeout(timer);
+      changed.unsubscribe();
+      synced.unsubscribe();
+      foreground.remove();
     };
   }, [shareAccount, isAppLoading, appLocked]);
   const syncedOnLaunch = useRef(false);

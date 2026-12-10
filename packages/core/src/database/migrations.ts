@@ -525,6 +525,15 @@ export class NNMigrationProvider implements MigrationProvider {
           }
         }
       },
+      "a-2026-12-11": {
+        async up(db) {
+          for (const column of ["durationMinutes", "alarmMinutes"]) {
+            await ensureColumn(db, "reminders", column, () =>
+              db.schema.alterTable("reminders").addColumn(column, "integer").execute()
+            );
+          }
+        }
+      },
       "a-2026-11-23": {
         async up(db) {
           await db.schema

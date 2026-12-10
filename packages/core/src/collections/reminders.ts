@@ -83,6 +83,8 @@ export class Reminders implements ICollection {
       title: reminder.title,
       localOnly: reminder.localOnly,
       disabled: reminder.disabled,
+      durationMinutes: reminder.durationMinutes,
+      alarmMinutes: reminder.alarmMinutes,
       snoozeUntil: reminder.snoozeUntil
     });
     return id;

@@ -505,3 +505,19 @@ async function compareReminder(reminder) {
     dayjs(getUpcomingReminderTime(reminder)).second(0).millisecond(0).valueOf()
   );
 }
+
+test("calendar duration and alarm survive a title edit and a remote upsert", async () => {
+  const db = await databaseTest();
+  const id = await db.reminders.add({
+    title: "Visit", date: Date.now() + 3600000, durationMinutes: 75, alarmMinutes: 15
+  });
+  await db.reminders.add({ id, title: "Visit updated" });
+  const edited = await db.reminders.reminder(id);
+  expect(edited).toMatchObject({ durationMinutes: 75, alarmMinutes: 15 });
+  await db.reminders.collection.upsert({
+    ...edited, remote: true, dateModified: edited.dateModified + 1, alarmMinutes: 0
+  });
+  expect(await db.reminders.reminder(id)).toMatchObject({
+    durationMinutes: 75, alarmMinutes: 0, title: "Visit updated"
+  });
+});
