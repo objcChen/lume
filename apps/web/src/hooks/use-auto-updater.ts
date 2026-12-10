@@ -23,10 +23,35 @@ import { AppEventManager, AppEvents } from "../common/app-events";
 import BaseStore from "../stores";
 import createStore from "../common/store";
 import { useStore as useSettingStore } from "../stores/setting-store";
+import { desktop } from "../common/desktop-bridge";
+import type {
+  DesktopUpdateInfo,
+  DesktopUpdateKind,
+  DesktopUpdateProgress,
+  RendererOtaPublicStatus
+} from "@notesnook/desktop";
 
-type CompletedUpdateStatus = { type: "completed"; version: string };
-type DownloadingUpdateStatus = { type: "downloading"; progress: number };
-type AvailableUpdateStatus = { type: "available"; version: string };
+type CompletedUpdateStatus = {
+  type: "completed";
+  version: string;
+  kind?: DesktopUpdateKind;
+  otaId?: string;
+  notes?: string;
+  build?: number;
+};
+type DownloadingUpdateStatus = {
+  type: "downloading";
+  progress: number;
+  kind?: DesktopUpdateKind;
+};
+type AvailableUpdateStatus = {
+  type: "available";
+  version: string;
+  kind?: DesktopUpdateKind;
+  otaId?: string;
+  notes?: string;
+  build?: number;
+};
 type GenericUpdateStatus = { type: "checking" | "updated" };
 export type UpdateStatus =
   | AvailableUpdateStatus
@@ -36,8 +61,20 @@ export type UpdateStatus =
 
 class AutoUpdateStore extends BaseStore<AutoUpdateStore> {
   status?: UpdateStatus;
+  otaStatus?: RendererOtaPublicStatus;
+
   setStatus = (status?: UpdateStatus) => {
     this.set({ status });
+  };
+
+  refreshOtaStatus = async () => {
+    if (!IS_DESKTOP_APP) return;
+    try {
+      const otaStatus = await desktop?.updater.otaStatus.query();
+      if (otaStatus) this.set({ otaStatus });
+    } catch (err) {
+      console.error("Failed to fetch OTA status:", err);
+    }
   };
 }
 
@@ -47,9 +84,11 @@ const [useAutoUpdateStore] = createStore<AutoUpdateStore>(
 
 let checkingForUpdateTimeout = 0;
 export function useAutoUpdater() {
-  const { status, setStatus } = useAutoUpdateStore();
+  const { status, setStatus, refreshOtaStatus } = useAutoUpdateStore();
 
   useEffect(() => {
+    void refreshOtaStatus();
+
     function changeStatus(status?: UpdateStatus) {
       clearTimeout(checkingForUpdateTimeout);
       setStatus(status);
@@ -59,27 +98,44 @@ export function useAutoUpdater() {
       changeStatus({ type: "checking" });
       checkingForUpdateTimeout = setTimeout(() => {
         changeStatus({ type: "updated" });
-      }, 10000) as unknown as number;
+      }, 15000) as unknown as number;
     }
 
-    function updateAvailable(info: { version: string }) {
+    function updateAvailable(info: DesktopUpdateInfo) {
       changeStatus({
         type: "available",
-        version: info.version
+        version: info.version,
+        kind: info.kind,
+        otaId: info.otaId,
+        notes: info.notes,
+        build: info.build
       });
     }
 
     function updateNotAvailable() {
       if (IS_DESKTOP_APP) changeStatus({ type: "updated" });
       else changeStatus();
+      void refreshOtaStatus();
     }
 
-    function updateDownloadCompleted(info: { version: string }) {
-      changeStatus({ type: "completed", version: info.version });
+    function updateDownloadCompleted(info: DesktopUpdateInfo) {
+      changeStatus({
+        type: "completed",
+        version: info.version,
+        kind: info.kind,
+        otaId: info.otaId,
+        notes: info.notes,
+        build: info.build
+      });
+      void refreshOtaStatus();
     }
 
-    function updateDownloadProgress(progressInfo: { percent: number }) {
-      changeStatus({ type: "downloading", progress: progressInfo.percent });
+    function updateDownloadProgress(progressInfo: DesktopUpdateProgress) {
+      changeStatus({
+        type: "downloading",
+        progress: progressInfo.percent,
+        kind: progressInfo.kind
+      });
     }
 
     const checkingForUpdateEvent = AppEventManager.subscribe(
@@ -119,7 +175,7 @@ export function useAutoUpdater() {
       updateProgressEvent.unsubscribe();
       settingStoreUnsub();
     };
-  }, []);
+  }, [refreshOtaStatus, setStatus]);
 
   return status;
 }

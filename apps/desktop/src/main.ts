@@ -28,7 +28,14 @@ import {
 } from "electron";
 import { isDevelopment } from "./utils";
 import { registerProtocol, PROTOCOL_URL } from "./utils/protocol";
-import { configureAutoUpdater } from "./utils/autoupdater";
+import {
+  configureAutoUpdater,
+  reloadRendererWithRoot
+} from "./utils/autoupdater";
+import {
+  getDesktopBuildNumber,
+  getRendererOtaManager
+} from "./utils/renderer-ota";
 import { getBackgroundColor, getTheme, setTheme } from "./utils/theme";
 import { setupMenu } from "./utils/menu";
 import { WindowState } from "./utils/window-state";
@@ -158,6 +165,19 @@ async function createWindow() {
   )
     mainWindow.minimize();
 
+  if (!isDevelopment() && !MAC_APP_STORE) {
+    const ota = getRendererOtaManager({
+      userDataDir: app.getPath("userData"),
+      nativeVersion: app.getVersion(),
+      nativeBuild: getDesktopBuildNumber()
+    });
+    if (ota.isPendingConfirmation()) {
+      ota.armBootWatchdog(mainWindow, PROTOCOL_URL, (fallbackRoot) => {
+        void reloadRendererWithRoot(fallbackRoot, false);
+      });
+    }
+  }
+
   await mainWindow.webContents.loadURL(`${createURL(cliOptions, "/")}`);
   mainWindow.setOpacity(1);
 
@@ -246,7 +266,16 @@ app.once("ready", async () => {
   if (!MAC_APP_STORE) app.setAsDefaultProtocolClient("nn");
 
   initializeClipboard(syncDesktopTray);
-  if (!isDevelopment()) registerProtocol();
+  if (!isDevelopment()) {
+    const otaRoot = !MAC_APP_STORE
+      ? getRendererOtaManager({
+          userDataDir: app.getPath("userData"),
+          nativeVersion: app.getVersion(),
+          nativeBuild: getDesktopBuildNumber()
+        }).init()
+      : null;
+    registerProtocol(otaRoot);
+  }
   await createWindow();
   await migrateBackupDirectory();
   await configureAutoUpdater();

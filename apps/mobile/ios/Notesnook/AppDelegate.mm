@@ -1,4 +1,5 @@
 #import "AppDelegate.h"
+#import <React/RCTAssert.h>
 #import <React/RCTBundleURLProvider.h>
 #import <React/RCTBridgeModule.h>
 #import <React/RCTLinkingManager.h>
@@ -6,6 +7,7 @@
 #import "RNBootSplash.h"
 #import <ReactAppDependencyProvider/RCTAppDependencyProvider.h>
 #import "RNFileUploader.h"
+#import "Notesnook-Swift.h"
 
 static NSString *familyAPNsToken;
 
@@ -46,6 +48,10 @@ RCT_EXPORT_METHOD(currentToken:(RCTPromiseResolveBlock)resolve
 #if DEBUG
   return [[RCTBundleURLProvider sharedSettings] jsBundleURLForBundleRoot:@"index"];
 #else
+  NSURL *otaURL = [[LumeOtaManager shared] resolveBundleURLForBoot];
+  if (otaURL != nil) {
+    return otaURL;
+  }
   return [[NSBundle mainBundle] URLForResource:@"main" withExtension:@"jsbundle"];
 #endif
 }
@@ -60,6 +66,19 @@ RCT_EXPORT_METHOD(currentToken:(RCTPromiseResolveBlock)resolve
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
+#if !DEBUG
+  static dispatch_once_t otaFatalOnce;
+  dispatch_once(&otaFatalOnce, ^{
+    RCTFatalHandler previousHandler = RCTGetFatalHandler();
+    RCTSetFatalHandler(^(NSError *error) {
+      NSString *reason = [NSString stringWithFormat:@"fatal_boot_exception:%@", error.localizedDescription ?: @"unknown"];
+      [[LumeOtaManager shared] recordFatalBootException:reason];
+      if (previousHandler) {
+        previousHandler(error);
+      }
+    });
+  });
+#endif
   self.dependencyProvider = [RCTAppDependencyProvider new];
   ReactNativeDelegate *delegate = [ReactNativeDelegate new];
   RCTReactNativeFactory *factory = [[RCTReactNativeFactory alloc] initWithDelegate:delegate];
@@ -86,6 +105,10 @@ RCT_EXPORT_METHOD(currentToken:(RCTPromiseResolveBlock)resolve
 #if DEBUG
   return [[RCTBundleURLProvider sharedSettings] jsBundleURLForBundleRoot:@"index"];
 #else
+  NSURL *otaURL = [[LumeOtaManager shared] resolveBundleURLForBoot];
+  if (otaURL != nil) {
+    return otaURL;
+  }
   return [[NSBundle mainBundle] URLForResource:@"main" withExtension:@"jsbundle"];
 #endif
 }

@@ -4,6 +4,13 @@
 <dict>
 	<key>LumeClipboardGroup</key>
 	<string>group.$(IOS_MAIN_BUNDLE_ID)</string>
+	<key>LumeOtaRuntimeFingerprint</key>
+	<string>rn82-hbc96-v1</string>
+	<key>LumeOtaPublicKeys</key>
+	<dict>
+		<key>k1</key>
+		<string>RPRUOuVGDtnHEAIV8KoFkTgWGfDUx9769GQlFbI7mn8=</string>
+	</dict>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>com.transistorsoft.fetch</string>

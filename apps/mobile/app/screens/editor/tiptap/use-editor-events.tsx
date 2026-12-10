@@ -90,6 +90,10 @@ import { editorState, openInternalLink, textInput } from "./utils";
 import filesystem from "../../../common/filesystem";
 import ReactNativeBlobUtil from "react-native-blob-util";
 import { ShareComponent } from "../../../components/sheets/export-notes/share";
+import {
+  confirmActiveEditorBoot,
+  flushPendingEditorSwap
+} from "../source";
 
 const showActionsheet = async () => {
   const noteId = useTabStore
@@ -326,6 +330,7 @@ export const useEditorEvents = (
       if (handleBack.current) {
         handleBack.current.remove();
       }
+      flushPendingEditorSwap();
     };
 
     eSubscribeEvent(eOnEnterEditor, onEnterEditor);
@@ -360,6 +365,7 @@ export const useEditorEvents = (
 
       if (editorMessage.type === EditorEvents.load) {
         DatabaseLogger.log("Editor is ready");
+        void confirmActiveEditorBoot();
         editor.onLoad();
         return;
       }

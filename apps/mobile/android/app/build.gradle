@@ -145,6 +145,9 @@ android {
             versionCode 3127
         }
         versionName getNpmVersion()
+        buildConfigField "int", "LUME_BASE_VERSION_CODE", "${versionCode}"
+        buildConfigField "String", "LUME_RUNTIME_FINGERPRINT", "\"rn82-hbc96-v1\""
+        buildConfigField "String", "LUME_OTA_PUBLIC_KEYS_JSON", "\"{\\\"k1\\\":\\\"RPRUOuVGDtnHEAIV8KoFkTgWGfDUx9769GQlFbI7mn8=\\\"}\""
         testBuildType System.getProperty('testBuildType', 'debug')
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         missingDimensionStrategy "store", "play"
@@ -241,6 +244,8 @@ dependencies {
     implementation("androidx.core:core-splashscreen:1.0.0")
     
     implementation "androidx.security:security-crypto:1.1.0-alpha03"
+    implementation "com.google.crypto.tink:tink-android:1.5.0"
+    implementation "com.jakewharton:process-phoenix:2.2.0"
     implementation 'androidx.multidex:multidex:2.0.1' 
     implementation 'com.squareup.okhttp3:okhttp:4.9.2'
     implementation 'com.squareup.okhttp3:logging-interceptor:4.9.2'
@@ -249,6 +254,7 @@ dependencies {
     
     implementation project(":react-native-config")
 
+    testImplementation 'junit:junit:4.13.2'
     androidTestImplementation('com.wix:detox:+')
     implementation 'androidx.appcompat:appcompat:1.1.0'
     

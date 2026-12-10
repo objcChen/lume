@@ -25,7 +25,11 @@ import {
 } from "react-native-webview/lib/WebViewTypes";
 import WebView from "react-native-webview";
 import { useRef } from "react";
-import { EDITOR_URI } from "./source";
+import {
+  confirmActiveEditorBoot,
+  fallbackToBuiltinEditor,
+  useEditorSourceStore
+} from "./source";
 import { EditorMessage } from "./tiptap/types";
 import { EditorEvents } from "@notesnook/editor-mobile/src/utils/editor-events";
 import { Attachment } from "@notesnook/editor";
@@ -64,9 +68,35 @@ export function ReadonlyEditor(props: {
 }) {
   const { colors } = useThemeColors();
   const editorRef = useRef<WebView>(null);
+  const editorSource = useEditorSourceStore((s) => s.source);
+  const editorSourceRef = useRef(editorSource);
+  editorSourceRef.current = editorSource;
+  const loadedRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const insets = useGlobalSafeAreaInsets();
   const noteId = useRef<string>(undefined);
+
+  useEffect(() => {
+    loadedRef.current = false;
+    if (!editorSource.isOta) return;
+    const otaId = editorSource.otaId;
+    const timer = setTimeout(() => {
+      if (
+        !loadedRef.current &&
+        editorSourceRef.current.isOta &&
+        editorSourceRef.current.otaId === otaId
+      ) {
+        void fallbackToBuiltinEditor("readonly-editor-boot-timeout");
+      }
+    }, 10000);
+    return () => clearTimeout(timer);
+  }, [editorSource.isOta, editorSource.otaId, editorSource.revision]);
+
+  const handleWebViewError = () => {
+    if (editorSourceRef.current.isOta) {
+      void fallbackToBuiltinEditor("readonly-editor-webview-error");
+    }
+  };
   const onMessage = (event: WebViewMessageEvent) => {
     const data = event.nativeEvent.data;
     const editorMessage = JSON.parse(data) as EditorMessage<any>;
@@ -76,6 +106,8 @@ export function ReadonlyEditor(props: {
     }
 
     if (editorMessage.type === EditorEvents.readonlyEditorLoaded) {
+      loadedRef.current = true;
+      void confirmActiveEditorBoot();
       props.onLoad?.((content: { data: string; id: string }) => {
         setTimeout(() => {
           noteId.current = content.id;
@@ -141,8 +173,16 @@ export function ReadonlyEditor(props: {
     <>
       <WebView
         ref={editorRef}
-        key={"readonly-editor:" + props.editorId}
+        key={`readonly-editor:${props.editorId}:${editorSource.revision}`}
         nestedScrollEnabled
+        onError={handleWebViewError}
+        onRenderProcessGone={handleWebViewError}
+        onContentProcessDidTerminate={handleWebViewError}
+        onHttpError={(event) => {
+          if (event.nativeEvent.statusCode >= 400) {
+            handleWebViewError();
+          }
+        }}
         injectedJavaScript={`
         globalThis.__DEV__ = ${__DEV__}
         globalThis.readonlyEditor=true;
@@ -160,7 +200,7 @@ export function ReadonlyEditor(props: {
         scrollEnabled={false}
         keyboardDisplayRequiresUserAction={false}
         onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
-        cacheMode="LOAD_DEFAULT"
+        cacheMode={editorSource.isOta ? "LOAD_NO_CACHE" : "LOAD_DEFAULT"}
         cacheEnabled={true}
         domStorageEnabled={true}
         bounces={false}
@@ -172,9 +212,14 @@ export function ReadonlyEditor(props: {
         allowsFullscreenVideo={true}
         allowFileAccessFromFileURLs={true}
         allowUniversalAccessFromFileURLs={true}
+        allowingReadAccessToURL={
+          Platform.OS === "ios"
+            ? editorSource.allowingReadAccessToURL
+            : undefined
+        }
         originWhitelist={["*"]}
         source={{
-          uri: EDITOR_URI
+          uri: editorSource.uri
         }}
         style={style}
         autoManageStatusBarEnabled={false}

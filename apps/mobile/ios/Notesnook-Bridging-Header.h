@@ -4,4 +4,5 @@
 
 
 #import <React/RCTBridgeModule.h>
+#import <React/RCTReloadCommand.h>
 #import <React/RCTUtils.h>

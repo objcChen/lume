@@ -32,6 +32,7 @@ import { strings } from "@notesnook/intl";
 import { db } from "../../common/db";
 import { createDialect } from "../../common/sqlite";
 import { getDeviceInfo } from "../../utils/platform";
+import { desktop } from "../../common/desktop-bridge";
 
 const IGNORED_ERRORS = [
   "Error in input stream",
@@ -97,7 +98,21 @@ export function GlobalErrorHandler(props: PropsWithChildren) {
 
 export function ErrorBoundary(props: PropsWithChildren) {
   return (
-    <RErrorBoundary FallbackComponent={ErrorComponent}>
+    <RErrorBoundary
+      FallbackComponent={ErrorComponent}
+      onError={(err) => {
+        if (IS_DESKTOP_APP) {
+          desktop?.updater.reportOtaBootFailure
+            .mutate({
+              reason: (err instanceof Error ? err.message : String(err)).slice(
+                0,
+                200
+              )
+            })
+            .catch(() => {});
+        }
+      }}
+    >
       {props.children}
     </RErrorBoundary>
   );

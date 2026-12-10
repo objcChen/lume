@@ -49,6 +49,13 @@
 		CE11C1B00000000000002004 /* ClipboardShortcuts in Resources */ = {isa = PBXBuildFile; fileRef = CE11C1B00000000000001004 /* ClipboardShortcuts */; };
 		CE11C1B00000000000002005 /* ClipboardStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE11C1B00000000000001000 /* ClipboardStore.swift */; };
 		CE11C1B00000000000003003 /* NotesWidgetExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 65AA857725E6DDEC00772A01 /* NotesWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		CE1107A00000000000002000 /* LumeOtaState.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE1107A00000000000001000 /* LumeOtaState.swift */; };
+		CE1107A00000000000002001 /* LumeOtaCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE1107A00000000000001001 /* LumeOtaCrypto.swift */; };
+		CE1107A00000000000002002 /* LumeOtaZip.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE1107A00000000000001002 /* LumeOtaZip.swift */; };
+		CE1107A00000000000002003 /* LumeOtaManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE1107A00000000000001003 /* LumeOtaManager.swift */; };
+		CE1107A00000000000002004 /* LumeOtaBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE1107A00000000000001004 /* LumeOtaBridge.swift */; };
+		CE1107A00000000000002005 /* LumeOtaBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = CE1107A00000000000001005 /* LumeOtaBridge.m */; };
+		CE1107A00000000000002006 /* LumeOtaStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE1107A00000000000001006 /* LumeOtaStateTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -147,6 +154,13 @@
 		CE11C1B00000000000001002 /* ClipboardBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ClipboardBridge.m; path = Notesnook/ClipboardBridge.m; sourceTree = "<group>"; };
 		CE11C1B00000000000001003 /* ClipboardWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ClipboardWidget.swift; path = ClipboardWidget.swift; sourceTree = "<group>"; };
 		CE11C1B00000000000001004 /* ClipboardShortcuts */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ClipboardShortcuts; path = ClipboardShortcuts; sourceTree = "<group>"; };
+		CE1107A00000000000001000 /* LumeOtaState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LumeOtaState.swift; path = Notesnook/LumeOtaState.swift; sourceTree = "<group>"; };
+		CE1107A00000000000001001 /* LumeOtaCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LumeOtaCrypto.swift; path = Notesnook/LumeOtaCrypto.swift; sourceTree = "<group>"; };
+		CE1107A00000000000001002 /* LumeOtaZip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LumeOtaZip.swift; path = Notesnook/LumeOtaZip.swift; sourceTree = "<group>"; };
+		CE1107A00000000000001003 /* LumeOtaManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LumeOtaManager.swift; path = Notesnook/LumeOtaManager.swift; sourceTree = "<group>"; };
+		CE1107A00000000000001004 /* LumeOtaBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LumeOtaBridge.swift; path = Notesnook/LumeOtaBridge.swift; sourceTree = "<group>"; };
+		CE1107A00000000000001005 /* LumeOtaBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = LumeOtaBridge.m; path = Notesnook/LumeOtaBridge.m; sourceTree = "<group>"; };
+		CE1107A00000000000001006 /* LumeOtaStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LumeOtaStateTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -204,6 +218,7 @@
 			isa = PBXGroup;
 			children = (
 				00E356F21AD99517003FC87E /* NotesnookTests.m */,
+				CE1107A00000000000001006 /* LumeOtaStateTests.swift */,
 				00E356F01AD99517003FC87E /* Supporting Files */,
 			);
 			path = NotesnookTests;
@@ -224,6 +239,12 @@
 				CE11C1B00000000000001001 /* ClipboardBridge.swift */,
 				CE11C1B00000000000001002 /* ClipboardBridge.m */,
 				CE11C1B00000000000001004 /* ClipboardShortcuts */,
+				CE1107A00000000000001000 /* LumeOtaState.swift */,
+				CE1107A00000000000001001 /* LumeOtaCrypto.swift */,
+				CE1107A00000000000001002 /* LumeOtaZip.swift */,
+				CE1107A00000000000001003 /* LumeOtaManager.swift */,
+				CE1107A00000000000001004 /* LumeOtaBridge.swift */,
+				CE1107A00000000000001005 /* LumeOtaBridge.m */,
 				6593E4A2281C345400492C50 /* AppDelegate.mm */,
 				6529A13D279BC4C70048D4A8 /* BootSplash.storyboard */,
 				659BE46625E11A5100E05671 /* notesnook-text.png */,
@@ -796,6 +817,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				00E356F31AD99517003FC87E /* NotesnookTests.m in Sources */,
+				CE1107A00000000000002006 /* LumeOtaStateTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -807,6 +829,12 @@
 				CE11C1B00000000000002000 /* ClipboardStore.swift in Sources */,
 				CE11C1B00000000000002001 /* ClipboardBridge.swift in Sources */,
 				CE11C1B00000000000002002 /* ClipboardBridge.m in Sources */,
+				CE1107A00000000000002000 /* LumeOtaState.swift in Sources */,
+				CE1107A00000000000002001 /* LumeOtaCrypto.swift in Sources */,
+				CE1107A00000000000002002 /* LumeOtaZip.swift in Sources */,
+				CE1107A00000000000002003 /* LumeOtaManager.swift in Sources */,
+				CE1107A00000000000002004 /* LumeOtaBridge.swift in Sources */,
+				CE1107A00000000000002005 /* LumeOtaBridge.m in Sources */,
 				6593E4A3281C345400492C50 /* AppDelegate.mm in Sources */,
 				13B07FC11A68108700A75B9A /* main.m in Sources */,
 			);
@@ -923,6 +951,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "org.reactjs.native.example.$(PRODUCT_NAME:rfc1034identifier)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Notesnook.app/Notesnook";
 			};
 			name = Debug;
@@ -948,6 +977,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "org.reactjs.native.example.$(PRODUCT_NAME:rfc1034identifier)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Notesnook.app/Notesnook";
 			};
 			name = Release;

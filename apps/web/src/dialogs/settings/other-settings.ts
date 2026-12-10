@@ -19,47 +19,36 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import { SettingsGroup } from "./types";
 import { appVersion } from "../../utils/version";
-import { checkForUpdate, downloadUpdate } from "../../utils/updater";
+import {
+  checkForUpdate,
+  downloadUpdate,
+  installUpdate
+} from "../../utils/updater";
 import { desktop } from "../../common/desktop-bridge";
-import { isMac } from "../../utils/platform";
 import { clearLogs, downloadLogs } from "../../utils/logger";
 import { useAutoUpdateStore } from "../../hooks/use-auto-updater";
 import { strings } from "@notesnook/intl";
 import { showToast } from "../../utils/toast";
 
-async function checkMacRelease() {
-  const origin = "https://lume.objchen.cn";
+function getVersionDescription(): string {
+  const { otaStatus } = useAutoUpdateStore.getState();
+  if (!IS_DESKTOP_APP || !otaStatus) return appVersion.clean;
+  const nativePart = `${otaStatus.nativeVersion} (构建 ${otaStatus.nativeBuild})`;
+  const otaPart =
+    otaStatus.activeStatus === "builtin" || !otaStatus.activeOtaId
+      ? "内置版本"
+      : `热更 ${otaStatus.activeVersion || otaStatus.activeOtaId}`;
+  const rollbackPart = otaStatus.lastRollbackReason
+    ? ` · 上次回退：${otaStatus.lastRollbackReason}`
+    : "";
+  return `${nativePart} · ${otaPart}${rollbackPart}`;
+}
+
+async function rollbackToBuiltin() {
   try {
-    const version = await desktop?.updater.checkMacRelease.query();
-    const versionPattern = /^\d+\.\d+\.\d+$/;
-    if (
-      !version ||
-      !versionPattern.test(version) ||
-      !versionPattern.test(appVersion.clean)
-    )
-      throw new Error();
-    const current = appVersion.clean.split(".").map(Number);
-    const latest: number[] = version.split(".").map(Number);
-    const firstDifference = latest.findIndex(
-      (part, index) => part !== current[index]
-    );
-    if (
-      firstDifference < 0 ||
-      latest[firstDifference] < current[firstDifference]
-    ) {
-      showToast("info", "当前已是最新版本");
-      return;
-    }
-    showToast(
-      "info",
-      `Lume ${version} 可下载`,
-      [
-        { text: "前往官网", onClick: () => window.open(`${origin}/#downloads`) }
-      ],
-      0
-    );
+    await desktop?.updater.rollbackOta.mutate({ target: "builtin" });
   } catch {
-    showToast("error", "无法检查更新，请稍后再试");
+    showToast("error", "回退内置版本失败，请稍后重试");
   }
 }
 
@@ -68,32 +57,70 @@ export const AboutSettings: SettingsGroup[] = [
     key: "about",
     section: "about",
     header: strings.about(),
+    onRender: () => useAutoUpdateStore.getState().refreshOtaStatus(),
     settings: [
       {
         key: "version",
         title: "检查更新",
-        description: appVersion.clean,
+        description: getVersionDescription,
         onStateChange: (listener) =>
-          useAutoUpdateStore.subscribe((state) => state.status, listener),
+          useAutoUpdateStore.subscribe(
+            (state) => [state.status, state.otaStatus],
+            listener
+          ),
         components: () => {
-          const isMacDesktop = IS_DESKTOP_APP && isMac();
-          const isAvailable =
-            !isMacDesktop &&
-            useAutoUpdateStore.getState().status?.type === "available";
-          return [
+          const { status, otaStatus } = useAutoUpdateStore.getState();
+          const isAvailable = status?.type === "available";
+          const isCompleted = status?.type === "completed";
+          const isDownloading = status?.type === "downloading";
+
+          const primaryTitle = isCompleted
+            ? status.kind === "ota"
+              ? "立即生效"
+              : status.kind === "native-mac"
+              ? "打开安装包"
+              : strings.installUpdate()
+            : isAvailable
+            ? "下载更新"
+            : isDownloading
+            ? `下载中 ${Math.round(status.progress)}%`
+            : strings.checkForUpdates();
+
+          const primaryAction = isCompleted
+            ? installUpdate
+            : isAvailable
+            ? downloadUpdate
+            : checkForUpdate;
+
+          const buttons: Array<{
+            type: "button";
+            action: () => void | Promise<void>;
+            title: string;
+            variant: "secondary" | "errorSecondary";
+          }> = [
             {
               type: "button",
-              action: isAvailable
-                ? downloadUpdate
-                : isMacDesktop
-                ? checkMacRelease
-                : checkForUpdate,
-              title: isAvailable
-                ? strings.installUpdate()
-                : strings.checkForUpdates(),
+              action: primaryAction,
+              title: primaryTitle,
               variant: "secondary"
             }
           ];
+
+          if (
+            IS_DESKTOP_APP &&
+            otaStatus &&
+            otaStatus.activeStatus !== "builtin" &&
+            otaStatus.activeOtaId
+          ) {
+            buttons.push({
+              type: "button",
+              action: rollbackToBuiltin,
+              title: "回退内置版本",
+              variant: "errorSecondary"
+            });
+          }
+
+          return buttons;
         }
       }
     ]

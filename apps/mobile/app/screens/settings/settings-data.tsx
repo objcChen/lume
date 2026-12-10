@@ -56,7 +56,12 @@ import { useSettingStore } from "../../stores/use-setting-store";
 import { useThemeStore } from "../../stores/use-theme-store";
 import { useUserStore } from "../../stores/use-user-store";
 import { isClipboardServer } from "../../services/lume-clipboard";
-import { checkLumeUpdate, isLumeBuild } from "../../services/lume-update";
+import {
+  checkLumeUpdate,
+  isLumeBuild,
+  useLumeOta
+} from "../../services/lume-update";
+import type { LumeOtaStatus } from "../../utils/lume-ota";
 import { EDITOR_LINE_HEIGHT } from "../../utils/constants";
 import {
   eAfterSync,
@@ -1420,7 +1425,24 @@ export function getSettingsGroups(): SettingSection[] {
           id: "check-for-updates",
           name: strings.checkForUpdates(),
           icon: "cellphone-arrow-down",
-          description: `${getVersion()} (${getBuildNumber()})`,
+          useHook: () => useLumeOta((state) => state.status),
+          description: (current) => {
+            const base = `${getVersion()} (${getBuildNumber()})`;
+            const status = current as LumeOtaStatus | null | undefined;
+            if (!isLumeBuild || !status) return base;
+            const parts: string[] = [];
+            if (status.rn.stagedVersion) {
+              parts.push(`待重启 ${status.rn.stagedVersion}`);
+            } else if (status.rn.activeVersion) {
+              parts.push(`应用 ${status.rn.activeVersion}`);
+            }
+            if (status.editor.activeVersion) {
+              parts.push(`编辑器 ${status.editor.activeVersion}`);
+            }
+            return parts.length > 0
+              ? `${base} · 热更: ${parts.join(" / ")}`
+              : `${base} · 内置版本`;
+          },
           modifer: async () => {
             if (isLumeBuild) {
               await checkLumeUpdate(true);
@@ -1431,6 +1453,15 @@ export function getSettingsGroups(): SettingSection[] {
               component: (ref) => <Update fwdRef={ref} />
             });
           }
+        },
+        {
+          id: "lume-ota-diagnostics",
+          name: "热更新与版本诊断",
+          description: "查看当前热更版本、检查更新或回退内置版本",
+          icon: "update",
+          type: "screen",
+          component: "lume-ota-settings",
+          hidden: () => !isLumeBuild
         },
       ]
     }

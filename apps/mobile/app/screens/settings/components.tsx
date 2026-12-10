@@ -27,6 +27,7 @@ import { ChangeEmail } from "./change-email";
 import DebugLogs from "./debug";
 import { ConfigureToolbar } from "./editor/configure-toolbar";
 import ClipboardSettings from "./clipboard-settings";
+import LumeOtaSettings from "./lume-ota-settings";
 import ModelSettingsScreen from "./model-settings";
 import {
   ApplockTimerPicker,
@@ -52,6 +53,7 @@ import { TitleFormat } from "./title-format";
 
 export const components: { [name: string]: ReactElement } = {
   "clipboard-settings": <ClipboardSettings />,
+  "lume-ota-settings": <LumeOtaSettings />,
   "model-settings": <ModelSettingsScreen />,
   homeselector: <HomePicker />,
   autobackups: <BackupReminderPicker />,

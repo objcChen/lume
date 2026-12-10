@@ -223,11 +223,13 @@ export function showClearSessionsConfirmation() {
 }
 
 export async function showUpdateAvailableNotice({
-  version
+  version,
+  notes
 }: {
   version: string;
+  notes?: string;
 }) {
-  const changelog = await getChangelog(version);
+  const changelog = notes?.trim() ? notes : await getChangelog(version);
 
   return showUpdateDialog({
     title: strings.newVersion(),

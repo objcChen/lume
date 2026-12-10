@@ -63,7 +63,12 @@ export async function startApp(children?: React.ReactNode) {
         <ErrorBoundary>
           <GlobalErrorHandler>
             <BaseThemeProvider
-              onRender={() => document.getElementById("splash")?.remove()}
+              onRender={() => {
+                document.getElementById("splash")?.remove();
+                if (IS_DESKTOP_APP) {
+                  desktop?.updater.confirmOtaBoot.mutate().catch(console.error);
+                }
+              }}
               sx={{ bg: "background", flex: 1, overflow: "hidden" }}
             >
               <AppLock>
@@ -82,6 +87,11 @@ export async function startApp(children?: React.ReactNode) {
     );
   } catch (e) {
     console.error(e);
+    if (IS_DESKTOP_APP) {
+      desktop?.updater.reportOtaBootFailure
+        .mutate({ reason: String(e).slice(0, 200) })
+        .catch(console.error);
+    }
     root.render(
       <>
         <TitleBar isUnderlay={false} />
