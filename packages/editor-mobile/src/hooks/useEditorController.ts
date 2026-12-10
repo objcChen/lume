@@ -67,15 +67,17 @@ type Timers = {
   selectionChange: NodeJS.Timeout | null;
   change: NodeJS.Timeout | null;
   wordCounter: NodeJS.Timeout | null;
-  scroll: NodeJS.Timeout | null;
 };
 
+let keyboardScrollTimer: ReturnType<typeof setTimeout> | undefined;
+
 function scrollIntoView(editor: Editor) {
-  if (__PLATFORM__ == "android") return;
-  setTimeout(() => {
-    if (!editor.isFocused) return;
+  if (__PLATFORM__ === "android") return;
+  clearTimeout(keyboardScrollTimer);
+  keyboardScrollTimer = setTimeout(() => {
+    if (!editor.isFocused || !editor.state.selection.empty) return;
     keepLastLineInView(editor);
-  }, 1);
+  }, 260);
 }
 
 export type EditorController = {
@@ -105,6 +107,8 @@ export type EditorController = {
   setLoading: (value: boolean) => void;
   getTableOfContents: () => any[];
   scrollIntoView: (id: string) => void;
+  scrollToTop: (behavior?: ScrollBehavior) => void;
+  scrollToBottom: (behavior?: ScrollBehavior) => void;
   passwordInputRef: MutableRefObject<HTMLInputElement | null>;
   focusPassInput: () => void;
   blurPassInput: () => void;
@@ -116,16 +120,16 @@ export function useEditorController({
   getTableOfContents,
   scrollTo,
   scrollTop,
+  scrollToTop,
+  scrollToBottom,
   getContentDiv
 }: {
-  update: (
-    scrollTop?: number,
-    selection?: { to: number; from: number },
-    searchResultIndex?: number | string
-  ) => void;
+  update: (searchResultIndex?: number | string) => void;
   getTableOfContents: () => any[];
   scrollTo: (top: number) => void;
   scrollTop: () => number;
+  scrollToTop: (behavior?: ScrollBehavior) => void;
+  scrollToBottom: (behavior?: ScrollBehavior) => void;
   getContentDiv: () => HTMLElement | null;
 }): EditorController {
   const passwordInputRef = useRef<HTMLInputElement | null>(null);
@@ -143,10 +147,8 @@ export function useEditorController({
   const timers = useRef<Timers>({
     selectionChange: null,
     change: null,
-    wordCounter: null,
-    scroll: null
+    wordCounter: null
   });
-  const hasRestored = useRef(false);
   const sharedDocument = useRef<SharedDocument>();
   const sharedNoteId = useRef<string>();
   const assistantSharedUpdates = useRef<Array<() => Promise<boolean>>>();
@@ -378,34 +380,8 @@ export function useEditorController({
     };
   }, [countWords]);
 
-  const scroll = useCallback(
-    (_event: React.UIEvent<HTMLDivElement, UIEvent>) => {
-      if (!hasRestored.current) return;
-      const value = _event.currentTarget.scrollTop;
-      if (timers.current.scroll !== null) clearTimeout(timers.current.scroll);
-      timers.current.scroll = setTimeout(() => {
-        if (
-          tabRef.current.session?.noteId &&
-          tabRef.current.session?.noteId ===
-            useTabStore.getState().getCurrentNoteId()
-        ) {
-          post(
-            EditorEvents.saveScroll,
-            {
-              scrollTop: value,
-              selection: {
-                to: editors[tabRef.current.id]?.state.selection.to,
-                from: editors[tabRef.current.id]?.state.selection.from
-              }
-            },
-            tabRef.current.id,
-            tabRef.current.session?.noteId
-          );
-        }
-      }, 300);
-    },
-    []
-  );
+  const scroll = useCallback((_event: React.UIEvent<HTMLDivElement, UIEvent>) => {},
+  []);
 
   const onUpdate = useCallback(() => {
     update();
@@ -419,6 +395,23 @@ export function useEditorController({
       onUpdate();
     }
   }, [tab.session?.locked, onUpdate]);
+
+  const scrollToSearchResult = useCallback(
+    (target: number | string) => {
+      getContentDiv()?.classList.add("searching");
+      const mark =
+        typeof target === "string"
+          ? document.getElementById(target) ||
+            document.querySelector(`nn-search-result#${target}`)
+          : document.getElementsByTagName("nn-search-result")[target];
+
+      mark?.scrollIntoView({
+        behavior: "instant",
+        block: "start"
+      });
+    },
+    [getContentDiv]
+  );
 
   const onMessage = useCallback(
     (event: Event & { data?: string }) => {
@@ -481,6 +474,7 @@ export function useEditorController({
           });
           htmlContentRef.current = editor.getHTML();
           setLoading(false);
+          requestAnimationFrame(() => scrollToTop("auto"));
           countWords(0);
           break;
         }
@@ -491,16 +485,12 @@ export function useEditorController({
             updateTabOnFocus.current = true;
           } else {
             if (!editor) break;
-            editor?.commands.setContent(htmlContentRef.current, false, {
+            const prevScroll = scrollTop();
+            editor?.commands.setContent(htmlContentRef.current || "", false, {
               preserveWhitespace: true
             });
 
-            if (value.selection) {
-              editor.commands.setTextSelection(value.selection);
-            }
-
-            scrollTo?.(value.scrollTop || 0);
-            hasRestored.current = true;
+            scrollTo?.(prevScroll);
             setLoading(false);
             countWords(0);
           }
@@ -516,14 +506,15 @@ export function useEditorController({
             setLoading(false);
             if (value.searchResultIndex !== undefined) {
               scrollToSearchResult(value.searchResultIndex);
+            } else {
+              scrollToTop("auto");
             }
             break;
           }
           htmlContentRef.current = value.data;
           logger("info", "LOADING NOTE HTML");
           if (!editor) break;
-          update(value.scrollTop, value.selection, value.searchResultIndex);
-          hasRestored.current = true;
+          update(value.searchResultIndex);
           setTimeout(() => {
             countWords(0);
           }, 300);
@@ -565,7 +556,17 @@ export function useEditorController({
       }
       post(type); // Notify that message was delivered successfully.
     },
-    [update, setTheme, scrollTo, countWords, detachSharedDocument, reportSharedInput]
+    [
+      update,
+      setTheme,
+      scrollTo,
+      scrollTop,
+      scrollToTop,
+      scrollToSearchResult,
+      countWords,
+      detachSharedDocument,
+      reportSharedInput
+    ]
   );
 
   useEffect(() => {
@@ -620,26 +621,11 @@ export function useEditorController({
     });
   };
 
-  const scrollToSearchResult = useCallback(
-    (target: number | string) => {
-      getContentDiv()?.classList.add("searching");
-      const mark =
-        typeof target === "string"
-          ? document.getElementById(target) ||
-            document.querySelector(`nn-search-result#${target}`)
-          : document.getElementsByTagName("nn-search-result")[target];
-
-      mark?.scrollIntoView({
-        behavior: "instant",
-        block: "start"
-      });
-    },
-    [getContentDiv]
-  );
-
   return {
     getTableOfContents: getTableOfContents,
     scrollIntoView: (id: string) => scrollIntoViewById(id),
+    scrollToTop,
+    scrollToBottom,
     scrollToSearchResult: scrollToSearchResult,
     contentChange,
     applyAssistantEdit,
@@ -668,19 +654,16 @@ export function useEditorController({
     updateTab: () => {
       // When the tab is focused, we apply any updates to content that were recieved when
       // the tab was not focused.
+      if (!updateTabOnFocus.current) return;
       updateTabOnFocus.current = false;
       setTimeout(() => {
-        if (!updateTabOnFocus.current) return;
         const editor = editors[tabRef.current.id];
         if (!editor) return;
-        const { from, to } = editor.state.selection;
-        editor?.commands.setContent(htmlContentRef.current, false, {
+        const prevScroll = scrollTop();
+        editor.commands.setContent(htmlContentRef.current || "", false, {
           preserveWhitespace: true
         });
-        editor.commands.setTextSelection({
-          from,
-          to
-        });
+        scrollTo(prevScroll);
         countWords();
       }, 1);
     },

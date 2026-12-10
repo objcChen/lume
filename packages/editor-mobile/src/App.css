@@ -2,6 +2,22 @@
   flex: 1;
 }
 
+.main-editor {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.main-editor .ProseMirror {
+  flex: 1;
+  box-sizing: border-box;
+  padding: 4px 24px 140px 24px;
+  outline: none;
+}
+
 .ProseMirror:focus {
   outline: none;
 }

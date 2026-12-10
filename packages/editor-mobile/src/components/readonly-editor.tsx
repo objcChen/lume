@@ -42,10 +42,11 @@ export const ReadonlyEditorProvider = (): JSX.Element => {
     editorContainer.classList.add("selectable");
     editorContainer.style.flex = "1";
     editorContainer.style.cursor = "text";
-    editorContainer.style.padding = "0px 12px";
+    editorContainer.style.padding = "0px 24px";
     editorContainer.style.color = colors.primary.paragraph;
-    editorContainer.style.paddingBottom = `150px`;
+    editorContainer.style.paddingBottom = `140px`;
     editorContainer.style.fontSize = `${settings.fontSize}px`;
+    editorContainer.style.lineHeight = `${settings.defaultLineHeight || 1.6}`;
     editorContainer.style.fontFamily =
       getFontById(settings.fontFamily)?.font || "sans-serif";
     contentRef.current = editorContainer;
@@ -64,8 +65,9 @@ export const ReadonlyEditorProvider = (): JSX.Element => {
       contentRef.current.style.fontSize = `${settings.fontSize}px`;
       contentRef.current.style.fontFamily =
         getFontById(settings.fontFamily)?.font || "sans-serif";
+      contentRef.current.style.lineHeight = `${settings.defaultLineHeight || 1.6}`;
     }
-  }, [settings.fontSize, settings.fontFamily]);
+  }, [settings.fontSize, settings.fontFamily, settings.defaultLineHeight]);
 
   return <Tiptap settings={settings} getContentDiv={getContentDiv} />;
 };

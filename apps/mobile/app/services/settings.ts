@@ -25,6 +25,7 @@ import {
   useSettingStore
 } from "../stores/use-setting-store";
 import { NotesnookModule } from "../utils/notesnook-module";
+import { EDITOR_LINE_HEIGHT } from "../utils/constants";
 import { scale, updateSize } from "../utils/size";
 import { useUserStore } from "../stores/use-user-store";
 import ScreenGuardModule from "react-native-screenguard";
@@ -108,6 +109,14 @@ function migrateSettings(settings: SettingStore["settings"]) {
       ? true
       : settings.privacyScreen;
     setPrivacyScreen(settings.privacyScreen);
+    MMKV.setString("appSettings", JSON.stringify(settings));
+  }
+  if ((settings.settingsVersion || 0) < 2) {
+    settings.settingsVersion = 2;
+    settings.doubleSpacedLines = false;
+    if (!settings.defaultLineHeight || settings.defaultLineHeight === 1.2) {
+      settings.defaultLineHeight = EDITOR_LINE_HEIGHT.DEFAULT;
+    }
     MMKV.setString("appSettings", JSON.stringify(settings));
   }
 }

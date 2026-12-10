@@ -68,6 +68,7 @@ function logout() {
     "colorScheme",
     "followSystemTheme",
     "doubleSpacedLines",
+    "editorSpacingMigratedV2",
     "appLanguage"
   ];
   const vals = {} as Record<string, any>;

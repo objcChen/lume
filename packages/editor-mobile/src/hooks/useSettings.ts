@@ -35,13 +35,18 @@ const initialSettings = {
   noToolbar: globalThis.noToolbar,
   noHeader: globalThis.noHeader,
   readonly: globalThis.readonly,
-  doubleSpacedLines: true,
+  doubleSpacedLines: false,
+  corsProxy: "https://cors.notesnook.com",
   fontFamily: "sans-serif",
   fontSize: 16,
   timeFormat: "12-hour",
   dateFormat: "DD-MM-YYYY",
+  dayFormat: "short",
+  fontScale: 1,
+  markdownShortcuts: false,
+  features: {},
   loggedIn: false,
-  defaultLineHeight: 1.2
+  defaultLineHeight: 1.6
 } as Settings;
 
 export const useSettingsStore = create<SettingsStore>()(

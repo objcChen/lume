@@ -29,21 +29,27 @@ export function clipboardTextParser(
   plain: boolean,
   view: EditorView
 ): Slice {
+  const activeSpacing: "single" | "double" =
+    view.dom.getAttribute("data-paragraph-spacing") === "double"
+      ? "double"
+      : "single";
+
   if (!plain && isProbablyMarkdown(text)) {
-    const node = ClipboardDOMParser.fromSchema(view.state.schema).parse(
-      new DOMParser().parseFromString(
-        markdowntoHTML(text, { allowDangerousHtml: false }),
-        "text/html"
-      ),
-      {
-        context: $context
-      }
+    const dom = new DOMParser().parseFromString(
+      markdowntoHTML(text, { allowDangerousHtml: false }),
+      "text/html"
     );
+    for (const p of dom.querySelectorAll("p")) {
+      if (!p.dataset.spacing) p.dataset.spacing = activeSpacing;
+    }
+    const node = ClipboardDOMParser.fromSchema(view.state.schema).parse(dom, {
+      context: $context
+    });
     return node.slice(0);
   }
 
   const doc = new DOMParser().parseFromString(
-    convertTextToHTML(text),
+    convertTextToHTML(text, activeSpacing),
     "text/html"
   );
   return ClipboardDOMParser.fromSchema(view.state.schema).parseSlice(doc, {
@@ -52,13 +58,16 @@ export function clipboardTextParser(
   });
 }
 
-export function convertTextToHTML(src: string) {
+export function convertTextToHTML(
+  src: string,
+  spacing: "single" | "double" = "single"
+) {
   return src
     .split(/\r\n|\n/)
     .map((line) =>
       line
-        ? `<p data-spacing="single">${encodeLine(line)}</p>`
-        : `<p data-spacing="single"></p>`
+        ? `<p data-spacing="${spacing}">${encodeLine(line)}</p>`
+        : `<p data-spacing="${spacing}"></p>`
     )
     .join("");
 }

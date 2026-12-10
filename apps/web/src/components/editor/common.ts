@@ -17,6 +17,8 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import Config from "../../utils/config";
+
 export const EDITOR_ZOOM = {
   DEFAULT: 100,
   MAX: 500,
@@ -25,7 +27,20 @@ export const EDITOR_ZOOM = {
 };
 
 export const EDITOR_LINE_HEIGHT = {
-  DEFAULT: 1.2,
+  DEFAULT: 1.6,
   MAX: 10,
   MIN: 1
 };
+
+export function migrateEditorSpacingV2() {
+  if (Config.get("editorSpacingMigratedV2", false)) return;
+  Config.set("doubleSpacedLines", false);
+  const editorConfig = Config.get<{ lineHeight?: number }>("editorConfig");
+  if (editorConfig && editorConfig.lineHeight === 1.2) {
+    Config.set("editorConfig", {
+      ...editorConfig,
+      lineHeight: EDITOR_LINE_HEIGHT.DEFAULT
+    });
+  }
+  Config.set("editorSpacingMigratedV2", true);
+}

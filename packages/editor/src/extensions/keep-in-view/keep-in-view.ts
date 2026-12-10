@@ -17,7 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-import { Editor, Extension, posToDOMRect } from "@tiptap/core";
+import { Editor, Extension } from "@tiptap/core";
 import { inlineDebounce } from "../../utils/debounce.js";
 
 type KeepInViewOptions = {
@@ -48,7 +48,9 @@ export const KeepInView = Extension.create<
     if (this.storage.onWindowResize) return;
 
     this.storage.onWindowResize = () => {
-      keepLastLineInView(this.editor);
+      if (this.editor.isFocused && this.editor.state.selection.empty) {
+        keepLastLineInView(this.editor);
+      }
     };
     window.addEventListener("resize", this.storage.onWindowResize);
   },
@@ -58,73 +60,81 @@ export const KeepInView = Extension.create<
     window.removeEventListener("resize", this.storage.onWindowResize);
     this.storage.onWindowResize = undefined;
   },
-  onSelectionUpdate() {
+
+  onUpdate() {
+    if (!this.editor.isFocused) return;
     inlineDebounce(
       "keep_in_view",
       () => {
         keepLastLineInView(this.editor);
       },
-      100
+      80
     );
   }
 });
 
 export function keepLastLineInView(
   editor: Editor,
-  THRESHOLD = 90,
-  SCROLL_THRESHOLD = 100
+  marginBottom = 32,
+  marginTop = 24
 ) {
   if (
     !editor.view ||
     editor.view.isDestroyed ||
+    !editor.isFocused ||
     !editor.state.selection.empty ||
     !editor.isEditable
   )
     return;
 
   const isPopupVisible = document.querySelector(".editor-mobile-toolbar-popup");
+  const pos = Math.max(
+    0,
+    Math.min(editor.state.selection.$from.pos, editor.state.doc.content.size)
+  );
 
-  const node = editor.state.selection.$from;
-  if (node.pos > editor.state.doc.nodeSize) return;
+  let coords: { top: number; bottom: number };
+  try {
+    coords = editor.view.coordsAtPos(pos);
+  } catch {
+    return;
+  }
+  if (coords.top === 0 && coords.bottom === 0) return;
 
-  const { top } = posToDOMRect(editor.view, node.pos, node.pos + 1);
-  const isBelowThreshold =
-    window.innerHeight - top < (isPopupVisible ? THRESHOLD + 60 : THRESHOLD);
-  const isAboveThreshold = top < THRESHOLD;
-  const DIFF_BOTTOM = THRESHOLD - (window.innerHeight - top);
+  let { node: domNode } = editor.view.domAtPos(pos);
+  if (domNode.nodeType === Node.TEXT_NODE && domNode.parentNode) {
+    domNode = domNode.parentNode;
+  }
+  if (!(domNode instanceof HTMLElement)) return;
 
-  let DIFF_TOP = THRESHOLD - top;
+  const container = findScrollContainer(domNode);
+  const containerRect =
+    container === document.documentElement
+      ? { top: 0, bottom: window.innerHeight }
+      : container.getBoundingClientRect();
 
-  if (DIFF_TOP > 0) DIFF_TOP = DIFF_TOP * -1;
+  const effectiveBottomMargin = marginBottom + (isPopupVisible ? 60 : 0);
+  const lowerBound = containerRect.bottom - effectiveBottomMargin;
+  const upperBound = containerRect.top + marginTop;
 
-  if (isBelowThreshold || isAboveThreshold) {
-    let { node: domNode } = editor.view.domAtPos(node.pos);
-    if (domNode.nodeType === Node.TEXT_NODE && domNode.parentNode)
-      domNode = domNode.parentNode;
-
-    if (domNode instanceof HTMLElement) {
-      const container = findScrollContainer(domNode);
-      if (container) {
-        container.scrollBy({
-          top: isAboveThreshold
-            ? DIFF_TOP + 10
-            : DIFF_BOTTOM + (isPopupVisible ? 60 : 0),
-          behavior: "smooth"
-        });
-      } else domNode.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
+  if (coords.bottom > lowerBound) {
+    container.scrollBy({
+      top: coords.bottom - lowerBound,
+      behavior: "auto"
+    });
+  } else if (coords.top < upperBound) {
+    container.scrollBy({
+      top: coords.top - upperBound,
+      behavior: "auto"
+    });
   }
 }
 
-const findScrollContainer = (element: HTMLElement) => {
-  if (!element) {
-    return undefined;
-  }
-
+const findScrollContainer = (element: HTMLElement): HTMLElement => {
   let parent = element.parentElement;
-  while (parent) {
-    const { overflow, overflowY } = parent.style;
-    if (isOverlow(overflow) || isOverlow(overflowY)) {
+  while (parent && parent !== document.documentElement) {
+    const overflowY = getComputedStyle(parent).overflowY;
+    if (/^(auto|scroll)$/.test(overflowY)) {
       return parent;
     }
     parent = parent.parentElement;
@@ -132,7 +142,3 @@ const findScrollContainer = (element: HTMLElement) => {
 
   return document.documentElement;
 };
-
-function isOverlow(str: string) {
-  return str.split(" ").every((o) => o === "auto" || o === "scroll");
-}

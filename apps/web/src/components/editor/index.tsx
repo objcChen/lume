@@ -65,13 +65,11 @@ import Config from "../../utils/config";
 import { ScopedThemeProvider } from "../theme-provider";
 import { showToast } from "../../utils/toast";
 import { Item, MaybeDeletedItem, isDeleted } from "@notesnook/core";
-import { debounce } from "@notesnook/common";
 import { Freeze } from "react-freeze";
 import { UnlockView } from "../unlock";
 import DiffViewer from "../diff-viewer";
 import TableOfContents from "./table-of-contents";
 import { scrollIntoViewById } from "@notesnook/editor";
-import { IEditor } from "./types";
 import { EditorActionBar } from "./action-bar";
 import { logger } from "../../utils/logger";
 import { NoteLinkingDialog } from "../../dialogs/note-linking-dialog";
@@ -568,14 +566,6 @@ export function Editor(props: EditorProps) {
     return () => unsub();
   }, []);
 
-  useEffect(() => {
-    return () => {
-      const editor = useEditorManager.getState().getEditor(id)?.editor;
-      const selection = editor?.getSelection();
-      if (selection) Config.set(`${id}:selection`, selection);
-    };
-  }, [id]);
-
   return (
     <EditorChrome {...props}>
       <Tiptap
@@ -588,13 +578,10 @@ export function Editor(props: EditorProps) {
         downloadOptions={{
           corsHost: Config.get("corsProxy", "https://cors.notesnook.com")
         }}
-        onLoad={(editor) => {
-          editor = editor || useEditorManager.getState().getEditor(id)?.editor;
-          if (editor) restoreSelection(editor, id);
+        onLoad={() => {
           restoreScrollPosition(session);
         }}
-        onSelectionChange={({ from, to }) => {
-          Config.set(`${id}:selection`, { from, to });
+        onSelectionChange={() => {
           onSelectionChange?.();
         }}
         onContentChange={onContentChange}
@@ -782,12 +769,6 @@ function EditorChrome(props: PropsWithChildren<EditorProps>) {
           flex: 1
         }}
         suppressScrollX
-        onScroll={debounce((e) => {
-          if (e.target instanceof HTMLElement) {
-            const scrollTop = e.target.scrollTop;
-            Config.set(`${id}:scroll-position`, scrollTop);
-          }
-        }, 500)}
       >
         <Flex
           ref={editorContainerRef}
@@ -798,8 +779,8 @@ function EditorChrome(props: PropsWithChildren<EditorProps>) {
             maxWidth: editorMargins ? "min(100%, 850px)" : "auto",
             width: "100%"
           }}
-          pl={[2, 6]}
-          pr={[2, 6]}
+          pl={[4, 6]}
+          pr={[4, 6]}
           onClick={onRequestFocus}
         >
           {children}
@@ -973,36 +954,14 @@ function isFile(e: DragEvent) {
 
 function restoreScrollPosition(session: EditorSession) {
   if (session?.activeBlockId) return scrollIntoViewById(session.activeBlockId);
+  if (session?.activeSearchResultId !== undefined) return;
 
   const scrollContainer = document.getElementById(`editorScroll_${session.id}`);
-  const scrollPosition = Config.get(`${session.id}:scroll-position`, 0);
   if (scrollContainer) {
-    if (scrollContainer.scrollHeight < scrollPosition) {
-      const observer = new ResizeObserver(() => {
-        if (scrollContainer.scrollHeight >= scrollPosition) {
-          observer.disconnect();
-          requestAnimationFrame(
-            () => (scrollContainer.scrollTop = scrollPosition)
-          );
-          clearTimeout(timeout);
-        }
-      });
-      observer.observe(scrollContainer);
-      // eslint-disable-next-line no-var
-      var timeout = setTimeout(() => {
-        observer.disconnect();
-      }, 30 * 1000);
-    } else
-      requestAnimationFrame(() => (scrollContainer.scrollTop = scrollPosition));
-  }
-}
-
-function restoreSelection(editor: IEditor, id: string) {
-  setTimeout(() => {
-    editor.focus({
-      position: Config.get(`${id}:selection`)
+    requestAnimationFrame(() => {
+      scrollContainer.scrollTop = 0;
     });
-  });
+  }
 }
 
 type UnlockNoteViewProps = { session: LockedEditorSession };

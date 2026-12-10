@@ -94,33 +94,10 @@ export const Paragraph = Node.create<ParagraphOptions>({
 
   addKeyboardShortcuts() {
     return {
-      Enter: ({ editor }) => {
-        if (this.options.doubleSpaced) return false;
-
-        const { state } = editor;
-        const { selection } = state;
-        const { $from, empty, $to } = selection;
-        const atEnd = $to.parentOffset === $to.parent.content.size;
-
-        if (
-          !empty ||
-          $from.parent.type !== this.type ||
-          $from.depth > 1 ||
-          atEnd
-        ) {
-          return false;
-        }
-
-        if (!atEnd) {
-          return createParagraph(editor, this.type, false, true);
-        }
-
-        return false;
-      },
       "Mod-Enter": ({ editor }) =>
-        createParagraph(editor, this.type, false, true),
+        createParagraph(editor, this.type, false),
       "Shift-Enter": ({ editor }) =>
-        createParagraph(editor, this.type, false, true),
+        createParagraph(editor, this.type, false),
       [keybindings.insertParagraph.keys]: () =>
         this.editor.commands.setParagraph()
     };
@@ -134,21 +111,10 @@ function getSpacing(doubleSpaced: boolean): "single" | "double" {
 function createParagraph(
   editor: Editor,
   type: NodeType,
-  doubleSpaced: boolean,
-  skipEmpty = true
+  doubleSpaced: boolean
 ) {
   return editor
     .chain()
-    .command(({ tr }) => {
-      const { from } = tr.selection;
-      const currentParagraph = tr.doc.nodeAt(from - 1);
-      if (currentParagraph?.type !== type) return true;
-      if (currentParagraph.attrs.spacing === "double") return true;
-      // if paragraph is empty, skip
-      if (skipEmpty && currentParagraph.nodeSize === 2) return true;
-      tr.delete(from - 1, from);
-      return true;
-    })
     .splitBlock({ keepMarks: true })
     .updateAttributes(type, {
       spacing: getSpacing(doubleSpaced)

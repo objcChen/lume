@@ -157,7 +157,7 @@ function createTiptapExtensions({
   dateFormat,
   timeFormat,
   dayFormat,
-  doubleSpacedLines = true,
+  doubleSpacedLines = false,
   isMobile,
   placeholder,
   enableFontLigatures
@@ -384,7 +384,7 @@ const useTiptap = (
     copyToClipboard,
     createInternalLink,
     downloadCsvTable,
-    doubleSpacedLines = true,
+    doubleSpacedLines = false,
     isMobile,
     downloadOptions,
     editorProps,
@@ -413,11 +413,24 @@ const useTiptap = (
     };
   }, [closeAllPopups]);
 
+  const paragraphSpacing = doubleSpacedLines ? "double" : "single";
+  const userAttributes = editorProps?.attributes;
+
   const defaultOptions = useMemo<Partial<EditorOptions>>(
     () => ({
       enableCoreExtensions: false,
       editorProps: {
         ...editorProps,
+        attributes:
+          typeof userAttributes === "function"
+            ? (state) => ({
+                ...userAttributes(state),
+                "data-paragraph-spacing": paragraphSpacing
+              })
+            : {
+                ...userAttributes,
+                "data-paragraph-spacing": paragraphSpacing
+              },
         scrollMargin: 50,
         scrollThreshold: 50
       },
@@ -468,7 +481,9 @@ const useTiptap = (
       enableFontLigatures,
       getLinkData,
       downloadCsvTable,
-      options.placeholder
+      options.placeholder,
+      paragraphSpacing,
+      userAttributes
     ]
   );
 

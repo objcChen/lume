@@ -243,6 +243,11 @@ class Commands {
     return this.sendCommand("scrollIntoViewById", id, tabId);
   };
 
+  scrollToTop = async (tabId?: string) => {
+    const targetTabId = tabId || useTabStore.getState().currentTab;
+    return this.sendCommand("scrollToTop", targetTabId);
+  };
+
   scrollToSearchResult = (index: number | string) => {
     const tabId = useTabStore.getState().currentTab;
     return this.sendCommand("scrollToSearchResult", index, tabId);

@@ -41,6 +41,7 @@ function TitleBox(props: TitleBoxProps) {
   const { readonly, id } = props;
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const pendingChanges = useRef(false);
+  const isComposingRef = useRef(false);
   const sessionType = useEditorStore((store) => store.getSession(id)?.type);
   const sessionTitle = useEditorStore((store) => {
     const session = store.getSession(id, ["default"]);
@@ -138,32 +139,67 @@ function TitleBox(props: TitleBoxProps) {
           color: "placeholder"
         }
       }}
+      onCompositionStart={() => {
+        isComposingRef.current = true;
+      }}
+      onCompositionEnd={(e) => {
+        isComposingRef.current = false;
+        const target = e.currentTarget;
+        const next = replaceDateTime(
+          target.value,
+          dateFormat,
+          timeFormat
+        ).replace(NEWLINE_STRIP_REGEX, " ");
+        if (next !== target.value) {
+          target.value = next;
+        }
+        if (shared) {
+          updateSharedTitle(id, next);
+          pendingChanges.current = false;
+        } else {
+          pendingChanges.current = true;
+          debouncedOnTitleChange(id, id, next, pendingChanges);
+        }
+        resizeTextarea(target);
+      }}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
-          e.preventDefault();
-        }
-      }}
-      onKeyUp={(e) => {
-        if (e.key === "Enter") {
+          if (
+            isComposingRef.current ||
+            e.nativeEvent.isComposing ||
+            e.keyCode === 229
+          ) {
+            return;
+          }
           e.preventDefault();
           const context = useEditorManager.getState().getEditor(id);
           if (!context) return;
-          context.editor?.focus({ scrollIntoView: true });
+          context.editor?.focus({ position: "start", scrollIntoView: false });
         }
       }}
       onChange={(e) => {
         if (!(e.target instanceof HTMLTextAreaElement)) return;
+        if (
+          isComposingRef.current ||
+          (e.nativeEvent as InputEvent)?.isComposing
+        ) {
+          resizeTextarea(e.target);
+          return;
+        }
         pendingChanges.current = true;
-        e.target.value = replaceDateTime(
+        const next = replaceDateTime(
           e.target.value,
           dateFormat,
           timeFormat
         ).replace(NEWLINE_STRIP_REGEX, " ");
+        if (next !== e.target.value) {
+          e.target.value = next;
+        }
         if (shared) {
-          updateSharedTitle(id, e.target.value);
+          updateSharedTitle(id, next);
           pendingChanges.current = false;
         } else {
-          debouncedOnTitleChange(id, id, e.target.value, pendingChanges);
+          debouncedOnTitleChange(id, id, next, pendingChanges);
         }
         resizeTextarea(e.target);
       }}

@@ -41,6 +41,17 @@ setTimeout(() => {
   }
 }, 1000);
 let appLoaded = false;
+
+window.addEventListener(
+  "scroll",
+  () => {
+    if (window.scrollY !== 0 || window.scrollX !== 0) {
+      window.scrollTo(0, 0);
+    }
+  },
+  { passive: true }
+);
+
 async function loadApp() {
   if (appLoaded) return;
   appLoaded = true;

@@ -296,7 +296,7 @@ function TipTap(props: TipTapProps) {
       onFocus,
       onCreate: async ({ editor }) => {
         if (oldNonce.current !== nonce)
-          editor.commands.focus("start", { scrollIntoView: true });
+          editor.commands.focus("start", { scrollIntoView: false });
         oldNonce.current = nonce;
 
         const instance = toIEditor(editor as Editor);
@@ -530,6 +530,10 @@ function TipTap(props: TipTapProps) {
   useEffect(() => {
     function onClick(e: MouseEvent) {
       if (e.target !== editor.view.dom || !editor.state.selection.empty) return;
+
+      const lastDom = editor.view.dom.lastElementChild;
+      if (lastDom && e.clientY <= lastDom.getBoundingClientRect().bottom)
+        return;
 
       const lastNode = editor.state.doc.lastChild;
       const isLastNodeParagraph = lastNode?.type.name === "paragraph";

@@ -23,10 +23,16 @@ import { ListItem } from "../list-item/index.js";
 import { EditorView } from "@tiptap/pm/view";
 
 export function clipboardTextSerializer(content: Slice, view: EditorView) {
-  return getTextBetween(content, view.state.schema);
+  const forceSingleSpacing =
+    view?.dom?.getAttribute("data-paragraph-spacing") === "single";
+  return getTextBetween(content, view.state.schema, forceSingleSpacing);
 }
 
-export function getTextBetween(slice: Slice, schema: Schema): string {
+export function getTextBetween(
+  slice: Slice,
+  schema: Schema,
+  forceSingleSpacing = false
+): string {
   const range = { from: 0, to: slice.size };
   const separator = "\n";
   let text = "";
@@ -59,7 +65,11 @@ export function getTextBetween(slice: Slice, schema: Schema): string {
       if (index === 0 && parent?.type.name === ListItem.name) return;
 
       text += separator;
-      if (node.attrs.spacing === "double" && node.childCount > 0)
+      if (
+        !forceSingleSpacing &&
+        node.attrs.spacing === "double" &&
+        node.childCount > 0
+      )
         text += separator;
       separated = true;
     }

@@ -10,8 +10,13 @@
     <meta name="theme-color" content="#000000" />
     <link href="fonts.css" rel="stylesheet" />
     <style>
+      html,
       body {
         height: 100%;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
         font-family: "Inter";
       }
 
@@ -34,7 +39,7 @@
       }
 
       .ProseMirror > :first-child {
-        margin-top: 5px !important;
+        margin-top: 0px !important;
       }
 
       .ProseMirror:first-child {
@@ -43,7 +48,9 @@
 
       #root {
         height: 100%;
+        width: 100%;
         display: flex;
+        overflow: hidden;
       }
 
       #statusbar p {

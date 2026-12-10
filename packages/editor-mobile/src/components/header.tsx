@@ -77,7 +77,7 @@ function IconButton({
   children,
   fwdRef,
   style = {},
-  preventDefault = false
+  preventDefault = true
 }: {
   onPress?: () => void;
   children: React.ReactNode;
@@ -119,6 +119,8 @@ const Button = ({
       style={style}
       onMouseDown={(e) => {
         if (preventDefault) e.preventDefault();
+      }}
+      onClick={(e) => {
         onPress?.();
         onClick?.(e);
       }}
@@ -143,27 +145,27 @@ function Header({
   const shared = useSharedHeader((state) => state.noteId === tab.session?.noteId && state.shared);
   const editing = useSharedHeader((state) => state.noteId === tab.session?.noteId ? state.editing : undefined);
   const editor = editors[tab.id];
-  const tableOfContents = editorControllers[tab.id]?.getTableOfContents?.();
   const insets = useSafeAreaStore((state) => state.insets);
   const openedTabsCount = useTabStore((state) => state.tabs.length);
   const [isOpen, setOpen] = useState(false);
+  const tableOfContents = isOpen
+    ? editorControllers[tab.id]?.getTableOfContents?.()
+    : undefined;
   const btnRef = useRef(null);
   const [canGoBack, canGoForward] = useTabStore((state) => [
     state.canGoBack,
     state.canGoForward
   ]);
 
-  console.log(tableOfContents?.length);
-
   return (
     <div
       style={{
         display: "flex",
+        flexShrink: 0,
         alignItems: "center",
         height: noHeader ? `${insets.top}px` : `${50 + insets.top}px`,
         backgroundColor: "var(--nn_primary_background)",
-        position: "sticky",
-        width: "100vw",
+        width: "100%",
         zIndex: 999,
         borderBottom: "0.5px solid var(--nn_primary_border)"
       }}
@@ -186,6 +188,7 @@ function Header({
           <div style={{ display: "flex", alignItems: "center", minWidth: 0, gap: 4 }}>
             {settings.deviceMode === "mobile" || settings.fullscreen ? (
               <IconButton
+                preventDefault={false}
                 onPress={() => {
                   post(EditorEvents.back, undefined, tab.id, tab.session?.noteId);
                 }}
@@ -377,7 +380,7 @@ function Header({
               align="end"
               anchorPoint={{
                 x: window.innerWidth - 10,
-                y: 70
+                y: insets.top + 52
               }}
               state={isOpen ? "open" : "closed"}
               menuClassName={menuClassName}
@@ -407,28 +410,10 @@ function Header({
                     );
                     break;
                   case "scroll-top":
-                    {
-                      const element = document.getElementById(
-                        "editor-container-scroller"
-                      );
-                      element?.scrollTo({
-                        top: 0,
-                        left: 0,
-                        behavior: "smooth"
-                      });
-                    }
+                    editorControllers[tab.id]?.scrollToTop?.("smooth");
                     break;
                   case "scroll-bottom":
-                    {
-                      const element = document.getElementById(
-                        "editor-container-scroller"
-                      );
-                      element?.scrollTo({
-                        top: element?.scrollHeight,
-                        left: 0,
-                        behavior: "smooth"
-                      });
-                    }
+                    editorControllers[tab.id]?.scrollToBottom?.("smooth");
                     break;
                   case "properties":
                     post(

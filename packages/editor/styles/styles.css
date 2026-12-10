@@ -67,6 +67,7 @@
   font-family: ui-monospace, SFMono-Regular, SF Mono, Consolas, Liberation Mono,
     Menlo, monospace !important;
   font-size: 85%;
+  line-height: normal;
 }
 
 .ProseMirror code > span {
@@ -125,18 +126,16 @@
   filter: brightness(70%);
 }
 
-.ProseMirror > p[data-spacing="double"],
-.ProseMirror div.callout > p[data-spacing="double"],
-.ProseMirror blockquote > p[data-spacing="double"] {
- margin-top: 1em;
- /* By default double spaced paragraphs have no bottom margin */
- margin-bottom: 0px;
+.ProseMirror p {
+  margin-top: 0px;
+  margin-bottom: 0px;
 }
 
-/* Remove all margins for single spaced paragraphs */
-.ProseMirror p[data-spacing="single"] {
- margin-top: 0px;
- margin-bottom: 0px;
+.ProseMirror[data-paragraph-spacing="double"] > p + p,
+.ProseMirror[data-paragraph-spacing="double"] div.callout > p + p,
+.ProseMirror[data-paragraph-spacing="double"] blockquote > p + p {
+  margin-top: 0.75em;
+  margin-bottom: 0px;
 }
 
 .ProseMirror > div.codeblock-view-content-wrap,
@@ -671,13 +670,9 @@ p > *::selection {
   pointer-events: none;
 }
 
-.ProseMirror > p[data-spacing="double"] .image-container {
-  margin-bottom: 1em;
-}
-
-.ProseMirror > p[data-spacing="single"] .image-container {
-  margin-top: 1em !important;
-  margin-bottom: 1em;
+.ProseMirror > p .image-container {
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
 }
 
 

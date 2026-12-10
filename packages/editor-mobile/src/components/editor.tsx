@@ -67,8 +67,9 @@ const Tiptap = ({
   const [tick, setTick] = useState(0);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const noteStateUpdateTimer = useRef<NodeJS.Timeout>();
   const tabRef = useRef<TabItem>(tab);
+  const pendingJumpRef = useRef(false);
+  const lastHasSelectionRef = useRef(false);
   const biometryAvailable = useTabStore((state) => state.biometryAvailable);
   const biometryEnrolled = useTabStore((state) => state.biometryEnrolled);
   const editorRoot = useRef<HTMLDivElement>(null);
@@ -85,33 +86,75 @@ const Tiptap = ({
     undo,
     redo
   };
+
+  const reportSelectionActive = useCallback((hasSelection: boolean) => {
+    if (lastHasSelectionRef.current === hasSelection) return;
+    lastHasSelectionRef.current = hasSelection;
+    post(
+      EditorEvents.selection,
+      { hasSelection },
+      tabRef.current.id,
+      tabRef.current.session?.noteId
+    );
+  }, []);
+
   useEffect(() => {
     setPasswordError(null);
-  }, [tab.session?.noteId]);
+    reportSelectionActive(false);
+  }, [tab.session?.noteId, reportSelectionActive]);
+
+  useEffect(() => {
+    const onSelectionChange = () => {
+      if (!isFocusedRef.current) return;
+      const activeEl = document.activeElement;
+      if (
+        activeEl instanceof HTMLTextAreaElement &&
+        activeEl.id === "editor-title"
+      ) {
+        reportSelectionActive(activeEl.selectionStart !== activeEl.selectionEnd);
+        return;
+      }
+      const domSel = window.getSelection();
+      reportSelectionActive(
+        Boolean(domSel && !domSel.isCollapsed && domSel.toString().length > 0)
+      );
+    };
+    document.addEventListener("selectionchange", onSelectionChange);
+    return () => {
+      document.removeEventListener("selectionchange", onSelectionChange);
+      reportSelectionActive(false);
+    };
+  }, [reportSelectionActive]);
 
   logger("info", tabRef.current.id, "rendering");
 
-  const restoreNoteSelection = useCallback(
-    (scrollTop?: number, selection?: { to: number; from: number }) => {
-      if (!tabRef.current.session?.noteId) return;
-      const sel = selection || tabRef.current.session?.selection;
-      if (sel && sel.to && sel.from) {
-        const size = editors[tabRef.current.id]?.state.doc.content.size || 0;
-        if (sel.to > 0 && sel.to <= size && sel.from > 0 && sel.from <= size) {
-          editors[tabRef.current.id]?.chain().setTextSelection({
-            to: sel.to,
-            from: sel.from
-          });
-        }
+  const scrollToTop = useCallback((behavior: ScrollBehavior = "auto") => {
+    if (behavior === "auto") {
+      if (containerRef.current) {
+        containerRef.current.scrollTop = 0;
+        containerRef.current.scrollLeft = 0;
       }
+    } else {
       containerRef.current?.scrollTo({
         left: 0,
-        top: scrollTop || tabRef.current.session?.scrollTop || 0,
-        behavior: "auto"
+        top: 0,
+        behavior
       });
-    },
-    []
-  );
+    }
+    if (window.scrollY !== 0 || window.scrollX !== 0) {
+      window.scrollTo(0, 0);
+    }
+  }, []);
+
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = "auto") => {
+    const el = containerRef.current;
+    if (!el) return;
+    el.scrollTo({
+      left: 0,
+      top: el.scrollHeight,
+      behavior
+    });
+  }, []);
 
   usePermissionHandler({
     claims: {
@@ -229,28 +272,16 @@ const Tiptap = ({
       onFocus: () => {
         getContentDiv().classList.remove("searching");
       },
-      onSelectionUpdate: () => {
-        if (tabRef.current.session?.noteId) {
-          clearTimeout(noteStateUpdateTimer.current);
-          noteStateUpdateTimer.current = setTimeout(() => {
-            post(
-              EditorEvents.saveScroll,
-              {
-                selection: {
-                  to: editors[tabRef.current.id]?.state.selection.to,
-                  from: editors[tabRef.current.id]?.state.selection.from
-                }
-              },
-              tabRef.current.id,
-              tabRef.current.session?.noteId
-            );
-          }, 300);
-        }
+      onBlur: () => {
+        reportSelectionActive(false);
+      },
+      onSelectionUpdate: ({ editor }) => {
+        reportSelectionActive(!editor.state.selection.empty);
       },
       onCreate() {
-        setTimeout(() => {
-          restoreNoteSelection();
-        }, 32);
+        if (!pendingJumpRef.current) {
+          scrollToTop("auto");
+        }
       },
       downloadOptions: {
         corsHost: settings.corsProxy
@@ -274,29 +305,25 @@ const Tiptap = ({
   ]);
 
   const update = useCallback(
-    (
-      scrollTop?: number,
-      selection?: { to: number; from: number },
-      searchResultIndex?: number | string
-    ) => {
+    (searchResultIndex?: number | string) => {
+      pendingJumpRef.current = searchResultIndex !== undefined;
       setTick((tick) => tick + 1);
       globalThis.editorControllers[tabRef.current.id]?.setTitlePlaceholder(
         strings.noteTitle()
       );
-      setTimeout(() => {
+      requestAnimationFrame(() => {
         editorControllers[tabRef.current.id]?.setLoading(false);
-        setTimeout(() => {
-          if (searchResultIndex !== undefined) {
-            globalThis.editorControllers[
-              tabRef.current.id
-            ]?.scrollToSearchResult(searchResultIndex);
-          } else {
-            restoreNoteSelection(scrollTop, selection);
-          }
-        }, 300);
-      }, 150);
+        if (searchResultIndex !== undefined) {
+          globalThis.editorControllers[
+            tabRef.current.id
+          ]?.scrollToSearchResult(searchResultIndex);
+          pendingJumpRef.current = false;
+        } else {
+          scrollToTop("auto");
+        }
+      });
     },
-    [restoreNoteSelection]
+    [scrollToTop]
   );
 
   const controller = useEditorController({
@@ -311,11 +338,14 @@ const Tiptap = ({
     scrollTo: (top) => {
       containerRef.current?.scrollTo({ top, behavior: "auto" });
     },
+    scrollToTop,
+    scrollToBottom,
     getContentDiv() {
       return getContentDiv();
     }
   });
   const controllerRef = useRef(controller);
+  controllerRef.current = controller;
 
   globalThis.editorControllers[tab.id] = controller;
 
@@ -357,7 +387,9 @@ const Tiptap = ({
       );
       editorControllers[tabRef.current.id]?.updateTab();
 
-      restoreNoteSelection();
+      if (!pendingJumpRef.current) {
+        scrollToTop("auto");
+      }
 
       if (
         !globalThis.editorControllers[tabRef.current.id]?.content.current &&
@@ -384,7 +416,7 @@ const Tiptap = ({
       logger("info", tabRef.current.id, "inactive");
       unsub();
     };
-  }, [getContentDiv, restoreNoteSelection]);
+  }, [getContentDiv, scrollToTop]);
 
   const onClickEmptyArea: React.MouseEventHandler<HTMLDivElement> = useCallback(
     (event) => {
@@ -397,46 +429,22 @@ const Tiptap = ({
           containerRef.current?.scrollTop &&
           containerRef.current?.scrollTop > 0
         ) {
-          containerRef.current?.scrollTo({
-            left: 0,
-            top: 0,
-            behavior: "smooth"
-          });
-          return;
+          scrollToTop("smooth");
         }
-
-        const editor = editors[tab.id];
-
-        const firstChildNodeType = editor?.state.doc.firstChild?.type.name;
-        const isSimpleNode =
-          firstChildNodeType !== "image" &&
-          firstChildNodeType !== "embed" &&
-          firstChildNodeType !== "attachment" &&
-          firstChildNodeType !== "mathBlock" &&
-          firstChildNodeType !== "horizontalRule" &&
-          firstChildNodeType !== "table";
-        if (isSimpleNode) {
-          editor?.commands.focus("end");
-          return;
-        }
-        editor
-          ?.chain()
-          .insertContentAt(0, "<p></p>", {
-            updateSelection: true
-          })
-          .focus("end")
-          .run();
       }
     },
-    [tab.id]
+    [scrollToTop]
   );
 
   const onClickBottomArea = useCallback(() => {
     try {
       const editor = editors[tab.id];
-      const docSize = editor?.state.doc.content.size;
+      if (!editor || !editor.state.selection.empty) return;
+      const domSel = window.getSelection();
+      if (domSel && !domSel.isCollapsed && domSel.toString().length > 0) return;
+      const docSize = editor.state.doc.content.size;
       if (!docSize) return;
-      const lastChildNodeType = editor?.state.doc.lastChild?.type.name;
+      const lastChildNodeType = editor.state.doc.lastChild?.type.name;
       const isSimpleNode =
         lastChildNodeType !== "image" &&
         lastChildNodeType !== "embed" &&
@@ -445,11 +453,11 @@ const Tiptap = ({
         lastChildNodeType !== "horizontalRule" &&
         lastChildNodeType !== "table";
       if (isSimpleNode) {
-        editor?.commands.focus("end");
+        editor.commands.focus("end");
         return;
       }
       editor
-        ?.chain()
+        .chain()
         .insertContentAt(docSize, "<p></p>", {
           updateSelection: true
         })
@@ -460,6 +468,21 @@ const Tiptap = ({
     }
   }, [tab.id]);
 
+  const handleEditorUpdate = useCallback((editor: Editor) => {
+    if (!editor) {
+      setUndo(false);
+      setRedo(false);
+      return;
+    }
+    controllerRef.current.bindSharedEditor(editor);
+    if (valueRef.current.undo !== editor.can().undo()) {
+      setUndo(editor.can().undo());
+    }
+    if (valueRef.current.redo !== editor.can().redo()) {
+      setRedo(editor.can().redo());
+    }
+  }, []);
+
   return (
     <>
       <div
@@ -467,7 +490,10 @@ const Tiptap = ({
           display: isFocused ? "flex" : "none",
           flex: 1,
           flexDirection: "column",
-          maxWidth: "100vw"
+          width: "100%",
+          height: "100%",
+          minHeight: 0,
+          overflow: "hidden"
         }}
         spellCheck={!tab.session?.spellCheckDisabled}
         ref={editorRoot}
@@ -584,16 +610,20 @@ const Tiptap = ({
         </div>
 
         <div
-          onScroll={controller.scroll}
           ref={containerRef}
           id="editor-container-scroller"
           style={{
-            overflowY: controller.loading ? "hidden" : "scroll",
-            height: "100%",
+            overflowY: controller.loading ? "hidden" : "auto",
+            overflowX: "hidden",
+            flex: 1,
+            minHeight: 0,
+            width: "100%",
             display: "flex",
             flexDirection: "column",
             position: "relative",
-            paddingTop: "12px"
+            paddingTop: "10px",
+            WebkitOverflowScrolling: "touch",
+            overscrollBehaviorY: "contain"
           }}
         >
           {settings.noHeader || tab.session?.locked ? null : (
@@ -604,7 +634,7 @@ const Tiptap = ({
                   justifyContent: "space-between",
                   display: "flex",
                   alignItems: "center",
-                  padding: "0px 16px",
+                  padding: "0px 24px",
                   paddingBottom: "3px",
                   boxSizing: "border-box",
                   minHeight: "28px"
@@ -936,7 +966,10 @@ const Tiptap = ({
 
           <div
             style={{
-              display: tab.session?.locked ? "none" : "block"
+              display: tab.session?.locked ? "none" : "flex",
+              flexDirection: "column",
+              flex: 1,
+              minHeight: 0
             }}
             ref={contentPlaceholderRef}
             className="theme-scope-editor"
@@ -956,8 +989,8 @@ const Tiptap = ({
             style={{
               width: "100%",
               display: "flex",
-              flex: 1,
-              minHeight: 100
+              flexShrink: 0,
+              minHeight: 24
             }}
           />
         </div>
@@ -974,19 +1007,7 @@ const Tiptap = ({
           ].join("-")}
           options={tiptapOptions}
           settings={settings}
-          onEditorUpdate={(editor) => {
-            if (!editor) {
-              setUndo(false);
-              setRedo(false);
-            }
-            controller.bindSharedEditor(editor);
-            if (undo !== editor.can().undo()) {
-              setUndo(editor.can().undo());
-            }
-            if (redo !== editor.can().redo()) {
-              setRedo(editor.can().redo());
-            }
-          }}
+          onEditorUpdate={handleEditorUpdate}
         />
       </div>
     </>
@@ -1006,10 +1027,9 @@ const TiptapProvider = (): JSX.Element => {
     editorContainer.classList.add("selectable", "main-editor", "searching");
     editorContainer.style.flex = "1";
     editorContainer.style.cursor = "text";
-    editorContainer.style.padding = "0px 16px";
     editorContainer.style.color = colors.primary.paragraph;
     editorContainer.style.fontSize = `${settings.fontSize}px`;
-    editorContainer.style.lineHeight = `${settings.defaultLineHeight}`;
+    editorContainer.style.lineHeight = `${settings.defaultLineHeight || 1.6}`;
     editorContainer.style.fontFamily =
       getFontById(settings.fontFamily)?.font || "sans-serif";
     contentRef.current = editorContainer;
@@ -1029,7 +1049,7 @@ const TiptapProvider = (): JSX.Element => {
       contentRef.current.style.fontSize = `${settings.fontSize}px`;
       contentRef.current.style.fontFamily =
         getFontById(settings.fontFamily)?.font || "sans-serif";
-      contentRef.current.style.lineHeight = `${settings.defaultLineHeight}`;
+      contentRef.current.style.lineHeight = `${settings.defaultLineHeight || 1.6}`;
     }
   }, [settings.fontSize, settings.fontFamily, settings.defaultLineHeight]);
 

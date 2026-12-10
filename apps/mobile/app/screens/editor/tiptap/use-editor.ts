@@ -692,6 +692,9 @@ export const useEditor = (
               tabId !== useTabStore.getState().currentTab
             ) {
               useTabStore.getState().focusTab(tabId as string);
+              if (!event.blockId && event.searchResultIndex === undefined) {
+                commands.scrollToTop(tabId as string);
+              }
               return;
             }
           }
@@ -809,13 +812,10 @@ export const useEditor = (
           await postMessage(NativeEvents.title, item.title, tabId);
           overlay(false);
 
-          const updatedTab = useTabStore.getState().getTab(tabId!);
           await postMessage(
             NativeEvents.html,
             {
               data: currentContents.current[item.id]?.data || "",
-              scrollTop: updatedTab?.session?.scrollTop,
-              selection: updatedTab?.session?.selection,
               searchResultIndex: event.searchResultIndex
             },
             tabId,
@@ -985,9 +985,7 @@ export const useEditor = (
                 await postMessage(
                   NativeEvents.updatehtml,
                   {
-                    data: decryptedContent.data,
-                    selection: tab.session?.selection,
-                    scrollTop: tab.session?.scrollTop
+                    data: decryptedContent.data
                   },
                   tabId
                 );
@@ -1006,9 +1004,7 @@ export const useEditor = (
               await postMessage(
                 NativeEvents.updatehtml,
                 {
-                  data: _nextContent,
-                  selection: tab.session?.selection,
-                  scrollTop: tab.session?.scrollTop
+                  data: _nextContent
                 },
                 tabId
               );

@@ -51,18 +51,19 @@ function StatusBar({
 
   useEffect(() => {
     globalThis.statusBars[tab.id] = statusBar;
-    if (showChars) {
-      editors[tab.id]?.on("selectionUpdate", (event) => {
-        setChars(event.editor.extensionStorage.characterCount.characters());
-      });
+    const editor = editors[tab.id];
+    const onSelectionUpdate = (event: { editor: any }) => {
+      setChars(event.editor.extensionStorage.characterCount.characters());
+    };
+    if (showChars && editor) {
+      editor.on("selectionUpdate", onSelectionUpdate);
     }
-    if (editors[tab.id]) {
-      setChars(
-        editors[tab.id]?.extensionStorage.characterCount.characters() || 0
-      );
+    if (editor) {
+      setChars(editor.extensionStorage.characterCount.characters() || 0);
     }
 
     return () => {
+      editor?.off("selectionUpdate", onSelectionUpdate);
       globalThis.statusBars[tab.id] = undefined;
     };
   }, [tab.id, statusBar, showChars]);

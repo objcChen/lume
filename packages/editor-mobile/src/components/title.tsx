@@ -44,14 +44,38 @@ function Title({
   const tab = useTabContext();
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const titleSizeDiv = useRef<HTMLDivElement>(null);
+  const isComposingRef = useRef(false);
 
   const resizeTextarea = useCallback(() => {
     if (!titleSizeDiv.current || !titleRef.current) return;
     titleSizeDiv.current.style.width = `${titleRef.current.clientWidth}px`;
-    titleSizeDiv.current.innerText = titleRef.current.value;
-    titleRef.current.style.height = `${titleSizeDiv.current.clientHeight}px`;
-    titleRef.current.style.minHeight = `${titleSizeDiv.current.clientHeight}px`;
+    const val = titleRef.current.value;
+    titleSizeDiv.current.textContent = val
+      ? val.endsWith("\n")
+        ? val + " "
+        : val
+      : " ";
+    const nextHeight = Math.max(38, titleSizeDiv.current.clientHeight);
+    titleRef.current.style.height = `${nextHeight}px`;
+    titleRef.current.style.minHeight = `${nextHeight}px`;
   }, []);
+
+  const commitTitleValue = useCallback(
+    (target: HTMLTextAreaElement) => {
+      const replaced = replaceDateTime(
+        target.value,
+        dateFormat,
+        timeFormat as "12-hour" | "24-hour"
+      );
+      if (replaced !== target.value) {
+        target.value = replaced;
+      }
+      resizeTextarea();
+      controller.current?.titleChange(replaced);
+    },
+    [controller, dateFormat, resizeTextarea, timeFormat]
+  );
+
   useEffect(() => {
     if (titleRef.current) {
       titleRef.current.value = title;
@@ -87,11 +111,12 @@ function Title({
         style={{
           width: "100%",
           maxWidth: "100%",
-          minHeight: 40,
+          minHeight: 38,
           opacity: 0,
-          paddingRight: 16,
-          paddingLeft: 16,
+          paddingRight: 24,
+          paddingLeft: 24,
           fontWeight: 600,
+          lineHeight: "1.35",
           fontFamily: getFontById(fontFamily)?.font || "Inter",
           boxSizing: "border-box",
           fontSize: 25,
@@ -111,19 +136,19 @@ function Title({
         className={styles.titleBar}
         id="editor-title"
         rows={1}
-        contentEditable={!readonly}
         readOnly={readonly}
         defaultValue={title}
         style={{
-          height: 40,
-          minHeight: 40,
+          height: 38,
+          minHeight: 38,
           fontSize: 25,
+          lineHeight: "1.35",
           width: "100%",
           boxSizing: "border-box",
           border: 0,
           opacity: 1,
-          paddingRight: 16,
-          paddingLeft: 16,
+          paddingRight: 24,
+          paddingLeft: 24,
           paddingTop: 3,
           paddingBottom: 0,
           fontWeight: 600,
@@ -137,30 +162,43 @@ function Title({
           overflowY: "hidden"
         }}
         maxLength={1000}
+        onCompositionStart={() => {
+          isComposingRef.current = true;
+        }}
+        onCompositionEnd={(event) => {
+          isComposingRef.current = false;
+          commitTitleValue(event.currentTarget);
+        }}
         onInput={(event) => {
           resizeTextarea();
-          (event.target as HTMLTextAreaElement).value = replaceDateTime(
-            (event.target as HTMLTextAreaElement).value,
-            dateFormat,
-            timeFormat as "12-hour" | "24-hour"
-          );
-          controller.current?.titleChange(
-            (event.target as HTMLTextAreaElement).value
-          );
+          if (
+            isComposingRef.current ||
+            (event.nativeEvent as InputEvent)?.isComposing
+          ) {
+            return;
+          }
+          commitTitleValue(event.currentTarget);
         }}
         onKeyDown={(e) => {
           const editor = editors[tab.id];
           if (e.key === "Enter") {
+            if (
+              isComposingRef.current ||
+              e.nativeEvent.isComposing ||
+              e.keyCode === 229
+            ) {
+              return;
+            }
             e.preventDefault();
             e.stopPropagation();
-            editor?.commands.focus();
+            editor?.commands.focus("start");
           }
         }}
         onPaste={() => {
-          resizeTextarea();
+          requestAnimationFrame(resizeTextarea);
         }}
         onCut={() => {
-          resizeTextarea();
+          requestAnimationFrame(resizeTextarea);
         }}
         placeholder={titlePlaceholder}
       />

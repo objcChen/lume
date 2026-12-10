@@ -478,6 +478,12 @@ const onChangeTab = async (event: { i: number; from: number }) => {
       eSendEvent(eUnlockNote);
     }
 
+    if (fluidTabsRef.current?.tabChangedFromSwipeAction.value) {
+      editorController?.current?.commands?.scrollToTop(
+        useTabStore.getState().currentTab
+      );
+    }
+
     if (
       fluidTabsRef.current?.tabChangedFromSwipeAction.value &&
       !useTabStore.getState().getNoteIdForTab(useTabStore.getState().currentTab)
@@ -488,6 +494,7 @@ const onChangeTab = async (event: { i: number; from: number }) => {
     }
   } else {
     if (event.from === 2) {
+      fluidTabsRef.current?.setHasEditorSelection(false);
       deactivateKeepAwake();
       editorState().movedAway = true;
       editorState().isFocused = false;

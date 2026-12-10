@@ -30,6 +30,7 @@ import { ConfirmDialog } from "../dialogs/confirm";
 import * as openpgp from "openpgp";
 import { InboxPGPKeysDialog } from "../dialogs/inbox-pgp-keys-dialog";
 import { strings } from "@notesnook/intl";
+import { migrateEditorSpacingV2 } from "../components/editor/common";
 
 export const HostIds = [
   "API_HOST",
@@ -55,7 +56,10 @@ class SettingStore extends BaseStore<SettingStore> {
   backupReminderOffset = Config.get("backupReminderOffset", 0);
   fullBackupReminderOffset = Config.get("fullBackupReminderOffset", 0);
   backupStorageLocation = PATHS.backupsDirectory;
-  doubleSpacedParagraphs = Config.get("doubleSpacedLines", true);
+  doubleSpacedParagraphs = (() => {
+    migrateEditorSpacingV2();
+    return Config.get("doubleSpacedLines", false);
+  })();
   markdownShortcuts = Config.get("markdownShortcuts", false);
   fontLigatures = Config.get("fontLigatures", false);
   notificationsSettings = Config.get("notifications", { reminder: true });

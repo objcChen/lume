@@ -71,6 +71,7 @@ export interface TabsRef {
   isDrawerOpen: () => boolean;
   node: RefObject<Animated.View | null>;
   tabChangedFromSwipeAction: SharedValue<boolean>;
+  setHasEditorSelection: (active: boolean) => void;
 }
 
 export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
@@ -124,6 +125,7 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
   const prevWidths = useRef(widths);
   const isIPhone = Platform.OS === "ios";
   const tabChangedFromSwipeAction = useSharedValue(false);
+  const hasEditorSelection = useSharedValue(false);
 
   useEffect(() => {
     if (deviceMode === "tablet" || fullscreen) {
@@ -278,7 +280,10 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
       page: () => (currentTab.value === 2 ? "editor" : "home"),
       setScrollEnabled: () => true,
       node: node,
-      tabChangedFromSwipeAction: tabChangedFromSwipeAction
+      tabChangedFromSwipeAction: tabChangedFromSwipeAction,
+      setHasEditorSelection: (active: boolean) => {
+        hasEditorSelection.value = active;
+      }
     }),
     [
       currentTab,
@@ -291,7 +296,8 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
       isDrawerOpen,
       showAssistant,
       tabChangedFromSwipeAction,
-      tabletAssistantOffset
+      tabletAssistantOffset,
+      hasEditorSelection
     ]
   );
 
@@ -333,11 +339,23 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
     .maxPointers(1)
     .enabled(enabled && !disabled)
     .onTouchesDown((event, manager) => {
+      if (!isTablet && currentTab.value === 2) {
+        if (Platform.OS !== "ios") {
+          manager.fail();
+          return;
+        }
+        const touch = event.changedTouches[0] || event.allTouches[0];
+        if (!touch || hasEditorSelection.value || touch.absoluteX > 14) {
+          manager.fail();
+          return;
+        }
+        return;
+      }
       if (!isTablet || currentTab.value === 3) return;
       const x = event.changedTouches[0]?.absoluteX;
       if (x === undefined || x < homePosition || x >= editorPosition) manager.fail();
     })
-    .activeOffsetX([-5, 5])
+    .activeOffsetX([-12, 12])
     .failOffsetY([-10, 10])
     .onBegin((event) => {
       locked.value = false;
@@ -394,7 +412,7 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
         value < 0 ||
         (currentTab.value === 2 && Platform.OS === "android") ||
         (currentTab.value === 2 &&
-          gestureStartValue.value.x > 25 &&
+          (gestureStartValue.value.x > 14 || hasEditorSelection.value) &&
           Platform.OS === "ios") ||
         (value >= homePosition && isSmallTab) ||
         value > editorPosition
@@ -415,7 +433,13 @@ export const FluidPanels = forwardRef<TabsRef, TabProps>(function FluidTabs(
         }
         return;
       }
-      if (currentTab.value === 2 && Platform.OS === "android") return;
+      if (
+        currentTab.value === 2 &&
+        (Platform.OS !== "ios" ||
+          gestureStartValue.value.x > 14 ||
+          hasEditorSelection.value)
+      )
+        return;
       if (assistantGesture.value) {
         const projected = translateX.value - event.velocityX / 40;
         const remainOpen =

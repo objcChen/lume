@@ -56,7 +56,7 @@ export const SORT = {
 };
 
 export const EDITOR_LINE_HEIGHT = {
-  DEFAULT: 1.2,
+  DEFAULT: 1.6,
   MAX: 10,
   MIN: 1
 };

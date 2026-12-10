@@ -26,6 +26,8 @@ import {
 import { Settings } from ".";
 import { useSafeAreaStore } from "../hooks/useSafeArea";
 import { useSettingsStore } from "../hooks/useSettings";
+import { useTabStore } from "../hooks/useTabStore";
+import { blurCollapsedCaret } from "./keyboard-blur";
 
 import {
   projectSharedNote,
@@ -62,6 +64,7 @@ globalThis.commands = {
         editorController.content.current = "";
         editorController.onUpdate();
         editorController.setTitle("");
+        editorController.scrollToTop?.("auto");
       }
 
       if (editorTitle?.current) {
@@ -187,6 +190,12 @@ globalThis.commands = {
 
   keyboardShown: (keyboardShown: boolean) => {
     globalThis["keyboardShown"] = keyboardShown;
+    if (!keyboardShown) {
+      const currentTabId = useTabStore.getState().currentTab;
+      blurCollapsedCaret({
+        editor: currentTabId ? editors[currentTabId] : undefined
+      });
+    }
   },
 
   getTableOfContents: (tabId: string) => {
@@ -215,6 +224,9 @@ globalThis.commands = {
 
   scrollIntoViewById: (id: string, tabId: string) => {
     return editorControllers[tabId]?.scrollIntoView(id) || [];
+  },
+  scrollToTop: (tabId: string, behavior: ScrollBehavior = "auto") => {
+    editorControllers[tabId]?.scrollToTop?.(behavior);
   },
   scrollToSearchResult: (index: number | string, tabId: string) => {
     editorControllers[tabId]?.getContentDiv()?.classList.add("searching");

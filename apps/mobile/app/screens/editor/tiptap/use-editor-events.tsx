@@ -86,7 +86,7 @@ import ManageTags from "../../manage-tags";
 import { useDragState } from "../../settings/editor/state";
 import { EditorMessage, EditorProps, useEditorType } from "./types";
 import { useTabStore } from "./use-tab-store";
-import { editorState, openInternalLink } from "./utils";
+import { editorState, openInternalLink, textInput } from "./utils";
 import filesystem from "../../../common/filesystem";
 import ReactNativeBlobUtil from "react-native-blob-util";
 import { ShareComponent } from "../../../components/sheets/export-notes/share";
@@ -156,12 +156,18 @@ export const useEditorEvents = (
       editor.postMessage(NativeEvents.keyboardShown, undefined);
     };
     const handleKeyboardDidHide: KeyboardEventListener = () => {
+      textInput.current?.blur();
       editor.commands.keyboardShown(false);
     };
     const subscriptions = [
       Keyboard.addListener("keyboardDidShow", handleKeyboardDidShow),
       Keyboard.addListener("keyboardDidHide", handleKeyboardDidHide)
     ];
+    if (Platform.OS === "ios") {
+      subscriptions.push(
+        Keyboard.addListener("keyboardWillHide", handleKeyboardDidHide)
+      );
+    }
     return () => {
       subscriptions.forEach((subscription) => subscription.remove());
     };
@@ -466,6 +472,9 @@ export const useEditorEvents = (
           editor.onContentChanged(editorMessage.noteId);
           break;
         case EditorEvents.selection:
+          fluidTabsRef.current?.setHasEditorSelection(
+            Boolean(editorMessage.value?.hasSelection)
+          );
           break;
         case EditorEvents.reminders:
           if (!noteId) {
@@ -778,11 +787,6 @@ export const useEditorEvents = (
           break;
         }
         case EditorEvents.saveScroll: {
-          useTabStore.getState().updateTab(editorMessage.tabId, {
-            session: {
-              ...editorMessage.value
-            }
-          });
           break;
         }
         case EditorEvents.newNote: {

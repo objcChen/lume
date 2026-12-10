@@ -17,7 +17,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 import { Editor, TiptapOptions, Toolbar, useTiptap } from "@notesnook/editor";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useTabContext } from "../hooks/useTabStore";
 import { EmotionEditorToolbarTheme } from "../theme-factory";
 import { postAsyncWithTimeout, Settings } from "../utils";
@@ -31,10 +31,12 @@ export default function TiptapEditorWrapper(props: {
   const tab = useTabContext();
   const editor = useTiptap(props.options, [props.options]);
   globalThis.editors[tab.id] = editor;
+  const onEditorUpdateRef = useRef(props.onEditorUpdate);
+  onEditorUpdateRef.current = props.onEditorUpdate;
 
   useEffect(() => {
-    props.onEditorUpdate(editor);
-  }, [editor, props]);
+    onEditorUpdateRef.current(editor);
+  }, [editor]);
 
   return (
     <>
@@ -44,14 +46,13 @@ export default function TiptapEditorWrapper(props: {
             className="theme-scope-editorToolbar"
             sx={{
               display: props.settings.noToolbar ? "none" : "flex",
+              flexShrink: 0,
+              width: "100%",
               overflowY: "hidden",
               minHeight: "45px",
-              ...(globalThis.__PLATFORM__ === "ios" && {
-                position: "absolute",
-                bottom: 0,
-                left: 0,
-                right: 0
-              })
+              borderTop: "0.5px solid var(--nn_primary_border)",
+              overscrollBehaviorX: "contain",
+              WebkitOverflowScrolling: "touch"
             }}
             familyNotes={{
               inspect: async () => {
