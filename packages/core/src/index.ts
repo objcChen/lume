@@ -55,3 +55,4 @@ export * from "./assistant/agent-context.js";
 export * from "./sidebar.js";
 export * from "./assistant/model-budget.js";
 export * from "./assistant/model-protocol.js";
+export { toCalendarEvent, calendarEvents } from "./collections/calendar-event.js";

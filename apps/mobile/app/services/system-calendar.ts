@@ -2,7 +2,7 @@ import { AppState, NativeModules, PermissionsAndroid, Platform } from "react-nat
 import notifee from "@notifee/react-native";
 import { db } from "../common/database";
 import { MMKV } from "../common/database/mmkv";
-import { toCalendarEvent } from "./calendar-event";
+import { calendarEvents, type toCalendarEvent } from "./calendar-event";
 
 const calendar = NativeModules.LumeCalendar as {
   requestAccess(prompt: boolean): Promise<boolean>;
@@ -31,14 +31,7 @@ export function syncSystemCalendar(explicit = false) {
     const account = async () => (await db.user.getUser())?.id ?? "local";
     const owner = await account();
     const reminders = await db.reminders.all.items();
-    const events = reminders.filter((r) => Number.isFinite(new Date(r.date).getTime()) && r.date > 0)
-      .flatMap((reminder) => {
-        const event = toCalendarEvent(reminder);
-        if (!reminder.disabled && reminder.mode === "repeat" && (reminder.snoozeUntil ?? 0) > Date.now()) {
-          return [event, toCalendarEvent({ ...reminder, id: reminder.id + "/snooze", mode: "once", alarmMinutes: 0 })];
-        }
-        return [event];
-      });
+    const events = calendarEvents(reminders);
     const prompt = events.length > 0 && (explicit || !MMKV.getBool("calendar-permission-requested"));
     if (prompt) MMKV.setBool("calendar-permission-requested", true);
     if (!(await hasAccess(prompt)) || (await account()) !== owner) {

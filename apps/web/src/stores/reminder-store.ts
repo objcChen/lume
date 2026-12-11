@@ -25,6 +25,7 @@ import dayjs from "dayjs";
 import Config from "../utils/config";
 import { desktop } from "../common/desktop-bridge";
 import {
+  calendarEvents,
   Reminder,
   VirtualizedGrouping,
   FilteredSelector
@@ -32,8 +33,15 @@ import {
 import { store as noteStore } from "./note-store";
 import { ReminderPreviewDialog } from "../dialogs/reminder-preview-dialog";
 
+export function usesMacCalendar() {
+  return IS_DESKTOP_APP && (window.os?.() === "darwin" || window.os?.() === "mas");
+}
+
+let resetQueue: Promise<unknown> = Promise.resolve();
 class ReminderStore extends BaseStore<ReminderStore> {
   reminders: VirtualizedGrouping<Reminder> | undefined = undefined;
+
+  calendarReady = false;
 
   refresh = async (reset = true) => {
     const reminders = db.reminders.all;
@@ -43,7 +51,24 @@ class ReminderStore extends BaseStore<ReminderStore> {
       )
     });
     if (reset) {
-      await resetReminders(reminders);
+      const next = resetQueue.then(async () => {
+        await TaskScheduler.stopAllWithPrefix("reminder:");
+        let ready = false;
+        if (usesMacCalendar() && desktop) {
+          const owner = (await db.user.getUser())?.id ?? "local";
+          const events = calendarEvents(await db.reminders.all.items());
+          if (((await db.user.getUser())?.id ?? "local") !== owner) return;
+          try {
+            ready = await desktop.calendar.reconcile.mutate({ owner, events });
+          } catch (error) {
+            console.warn("Calendar sync failed", error);
+          }
+          this.set({ calendarReady: ready });
+        }
+        if (!ready) await resetReminders(db.reminders.all);
+      });
+      resetQueue = next.catch(() => {});
+      await next;
       await noteStore.refresh();
     }
   };
@@ -60,8 +85,6 @@ const [useStore, store] = createStore<ReminderStore>(
 export { useStore, store };
 
 async function resetReminders(reminders: FilteredSelector<Reminder>) {
-  await TaskScheduler.stopAllWithPrefix("reminder:");
-
   if (
     !IS_TESTING &&
     (!("Notification" in window) || Notification.permission !== "granted")

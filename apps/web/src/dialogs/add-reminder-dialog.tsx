@@ -25,7 +25,7 @@ import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import { useRef, useState } from "react";
 import { db } from "../common/db";
-import { useStore } from "../stores/reminder-store";
+import { useStore, usesMacCalendar } from "../stores/reminder-store";
 import { useStore as useSettingsStore } from "../stores/setting-store";
 import { showToast } from "../utils/toast";
 import { Calendar, Pro } from "../components/icons";
@@ -41,7 +41,7 @@ import {
 import { MONTHS_FULL, getTimeFormat } from "@notesnook/core";
 import { Note, Reminder } from "@notesnook/core";
 import { BaseDialogProps, DialogManager } from "../common/dialog-manager";
-import { strings } from "@notesnook/intl";
+import { i18n, strings } from "@notesnook/intl";
 import { checkFeature } from "../common";
 import { setTimeOnly, setDateOnly } from "../utils/date-time";
 import Skeleton from "react-loading-skeleton";
@@ -129,6 +129,10 @@ const recurringModes = [
 export const AddReminderDialog = DialogManager.register(
   function AddReminderDialog(props: AddReminderDialogProps) {
     const { reminder, note } = props;
+    const macCalendar = usesMacCalendar();
+    const zh = i18n.locale?.startsWith("zh");
+    const [durationMinutes, setDuration] = useState(reminder?.durationMinutes ?? 30);
+    const [alarmMinutes, setAlarm] = useState(reminder?.alarmMinutes ?? 0);
 
     const weekFormat = useSettingsStore((store) => store.weekFormat);
     const weekDays = weekFormat === "Sun" ? WEEK_DAYS : WEEK_DAYS_MON;
@@ -144,12 +148,12 @@ export const AddReminderDialog = DialogManager.register(
     const [priority, setPriority] = usePersistentState<
       ValueOf<typeof Priorities>
     >("reminders:default_priority", reminder?.priority ?? Priorities.VIBRATE);
-    const [date, setDate] = useState(dayjs(reminder?.date));
+    const [date, setDate] = useState(reminder ? dayjs(reminder.date) : macCalendar ? dayjs().add(1, "hour").startOf("minute") : dayjs());
     const [title, setTitle] = useState<string>(
-      note?.title ?? reminder?.title ?? ""
+      reminder?.title ?? note?.title ?? ""
     );
     const [description, setDescription] = useState<string>(
-      note?.headline ?? reminder?.description ?? ""
+      reminder?.description ?? (macCalendar ? "" : note?.headline ?? "")
     );
     const [showCalendar, setShowCalendar] = useState(false);
     const refresh = useStore((state) => state.refresh);
@@ -182,7 +186,7 @@ export const AddReminderDialog = DialogManager.register(
         positiveButton={{
           text: reminder ? strings.save() : strings.add(),
           disabled:
-            !title ||
+            !title || (macCalendar && !(durationMinutes > 0)) ||
             (mode !== Modes.ONCE &&
               recurringMode !== RecurringModes.DAY &&
               recurringMode !== RecurringModes.YEAR &&
@@ -201,9 +205,9 @@ export const AddReminderDialog = DialogManager.register(
               return;
             }
 
-            if (!("Notification" in window)) {
+            if (!macCalendar && !("Notification" in window)) {
               showToast("warn", strings.remindersNotSupported());
-            } else {
+            } else if (!macCalendar) {
               const permissionResult = await Notification.requestPermission();
               if (!IS_TESTING && permissionResult !== "granted") {
                 showToast("warn", strings.noNotificationPermission());
@@ -214,7 +218,8 @@ export const AddReminderDialog = DialogManager.register(
               id: reminder?.id,
               recurringMode,
               mode,
-              priority,
+              priority: macCalendar ? reminder?.priority ?? Priorities.VIBRATE : priority,
+              ...(macCalendar ? { durationMinutes, alarmMinutes } : {}),
               selectedDays,
               date: date.valueOf(),
               title,
@@ -227,7 +232,11 @@ export const AddReminderDialog = DialogManager.register(
               await db.relations.add(note, { id, type: "reminder" });
             }
 
-            refresh();
+            await refresh();
+            if (macCalendar && !useStore.getState().calendarReady) {
+              showToast("warn", zh ? "提醒已保存。请在系统设置的「隐私与安全性 → 日历」中允许 Lume 完全访问日历。" :
+                "Reminder saved. Allow Lume full access in System Settings → Privacy & Security → Calendars.");
+            }
             props.onClose(true);
           }
         }}
@@ -351,7 +360,7 @@ export const AddReminderDialog = DialogManager.register(
                     gap: 1
                   }}
                 >
-                  {mode.options.map((day, i) => (
+                  {(mode.id === "week" ? weekDays.map((label) => WEEK_DAYS.indexOf(label)) : mode.options).map((day) => (
                     <Button
                       key={day}
                       variant="secondary"
@@ -379,7 +388,7 @@ export const AddReminderDialog = DialogManager.register(
                           : "paragraph"
                       }}
                     >
-                      {mode.id === "week" ? weekDays[i] : day}
+                      {mode.id === "week" ? WEEK_DAYS[day] : day}
                     </Button>
                   ))}
                 </Box>
@@ -503,7 +512,21 @@ export const AddReminderDialog = DialogManager.register(
             onChange={(e) => setDate((d) => setTimeOnly(e.target.value, d))}
           />
         </Flex>
-        <Flex sx={{ gap: 2, mt: 2 }}>
+        {macCalendar ? <Flex sx={{ gap: 2, mt: 2, flexWrap: "wrap" }}>
+          <Field id="calendar-end" type="datetime-local" label={zh ? "结束时间" : "End time"} required
+            min={date.add(1, "minute").format("YYYY-MM-DDTHH:mm")}
+            value={date.add(durationMinutes, "minute").format("YYYY-MM-DDTHH:mm")}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+              const end = dayjs(e.target.value);
+              if (end.isValid()) setDuration(end.diff(date.startOf("minute"), "minute"));
+            }} />
+          <LabeledSelect id="calendar-alarm" label={zh ? "日历提醒" : "Calendar alert"}
+            value={String(alarmMinutes)} onSelectionChanged={(v) => setAlarm(Number(v))}
+            options={[...new Set([0, 5, 15, 30, alarmMinutes])].sort((a,b) => a-b).map((minutes) => ({
+              value: String(minutes), title: minutes ? (zh ? `提前 ${minutes} 分钟` : `${minutes} min before`) :
+                (zh ? "日程开始时" : "At start")
+            }))} />
+        </Flex> : <Flex sx={{ gap: 2, mt: 2 }}>
           {priorities.map((p) => (
             <Label
               key={p.id}
@@ -526,7 +549,7 @@ export const AddReminderDialog = DialogManager.register(
               {strings.reminderNotificationModes(p.title)}
             </Label>
           ))}
-        </Flex>
+        </Flex>}
 
         {mode === Modes.REPEAT ? (
           <Text variant="subBody" sx={{ mt: 1 }}>
@@ -539,7 +562,7 @@ export const AddReminderDialog = DialogManager.register(
               : strings.reminderRepeatStrings.repeats(
                   1,
                   recurringMode,
-                  getSelectedDaysText(selectedDays, recurringMode, weekDays),
+                  getSelectedDaysText(selectedDays, recurringMode, WEEK_DAYS),
                   date.format(timeFormat())
                 )}
           </Text>

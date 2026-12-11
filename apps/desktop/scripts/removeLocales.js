@@ -19,7 +19,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //https://www.electron.build/configuration/configuration#afterpack
 exports.default = async function (context) {
-  //console.log(context)
+  if (context.electronPlatformName === "darwin" || context.electronPlatformName === "mas") {
+    const path = require("node:path");
+    const app = context.packager.appInfo.productFilename + ".app";
+    require("./build-calendar.cjs")(path.join(context.appOutDir, app, "Contents/Resources/lume-calendar.node"));
+    return;
+  }
   var fs = require("fs");
   var localeDir = context.appOutDir + "/locales/";
 

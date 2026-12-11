@@ -101,7 +101,11 @@ module.exports = {
   afterPack: "./scripts/removeLocales.js",
   protocols: [{ name: productName, schemes: ["nn"] }],
   mac: {
-    bundleVersion: process.env.LUME_DESKTOP_BUILD || "258",
+    bundleVersion: process.env.LUME_DESKTOP_BUILD || "259",
+    extendInfo: {
+      NSCalendarsUsageDescription: "将 Lume 提醒保存为日历日程，同步改期、提醒和删除。",
+      NSCalendarsFullAccessUsageDescription: "将 Lume 提醒保存为日历日程，同步改期、提醒和删除。"
+    },
     minimumSystemVersion: "12.0.0",
     target: [
       {

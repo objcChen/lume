@@ -31,9 +31,12 @@ import { modelsRouter } from "./models";
 import { clipboardRouter } from "./clipboard";
 import { sharingRouter } from "./sharing";
 
+import { calendarRouter } from "./calendar";
+
 const t = initTRPC.create();
 
 export const router = t.router({
+  calendar: calendarRouter,
   compress: compressionRouter,
   integration: osIntegrationRouter,
   spellChecker: spellCheckerRouter,

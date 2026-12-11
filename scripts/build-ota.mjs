@@ -1055,7 +1055,7 @@ async function cmdBuild(args) {
         });
         ensurePlatform(plat).editorBundle = entry;
       }
-    } else if (target === "desktop") {
+    } else if (target === "desktop" || target === "macos-renderer") {
       const id = `desktop-renderer-${otaVersion}`;
       const { zipBuffer } = await buildDesktopRendererZip({ skipBuild });
       const sha256 = sha256Buffer(zipBuffer);
@@ -1067,6 +1067,7 @@ async function cmdBuild(args) {
         ["windows", null],
         ["linux", null]
       ]) {
+        if (target === "macos-renderer" && plat !== "macos") continue;
         const entry = buildBundleEntry({
           scope: "desktop",
           kind: "rendererBundle",

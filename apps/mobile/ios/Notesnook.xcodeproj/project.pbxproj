@@ -46,6 +46,7 @@
 		CE11C1B00000000000002001 /* ClipboardBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE11C1B00000000000001001 /* ClipboardBridge.swift */; };
 		CE11C1B00000000000002002 /* ClipboardBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = CE11C1B00000000000001002 /* ClipboardBridge.m */; };
 		CE11C1B00000000000002009 /* LumeCalendar.m in Sources */ = {isa = PBXBuildFile; fileRef = CE11C1B00000000000001009 /* LumeCalendar.m */; };
+		CE11C1B0000000000000200A /* LumeEventCalendar.m in Sources */ = {isa = PBXBuildFile; fileRef = CE11C1B0000000000000100A /* LumeEventCalendar.m */; };
 		CE11C1B00000000000002003 /* ClipboardWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE11C1B00000000000001003 /* ClipboardWidget.swift */; };
 		CE11C1B00000000000002004 /* ClipboardShortcuts in Resources */ = {isa = PBXBuildFile; fileRef = CE11C1B00000000000001004 /* ClipboardShortcuts */; };
 		CE11C1B00000000000002005 /* ClipboardStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE11C1B00000000000001000 /* ClipboardStore.swift */; };
@@ -154,6 +155,7 @@
 		CE11C1B00000000000001001 /* ClipboardBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ClipboardBridge.swift; path = Notesnook/ClipboardBridge.swift; sourceTree = "<group>"; };
 		CE11C1B00000000000001002 /* ClipboardBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ClipboardBridge.m; path = Notesnook/ClipboardBridge.m; sourceTree = "<group>"; };
 		CE11C1B00000000000001009 /* LumeCalendar.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = LumeCalendar.m; path = Notesnook/LumeCalendar.m; sourceTree = "<group>"; };
+		CE11C1B0000000000000100A /* LumeEventCalendar.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = LumeEventCalendar.m; path = ../../../packages/apple-calendar/LumeEventCalendar.m; sourceTree = "<group>"; };
 		CE11C1B00000000000001003 /* ClipboardWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ClipboardWidget.swift; path = ClipboardWidget.swift; sourceTree = "<group>"; };
 		CE11C1B00000000000001004 /* ClipboardShortcuts */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ClipboardShortcuts; path = ClipboardShortcuts; sourceTree = "<group>"; };
 		CE1107A00000000000001000 /* LumeOtaState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LumeOtaState.swift; path = Notesnook/LumeOtaState.swift; sourceTree = "<group>"; };
@@ -241,6 +243,7 @@
 				CE11C1B00000000000001001 /* ClipboardBridge.swift */,
 				CE11C1B00000000000001002 /* ClipboardBridge.m */,
 				CE11C1B00000000000001009 /* LumeCalendar.m */,
+				CE11C1B0000000000000100A /* LumeEventCalendar.m */,
 				CE11C1B00000000000001004 /* ClipboardShortcuts */,
 				CE1107A00000000000001000 /* LumeOtaState.swift */,
 				CE1107A00000000000001001 /* LumeOtaCrypto.swift */,
@@ -833,6 +836,7 @@
 				CE11C1B00000000000002001 /* ClipboardBridge.swift in Sources */,
 				CE11C1B00000000000002002 /* ClipboardBridge.m in Sources */,
 				CE11C1B00000000000002009 /* LumeCalendar.m in Sources */,
+				CE11C1B0000000000000200A /* LumeEventCalendar.m in Sources */,
 				CE1107A00000000000002000 /* LumeOtaState.swift in Sources */,
 				CE1107A00000000000002001 /* LumeOtaCrypto.swift in Sources */,
 				CE1107A00000000000002002 /* LumeOtaZip.swift in Sources */,

@@ -25,7 +25,7 @@ import { store as trashStore } from "./trash-store";
 import { store as tagStore } from "./tag-store";
 import { store as attachmentStore } from "./attachment-store";
 import { store as monographStore } from "./monograph-store";
-import { store as reminderStore } from "./reminder-store";
+import { store as reminderStore, usesMacCalendar } from "./reminder-store";
 import { store as settingStore } from "./setting-store";
 import BaseStore from "./index";
 import { showToast } from "../utils/toast";
@@ -101,6 +101,18 @@ class AppStore extends BaseStore<AppStore> {
 
     db.eventManager.subscribe(EVENTS.appRefreshRequested, () => this.refresh());
     db.eventManager.subscribe(EVENTS.syncCompleted, () => this.refresh());
+
+    if (usesMacCalendar()) {
+      let timer: ReturnType<typeof setTimeout>;
+      const refreshCalendar = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => { void reminderStore.refresh().catch(logger.error); }, 250);
+      };
+      db.eventManager.subscribe(EVENTS.databaseUpdated, (e: { collection?: string }) => {
+        if (e.collection === "reminders") refreshCalendar();
+      });
+      window.addEventListener("focus", refreshCalendar);
+    }
 
     db.eventManager.subscribe(EVENTS.syncProgress, ({ type, current }) => {
       this.set((state) => {
