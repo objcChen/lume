@@ -1,4 +1,5 @@
-import { getFormattedReminderTime, usePromise } from "@notesnook/common";
+import { getFormattedReminderTime } from "@notesnook/common";
+import { useSidebarValue } from "./use-sidebar-value";
 import { getUpcomingSidebarReminders } from "@notesnook/core";
 import { Button, Flex, Text } from "@theme-ui/components";
 import { useEffect, useState } from "react";
@@ -15,7 +16,7 @@ export function UpcomingReminders() {
     const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(timer);
   }, []);
-  const result = usePromise(
+  const result = useSidebarValue(
     async () => ({
       account,
       reminders: await db.reminders.active.items()
@@ -23,16 +24,16 @@ export function UpcomingReminders() {
     [account, revision]
   );
   const reminders =
-    result.status === "fulfilled" && result.value.account === account
-      ? getUpcomingSidebarReminders(result.value.reminders, now)
-      : [];
+    result && result.account === account
+      ? getUpcomingSidebarReminders(result.reminders, now)
+      : undefined;
 
   return (
     <Flex sx={{ flexDirection: "column", gap: 1, mt: 2, px: 1 }}>
       <Text variant="body" sx={{ fontWeight: "medium" }}>
         近 30 天的提醒
       </Text>
-      {reminders.map(({ reminder }) => (
+      {reminders?.map(({ reminder }) => (
         <Button
           key={reminder.id}
           variant="secondary"
@@ -61,9 +62,7 @@ export function UpcomingReminders() {
           </Text>
         </Button>
       ))}
-      {result.status === "fulfilled" && reminders.length === 0 ? (
-        <Text variant="subBody">暂无提醒</Text>
-      ) : null}
+      {reminders?.length === 0 ? <Text variant="subBody">暂无提醒</Text> : null}
     </Flex>
   );
 }

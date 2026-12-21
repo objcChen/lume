@@ -19,6 +19,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import { AppModel } from "./models/app.model";
 import { Notebook } from "./models/types";
+import { fillNotebookDialog } from "./models/utils";
 import {
   getTestId,
   NOTE,
@@ -36,6 +37,33 @@ test("create a notebook", async ({ page }) => {
   const notebook = await notebooks.createNotebook(NOTEBOOK);
 
   expect(notebook).toBeDefined();
+});
+
+test("keeps existing sidebar rows mounted when notebooks refresh", async ({
+  page
+}) => {
+  const app = new AppModel(page);
+  await app.goto();
+  await app.goToHome();
+
+  const createFromHome = async (title: string) => {
+    await page.evaluate(() => {
+      window.location.hash = "/notebooks/create";
+    });
+    await fillNotebookDialog(page, { title });
+    const row = page
+      .locator(getTestId("navigation-item"))
+      .and(page.getByTitle(title, { exact: true }));
+    await expect(row).toBeVisible();
+    return row;
+  };
+
+  const first = await createFromHome("Original notebook");
+  const originalRow = await first.elementHandle();
+  await createFromHome("New notebook");
+  expect(await originalRow?.evaluate((element) => element.isConnected)).toBe(
+    true
+  );
 });
 
 test("create a note inside a notebook", async ({ page }) => {

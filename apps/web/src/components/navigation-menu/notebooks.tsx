@@ -1,4 +1,4 @@
-import { usePromise } from "@notesnook/common";
+import { useSidebarValue } from "./use-sidebar-value";
 import {
   EVENTS,
   moveSidebarItem,
@@ -39,7 +39,7 @@ export function SidebarNotebooks({ collapse }: { collapse: () => void }) {
       sync.unsubscribe();
     };
   }, [account]);
-  const result = usePromise(
+  const result = useSidebarValue(
     async () => ({
       account,
       notebooks: await db.notebooks.roots.items(
@@ -49,10 +49,9 @@ export function SidebarNotebooks({ collapse }: { collapse: () => void }) {
     }),
     [account, revision]
   );
-  if (result.status !== "fulfilled" || result.value.account !== account)
-    return null;
+  if (!result || result.account !== account) return null;
   const notebooks: SidebarNotebook[] = [
-    ...result.value.notebooks,
+    ...result.notebooks,
     ...Object.entries(incoming).map(([shareId, title]) => ({
       id: `lume-${shareId}`,
       shareId,
@@ -195,7 +194,7 @@ function NotebookRow({
   const revision = useNotebookStore((state) => state.notebooks);
   const path = `/notebooks/${notebook.id}`;
   const shared = useSharedNotes((state) => state.notebooks[notebook.id]);
-  const children = usePromise(
+  const children = useSidebarValue(
     () =>
       expanded
         ? db.relations.from(notebook, "notebook").resolve()
@@ -203,11 +202,11 @@ function NotebookRow({
     [notebook.id, expanded, revision]
   );
   const notesRevision = useNoteStore((state) => state.notes);
-  const noteCount = usePromise(
+  const noteCount = useSidebarValue(
     async () => (await db.notebooks.totalNotes(notebook.id))[0],
     [notebook.id, revision, notesRevision]
   );
-  const childrenCount = usePromise(
+  const childrenCount = useSidebarValue(
     () => db.relations.from(notebook, "notebook").count(),
     [notebook.id, revision]
   );
@@ -254,12 +253,12 @@ function NotebookRow({
             <MoreHorizontal size={16} />
           </Button>
         )}
-        {noteCount.status === "fulfilled" && (
+        {noteCount !== undefined && (
           <Text as="span" variant="subBody" color="paragraph" sx={{ px: 1 }}>
-            {noteCount.value}
+            {noteCount}
           </Text>
         )}
-        {childrenCount.status === "fulfilled" && childrenCount.value > 0 && (
+        {childrenCount !== undefined && childrenCount > 0 && (
           <Button
             variant="secondary"
             aria-label={expanded ? "收起笔记本" : "展开笔记本"}
@@ -271,10 +270,10 @@ function NotebookRow({
           </Button>
         )}
       </Flex>
-      {expanded && children.status === "fulfilled" && (
+      {expanded && children && (
         <Flex sx={{ flexDirection: "column", pl: 1 }}>
           <NotebookBranch
-            notebooks={children.value}
+            notebooks={children}
             ancestors={[...ancestors, notebook.id]}
             order={order}
             setOrder={setOrder}
